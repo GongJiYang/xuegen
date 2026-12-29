@@ -40,7 +40,7 @@ export function insertRecord(text, heading, body) {
   return [...lines.slice(0, at), ...block, ...lines.slice(at)].join("\n");
 }
 
-export function endStaged(staging, today, time, lessonId = null) {
+export function resolveLesson(staging, today, lessonId = null) {
   const manifest = loadManifest(staging);
   const file = join(staging, "wiki", "courses", `${manifest.slug}.md`);
   const text = readFileSync(file, "utf8");
@@ -66,6 +66,21 @@ export function endStaged(staging, today, time, lessonId = null) {
     lesson = named;
   }
   if (lesson === null) throw new Error("这门课没有可下课的课次");
+  return { manifest, file, text, schedule, recordsDir, done, view, lesson };
+}
+
+export function nextLessonFrom(schedule, done, partial, today) {
+  const after = lessonToday(
+    { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
+    done,
+    today,
+    { partial },
+  );
+  return after.defaultLesson === null ? null : { id: after.defaultLesson.id, date: after.defaultLesson.date };
+}
+
+export function endStaged(staging, today, time, lessonId = null) {
+  const { manifest, file, text, schedule, recordsDir, done, lesson } = resolveLesson(staging, today, lessonId);
   const heading = `### ${nextRecordId(staging, manifest.slug, today, text)}（下课：${lesson.id} · 小结待写）`;
   const body = `- 课次：${lesson.id}（${lesson.content}）。${time} 下课；完成判断、小结、仍待验证由学根补写。`;
   const nextText = insertRecord(text, heading, body);
@@ -74,16 +89,10 @@ export function endStaged(staging, today, time, lessonId = null) {
   remaining.add(lesson.id);
   const partialAfter = partialLessonIds(nextText, { recordsDir });
   partialAfter.delete(lesson.id);
-  const after = lessonToday(
-    { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
-    remaining,
-    today,
-    { partial: partialAfter },
-  );
-  const nextLesson = after.defaultLesson?.id === lesson.id ? null : after.defaultLesson;
+  const next = nextLessonFrom(schedule, remaining, partialAfter, today);
   return {
     heading,
     lesson: { id: lesson.id, content: lesson.content },
-    next: nextLesson === null ? null : { id: nextLesson.id, date: nextLesson.date },
+    next: next?.id === lesson.id ? null : next,
   };
 }

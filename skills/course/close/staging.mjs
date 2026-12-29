@@ -141,7 +141,7 @@ function uniqueStagingDir(closeDir, name) {
 /** slug 与科目 id 都会成为库内文件名，只能是 slug 形状。 */
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 
-export function stageInternal(vault, slug, workspace, { kind = "close", isNew = false, subject = null } = {}) {
+export function stageInternal(vault, slug, workspace, { kind = "close", isNew = false, subject = null, allowPending = false } = {}) {
   recoverInternal(workspace);
   if (kind !== "close" && kind !== "plan") fail(`--kind 只能是 close 或 plan：${kind}`);
   if (!SLUG_RE.test(slug)) fail(`slug 只能是小写字母、数字和连字符：${slug}`);
@@ -156,7 +156,7 @@ export function stageInternal(vault, slug, workspace, { kind = "close", isNew = 
     fail(isNew ? `这门课已存在：${courseRel}` : `没有这门课：${courseRel}`);
   }
   const closeDir = join(workspace, ".close");
-  if (existsSync(closeDir)) {
+  if (!allowPending && existsSync(closeDir)) {
     // 只认本课自己的暂存名：<slug>-YYYYMMDD-HHMMSS[-n]；slug 前缀相同的别门课不算。
     const own = new RegExp(`^${escapeRegExp(slug)}-\\d{8}-\\d{6}(-\\d+)?$`);
     for (const name of readdirSync(closeDir)) {

@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneIdsInLines } from "./done-ids.mjs";
+import { isUnansweredLine } from "./record-lines.mjs";
 import {
   VERIFY_ID_RE,
   firstKnownLessonId,
@@ -150,6 +151,7 @@ export function summaryOf(block, knownIds = null) {
     reached: reached.text,
     left: parsed["还差什么"].trim(),
     next: parsed["下次从哪开始"].trim(),
+    verified: !lines.some(isUnansweredLine),
   };
 }
 

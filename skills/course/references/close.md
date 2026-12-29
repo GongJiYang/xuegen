@@ -15,6 +15,7 @@ node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start 
 node course-close.mjs brief   <库> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--lesson <id>] [--json]
 node course-close.mjs shift   <库> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]
 node course-close.mjs end     <库> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--lesson <id>] [--json]
+node course-close.mjs finish  <库> <slug> --workspace <工作区> --lesson <课次> [--unanswered] [--left <没讲的小节>] [--today YYYY-MM-DD] [--time HH:MM] [--json]
 node course-close.mjs undo    <库> <slug> --workspace <工作区> [--json]
 node course-close.mjs recover <库> --workspace <工作区> [--json]
 node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]
@@ -31,6 +32,7 @@ node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路
 - `brief`：开课取信息，只读（不建暂存、不提交、不改任何文件）。`--json` 返回 `{ brief, briefError? }`，与 `shift` 返回的 brief 同形；`--lesson <id>` 点名那节作为 `brief.lesson`，讲课清单与课后读候选按它取；编号不存在报错并列出还没学的编号，已学过的也允许（`brief.lesson.done: true`）。
 - `shift`：只在用户明确说要把没学的往后推时用。stage 课程页 → 在暂存副本上跑顺延（算法同 `course-schedule.mjs shift`，`--end` 不给就用排期标记里的 `end=`）→ 校验 → 提交，jj 记「顺延 <slug> <日期>」。没有要顺延的就删掉暂存、什么都不提交。校验不过也删掉暂存再报错。
 - `end`：写一条下课记录骨架，课次取 `defaultLesson`；写骨架后按收课归档规则把 `Learning Record` 只留最近 2 条（更早的整条原样挪进 `records/YYYY-MM.md` 并写归档行），再照常校验提交；`--lesson <id>` 点名写哪节，编号不存在报错、什么都不写。
+- `finish`：画布上点「学完了」时写一条记录骨架并打勾：标题 `（下课：<课次> · 小结待写）`，写 `完成：<课次>`；带 `--unanswered` 加 `- 作答：没有，还没验证`；带 `--left <没讲的小节>` 则不写 `完成：`，改写 `- 只学了一半：还没讲 …` 只算学了一半（`--left` 为空或含换行报错）。`--lesson` 必填，编号不在排期表照 `end` 报错，什么都不写。写骨架后同 `end` 归档、校验、提交（jj 记「下课」）；同课已有未提交暂存时不挡 `finish`，也不碰那份暂存（它之后提交会报 `conflict`）。课程页已有同一课次、仍是「小结待写」且带这一课次 `完成：` 的记录时不重复写，返回 `existing: true`（学了一半的骨架不算）。`--json` 返回 `{ ok, slug, record, heading, lesson, done, next, existing, undoable }`。后台补写记录时 `完成：…`、`- 作答：没有，还没验证`、`- 只学了一半：…` 三种行都要原样留着。
 - `snapshot`：收课第 7 步截图。报告 JSON（`render-snapshot` 的输入）先写进暂存目录，文件名用点开头（如 `.snapshot.json`，点开头文件不进收课清单）；`<PNG相对路径>` 必须是 `wiki/courses/<slug>/snapshots/*.png`。在沙盒外跑 `render-snapshot.mjs`（bash 沙盒里起不了 Chrome），成功输出 `{ snapshot: <PNG相对路径> }`；失败退出非 0、中文报原因，暂存里不留半张图。截图之后照常 `check` / `commit`，PNG 作为新文件随提交进库。
 - `recover`：发现残留提交日志就补完；每个命令开头都自动跑一次，可重复跑（已 rename 的跳过）。
 

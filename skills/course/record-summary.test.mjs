@@ -58,6 +58,7 @@ test("summaryOf：打勾是 done，没打勾没讲完是 partial，没打勾讲�
     reached: "两条定理都讲了，三道题答对",
     left: "没有",
     next: "先回扣定义，再讲下一节",
+    verified: true,
   });
   const partial = summaryOf(
     {
@@ -72,6 +73,7 @@ test("summaryOf：打勾是 done，没打勾没讲完是 partial，没打勾讲�
     reached: "只讲了定义",
     left: "例题还没讲",
     next: "接着讲例题",
+    verified: true,
   });
   const unverified = summaryOf(
     {
@@ -86,6 +88,7 @@ test("summaryOf：打勾是 done，没打勾没讲完是 partial，没打勾讲�
     reached: "三道题只答对两题",
     left: "第三题再练",
     next: "先重做第三题",
+    verified: true,
   });
 });
 
@@ -130,6 +133,21 @@ test("summaryOf：三句不齐、下课骨架或旧记录返回 null", () => {
   assert.equal(summaryOf({ heading: "### 2026-11-07-01（收课：D1）", lines: ["- 讲了前半。", "完成：D1"] }, new Set(["D1"])), null);
 });
 
+test("summaryOf：作答：没有，还没验证 → verified:false，行首可带 -、冒号全半角都认", () => {
+  for (const line of ["作答：没有，还没验证", "- 作答：没有，还没验证", "- 作答: 没有，还没验证", "作答: 没有，还没验证"]) {
+    const out = summaryOf(
+      { heading: "### 2026-11-07-01（收课：D1）", lines: ["完成：D1", line, ...SUMMARY] },
+      new Set(["D1"]),
+    );
+    assert.equal(out.verified, false, line);
+  }
+  const out = summaryOf(
+    { heading: "### 2026-11-07-01（收课：D1）", lines: ["完成：D1", ...SUMMARY] },
+    new Set(["D1"]),
+  );
+  assert.equal(out.verified, true);
+});
+
 test("summaryCharCount：维基链接只算显示字，公式算 1 个字", () => {
   assert.equal(summaryCharCount("[[页|字]]"), 1);
   assert.equal(summaryCharCount("[[离散数学|离散]]"), 2);
@@ -148,6 +166,7 @@ test("CLI：课程页里读到三句对象", async () => {
       reached: "两条定理都讲了，三道题答对",
       left: "没有",
       next: "先回扣定义，再讲下一节",
+      verified: true,
     });
   });
 });

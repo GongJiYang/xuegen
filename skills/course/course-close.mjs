@@ -23,7 +23,6 @@
 // 不支持时退回 F_BARRIERFSYNC、再退回 fsync()，因此 sync 即「刷到持久存储」。
 import { execFileSync } from "node:child_process";
 import {
-  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -37,10 +36,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fail } from "./close/fail.mjs";
 import { completedIds, readSchedule } from "./course-schedule.mjs";
-import { archiveRecords, KEEP_RECORDS } from "./close/archive.mjs";
+import { KEEP_RECORDS, addInternal, archiveStaging } from "./close/archive.mjs";
 import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
 import { endStaged, localTime } from "./close/end.mjs";
+import { cmdFinish } from "./close/finish.mjs";
 import { addedCompletedIds, checkSelfReport, isOwned, isSafeRelPath } from "./close/rules.mjs";
 import { addAfterRead, COURSE_AFTER_FOLLOWERS } from "../reading/shelf-after.mjs";
 import { BOARD_RELS, refreshBoard } from "./close/board.mjs";
@@ -53,12 +53,9 @@ import {
 } from "./close/jj.mjs";
 import { restoreFiles as restoreFromRev } from "./close/restore.mjs";
 import {
-  cloneInto,
   localDate,
   lockCourse,
   recoverInternal,
-  sha256,
-  WRITABLE_FILE,
 } from "./close/durable.mjs";
 import {
   commitInternal,
@@ -128,20 +125,6 @@ async function cmdStage(vaultArg, slug, flags, json) {
   process.stdout.write(json ? `${JSON.stringify({ staging })}\n` : `${staging}\n`);
 }
 
-/** add 的事务内核：校验路径归属与存在性、复制进暂存、记 manifest.base 并落盘。 */
-function addInternal(staging, manifest, rel) {
-  if (!isOwned(rel, manifest.slug, manifest.subject, manifest.kind ?? "close", manifest.book ?? null)) {
-    fail(`这个路径不属于本课：${rel}`);
-  }
-  const src = join(manifest.vault, rel);
-  if (!existsSync(src) || !statSync(src).isFile()) fail(`库里没有这个文件：${rel}`);
-  if (Object.prototype.hasOwnProperty.call(manifest.base, rel)) fail(`已在暂存清单里：${rel}`);
-  cloneInto(src, join(staging, rel));
-  chmodSync(join(staging, rel), WRITABLE_FILE);
-  manifest.base[rel] = sha256(src);
-  saveManifest(staging, manifest);
-}
-
 function cmdAdd(stagingArg, rel, json) {
   const staging = resolve(stagingArg ?? fail("add 需要 <暂存目录>"));
   if (!rel) fail("add 需要 <库内相对路径>");
@@ -149,22 +132,6 @@ function cmdAdd(stagingArg, rel, json) {
   const manifest = loadManifest(staging);
   addInternal(staging, manifest, rel);
   process.stdout.write(json ? `${JSON.stringify({ added: rel })}\n` : `已暂存 ${rel}\n`);
-}
-
-/**
- * 收课归档（issue「收课提速」）：Learning Record 只留最新 keep 条，更早的整块原样
- * 挪进 records/YYYY-MM.md 并写好归档行。库里已有的归档文件经 add 同一套校验复制进
- * 暂存、记 manifest.base——不直接动正式库，随后照常 check/commit。
- */
-function archiveStaging(staging, keep) {
-  const manifest = loadManifest(staging);
-  if ((manifest.kind ?? "close") !== "close") fail("archive 只用于收课暂存");
-  const out = archiveRecords(staging, manifest, {
-    keep,
-    addToStaging: (rel) => addInternal(staging, manifest, rel),
-  });
-  saveManifest(staging, manifest);
-  return out;
 }
 
 function cmdArchive(stagingArg, flags, json) {
@@ -747,7 +714,7 @@ function parseArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
-    if (["json", "help", "new", "elastic", "keep-dates"].includes(key)) flags[key] = true;
+    if (["json", "help", "new", "elastic", "keep-dates", "unanswered"].includes(key)) flags[key] = true;
     else {
       flags[key] = argv[i + 1];
       i += 1;
@@ -774,6 +741,7 @@ function usage() {
     "  node course-close.mjs shift   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]",
     "  node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]",
     "  node course-close.mjs end     <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--lesson <id>] [--json]",
+    "  node course-close.mjs finish  <vault> <slug> --workspace <工作区> --lesson <课次> [--unanswered] [--left <没讲的小节>] [--today YYYY-MM-DD] [--time HH:MM] [--json]",
     "  node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]",
     "  node course-close.mjs recover <vault> --workspace <工作区> [--json]",
     "  node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]",
@@ -786,6 +754,9 @@ function usage() {
     "  课程页不再写旧式的课后读待办行。",
     "  收课暂存可以用 add 把本科目页复制进来，但只能改它的「## 讲解偏好」一节（≤ 15 行）；",
     "  课上记「以后讲<科目>都…」用 --label 偏好；undo 不撤偏好提交。",
+    "  finish 点了学完了就写记录骨架并打勾；--unanswered 写「- 作答：没有，还没验证」，",
+    "  --left 写「- 只学了一半：还没讲 …」只算学了一半、不写「完成：」；",
+    "  后台补写记录时「完成：…」「- 作答：没有，还没验证」「- 只学了一半：…」三行要原样留着。",
   ].join("\n");
 }
 
@@ -809,6 +780,7 @@ async function main() {
   else if (command === "shift") await cmdShift(rest[0], rest[1], flags.workspace, flags.today, flags.end, json);
   else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
   else if (command === "end") cmdEnd(rest[0], rest[1], flags.workspace, flags, json);
+  else if (command === "finish") cmdFinish(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "undo") cmdUndo(rest[0], rest[1], flags.workspace, json);
   else if (command === "recover") cmdRecover(rest[0], flags.workspace, json);
   else if (command === "snapshot") cmdSnapshot(rest[0], rest[1], rest[2], json);
