@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CanvasDoc, CanvasNodePatch, CanvasPatch } from "@shared/canvas-doc.js";
-import type { CanvasReviewBefore } from "@shared/canvas-review.js";
+import { canvasNodeReviewFrom, type CanvasReviewBefore } from "@shared/canvas-review.js";
 import type { LearningSettings } from "@shared/learning-flow/settings.js";
 import { normalizeLearning, learningValue } from "@shared/learning-flow/settings.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import { reviewableLessonCard } from "../../core/canvas/review-view.js";
 import {
+  claimAutoReview,
   dropCanvasReviews,
   getAllReviewStates,
   startReview,
   useReviewVersion,
 } from "../../core/canvas/review-store.js";
+import {
+  getAllTeachRequests,
+  teachKeyParts,
+  useTeachRequestsVersion,
+} from "../../core/canvas/teach-store.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 
 function undoFixPatch(nodeId: string, before: CanvasReviewBefore): CanvasPatch {
@@ -45,6 +51,7 @@ export function useCanvasPageReviews({
   clearToast: () => void;
 }): { noteNextReleased: (nodeId: string) => void } {
   const version = useReviewVersion();
+  const teachVersion = useTeachRequestsVersion();
   const reviewEnabled = learningValue(normalizeLearning(learningSettings), "review");
   const enabledRef = useRef(reviewEnabled);
   const pendingRef = useRef(new Set<string>());
@@ -85,12 +92,31 @@ export function useCanvasPageReviews({
       if (node === undefined) continue;
       pendingRef.current.delete(nodeId);
       changed = true;
-      if (reviewableLessonCard(doc, node)) {
+      if (reviewableLessonCard(doc, node) && claimAutoReview(canvasId, nodeId)) {
         startReview({ canvasId, nodeId, action: "check" });
       }
     }
     if (changed) setPendingTick((value) => value + 1);
   }, [doc, reviewEnabled, pendingTick, canvasId]);
+
+  useEffect(() => {
+    for (const entry of getAllTeachRequests()) {
+      const reply = entry.state.lastReply;
+      if (reply === null || reply.action !== "next" || !reply.ok || reply.nodeId === undefined) continue;
+      const parts = teachKeyParts(entry.key);
+      if (parts === null || parts.canvasId !== canvasId) continue;
+      const node = doc.nodes.find((item) => item.id === reply.nodeId);
+      if (node === undefined) continue;
+      if (!reviewEnabled) {
+        claimAutoReview(canvasId, node.id);
+        continue;
+      }
+      if (canvasNodeReviewFrom(node.xuegen.review) !== null) continue;
+      if (!reviewableLessonCard(doc, node)) continue;
+      if (!claimAutoReview(canvasId, node.id)) continue;
+      startReview({ canvasId, nodeId: node.id, action: "check" });
+    }
+  }, [doc, reviewEnabled, canvasId, teachVersion]);
 
   useEffect(
     () => () => {

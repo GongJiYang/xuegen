@@ -42,8 +42,8 @@ describe("runCanvasTeach re-reads the latest canvas before writing", () => {
     expect(reply).toEqual({
       type: "canvas-teach-reply",
       requestId: "r1",
-      ok: false,
-      error: "这份资料已经不在画布上了",
+      ok: true,
+      done: false,
     });
     const doc = readCanvas(f.vault, f.canvasId);
     expect(doc.nodes).toHaveLength(0);

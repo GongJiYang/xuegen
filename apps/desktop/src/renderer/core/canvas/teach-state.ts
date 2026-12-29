@@ -19,6 +19,7 @@ export interface TeachRequestState {
   error: string | null;
   replySeq: number;
   lastReply: TeachReplySummary | null;
+  pendingN: number | null;
 }
 
 const EMPTY_STATE: TeachRequestState = {
@@ -29,6 +30,7 @@ const EMPTY_STATE: TeachRequestState = {
   error: null,
   replySeq: 0,
   lastReply: null,
+  pendingN: null,
 };
 
 export interface InternalState extends TeachRequestState {
@@ -91,6 +93,7 @@ export function getAllTeachRequests(): ReadonlyArray<{ key: string; state: Teach
       error: state.error,
       replySeq: state.replySeq,
       lastReply: state.lastReply,
+      pendingN: state.pendingN,
     },
   }));
 }

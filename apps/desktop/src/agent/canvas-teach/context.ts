@@ -5,7 +5,7 @@ import type {
   TeachReadyCard,
   TeachSectionState,
 } from "../../shared/canvas-teach.js";
-import { cardLengthProblem, cardVisibleLength } from "../canvas/text.js";
+import { cardLengthProblem, cardVisibleLength, selfCorrectionProblem } from "../canvas/text.js";
 import type { ValidationResult } from "../canvas/limit.js";
 import type { CanvasTeachDeps } from "./deps.js";
 import { progressPatch, readTeachTarget, type TeachTarget } from "./target.js";
@@ -25,11 +25,20 @@ export function failReply(request: CanvasTeachRequest, error: string): CanvasTea
   return { type: "canvas-teach-reply", requestId: request.requestId, ok: false, error };
 }
 
+function cardRewriteProblem(card: TeachCard): string | null {
+  const body = selfCorrectionProblem(card.paragraphs.join("\n"));
+  if (body !== null) return body;
+  return card.check === undefined ? null : selfCorrectionProblem(card.check);
+}
+
 export function withLengthCheck<T extends { ok: true; card: TeachCard; lengthProblem?: string }>(
   parsed: T | { ok: false; reason: string },
 ): ValidationResult<T> {
   if (!parsed.ok) return parsed;
-  const problem = parsed.lengthProblem ?? cardLengthProblem(parsed.card.paragraphs);
+  const problem =
+    parsed.lengthProblem ??
+    cardLengthProblem(parsed.card.paragraphs) ??
+    cardRewriteProblem(parsed.card);
   return problem === null ? { ok: true, value: parsed } : { ok: "retry", reason: problem, value: parsed };
 }
 
@@ -38,11 +47,18 @@ export function withLessonCheck<
 >(parsed: T | { ok: false; reason: string }): ValidationResult<T> {
   if (!parsed.ok) return parsed;
   if (parsed.citationProblem !== undefined) return { ok: false, reason: parsed.citationProblem };
-  const problem = parsed.lengthProblem ?? cardLengthProblem(parsed.card.paragraphs);
+  const problem =
+    parsed.lengthProblem ??
+    cardLengthProblem(parsed.card.paragraphs) ??
+    cardRewriteProblem(parsed.card);
   return problem === null ? { ok: true, value: parsed } : { ok: "retry", reason: problem, value: parsed };
 }
 
 export function shorterTeach<T extends { ok: true; card: TeachCard }>(first: T, second: T): T {
+  const firstBad = cardRewriteProblem(first.card) !== null;
+  const secondBad = cardRewriteProblem(second.card) !== null;
+  if (firstBad && secondBad) return second;
+  if (firstBad !== secondBad) return firstBad ? second : first;
   return cardVisibleLength(second.card.paragraphs) < cardVisibleLength(first.card.paragraphs) ? second : first;
 }
 

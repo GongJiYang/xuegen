@@ -120,6 +120,7 @@ export function useTeachLessonActions({
         ahead: aheadRef.current,
         canLink,
         lesson: lessonKey,
+        n: cards.length + 1,
       });
       panRect(
         { x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height },
@@ -162,6 +163,7 @@ export function useTeachLessonActions({
           ahead: aheadRef.current,
           canLink,
           ...(lesson === undefined ? {} : { lesson }),
+          n: cards.length + 1,
         });
         return;
       }
@@ -173,6 +175,7 @@ export function useTeachLessonActions({
         ahead: aheadRef.current,
         canLink,
         ...(lesson === undefined ? {} : { lesson }),
+        n: cards.length + 1,
       });
       panRect({ x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height });
     },
@@ -208,6 +211,7 @@ export function useTeachLessonActions({
       if (getTeachRequest(key).pendingNext) return;
       trackTyping(key);
       const lesson = lessonKeyForSection(currentDoc, materialId, sectionId);
+      const cards = sectionCards(currentDoc, materialId, sectionId);
       startTeachNext({
         canvasId,
         materialId,
@@ -216,6 +220,7 @@ export function useTeachLessonActions({
         ahead: aheadRef.current,
         canLink,
         ...(lesson === undefined ? {} : { lesson }),
+        n: cards.length + 1,
       });
     },
     [canvasId, trackTyping, aheadRef, canLink, startLessonSection, docRef],
@@ -224,6 +229,7 @@ export function useTeachLessonActions({
   const onRetryTeach = useCallback(
     (materialId: string, sectionId: string): void => {
       const lesson = lessonKeyForSection(docRef.current, materialId, sectionId);
+      const cards = sectionCards(docRef.current, materialId, sectionId);
       retryTeachNext({
         canvasId,
         materialId,
@@ -231,6 +237,7 @@ export function useTeachLessonActions({
         ahead: aheadRef.current,
         canLink,
         ...(lesson === undefined ? {} : { lesson }),
+        n: cards.length + 1,
       });
     },
     [canvasId, aheadRef, canLink, docRef],

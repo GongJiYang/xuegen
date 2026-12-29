@@ -1,9 +1,11 @@
+import type { CanvasPatch } from "@shared/canvas-doc.js";
 import { TEXT_PATCH_DELAY_MS, type QueuedPatch } from "./patch-queue.js";
 
 export interface Session {
   id: string;
   ticket: number;
   waiting: QueuedPatch[];
+  pending: CanvasPatch[];
   inFlight: QueuedPatch | null;
   timer: ReturnType<typeof setTimeout> | null;
   forceAll: boolean;
@@ -13,6 +15,7 @@ export interface Session {
   reloadPendingForce: boolean;
   skipOwnReload: boolean;
   lastChangeAt: number;
+  readSeq: number;
 }
 
 function clearTimer(session: Session): void {

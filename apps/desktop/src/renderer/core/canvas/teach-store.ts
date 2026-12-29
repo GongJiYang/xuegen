@@ -70,6 +70,7 @@ function handleNextReply(
       phase: null,
       error: null,
       nextRequestId: null,
+      pendingN: null,
       lastReply: summary,
       replySeq: current.replySeq + 1,
     });
@@ -94,6 +95,7 @@ function handleNextReply(
     phase: null,
     error: reply.error,
     nextRequestId: null,
+    pendingN: null,
     lastReply: summary,
     replySeq: current.replySeq + 1,
   });
@@ -108,6 +110,7 @@ export function startTeachNext(input: {
   ahead: boolean;
   lesson?: string | undefined;
   canLink?: (() => boolean) | undefined;
+  n?: number | undefined;
 }): void {
   const key = teachKey(input.canvasId, input.materialId, input.sectionId);
   const state = ensureState(input.canvasId, input.materialId, input.sectionId, input.ahead);
@@ -124,6 +127,7 @@ export function startTeachNext(input: {
     phase: input.skeleton ? "reading" : null,
     error: null,
     nextRequestId: requestId,
+    pendingN: input.n ?? null,
   };
   updateState(key, next);
   clearTimer(key);
@@ -182,6 +186,7 @@ export function retryTeachNext(input: {
   ahead: boolean;
   lesson?: string | undefined;
   canLink?: (() => boolean) | undefined;
+  n?: number | undefined;
 }): void {
   const key = teachKey(input.canvasId, input.materialId, input.sectionId);
   const current = stateOf(key);
@@ -208,6 +213,7 @@ export function stopTeachNext(input: {
     phase: null,
     error: null,
     nextRequestId: null,
+    pendingN: null,
     lesson,
   });
   emit();
@@ -235,7 +241,7 @@ export function dismissTeachSkeleton(canvasId: string, materialId: string, secti
   clearTimer(key);
   const current = stateOf(key);
   if (current === undefined) return;
-  updateState(key, { skeleton: false, error: null, phase: null });
+  updateState(key, { skeleton: false, error: null, phase: null, pendingN: null });
   emit();
 }
 

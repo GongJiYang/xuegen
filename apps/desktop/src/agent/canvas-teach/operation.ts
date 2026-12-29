@@ -22,6 +22,10 @@ import {
 import { releaseCard } from "./cards.js";
 import { progressPatch, readTeachTarget, targetTone, type TeachTarget } from "./target.js";
 
+function targetGone(reason: string): boolean {
+  return reason === "这份资料已经不在画布上了" || reason === "找不到这一节";
+}
+
 async function runFirst(
   request: CanvasTeachRequest,
   deps: CanvasTeachDeps,
@@ -51,7 +55,9 @@ async function runFirst(
     return okReply(request, false);
   }
   const latest = readLatest(request, deps);
-  if (typeof latest === "string") return failReply(request, latest);
+  if (typeof latest === "string") {
+    return targetGone(latest) ? okReply(request, false) : failReply(request, latest);
+  }
   const released = releaseCard({
     canvasId: request.canvasId,
     target: latest,
@@ -98,7 +104,9 @@ async function runNextCard(
     return okReply(request, false);
   }
   const latest = readLatest(request, deps);
-  if (typeof latest === "string") return failReply(request, latest);
+  if (typeof latest === "string") {
+    return targetGone(latest) ? okReply(request, false) : failReply(request, latest);
+  }
   if (latest.state === undefined) return failReply(request, "找不到这一节");
   if (latest.state.status === "done") return okReply(request, true);
   const released = releaseCard({
@@ -170,7 +178,9 @@ async function runPrepare(
   const result = await parseNextResult(target, deps, prompt, state, index, think);
   if (!result.ok) return failReply(request, `没写出来：${result.reason}`);
   const latest = readLatest(request, deps);
-  if (typeof latest === "string") return failReply(request, latest);
+  if (typeof latest === "string") {
+    return targetGone(latest) ? okReply(request, false) : failReply(request, latest);
+  }
   const latestState = latest.state;
   if (latestState === undefined) return failReply(request, "找不到这一节");
   if (latestState.status === "done" || latestState.cards.length >= latestState.plan.length) {

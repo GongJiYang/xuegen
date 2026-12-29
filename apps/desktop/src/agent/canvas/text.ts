@@ -292,3 +292,27 @@ export function cleanCardTitle(title: string): string {
   out = out.replace(/\s+/g, " ").trim();
   return out === "" ? title.trim() : out;
 }
+
+const REWRITE_PATTERNS = [
+  /(?:^|[，。；：！？!?…;,\s])(?:哦|哎|啊|呀|嗯)?不对(?![：:？?吗])/,
+  /(?:^|[，。；：！？!?…;,\s])(?:哦|哎|啊|呀|嗯)?(?:等等|等一下|慢着)(?=[，,！!…])/,
+  /(?:^|[，。；：！？!?…;,\s])(?:我(?:刚才|刚刚|前面|上面|这里)?|刚才|刚刚|前面|上面|这里)?(?:说错|算错|写错|搞错|想错|看错|记错)了/,
+  /(?:^|[，。；：！？!?…;,\s])(?:重新|重)算/,
+];
+
+function proseOf(text: string): string {
+  const noCode = text
+    .replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, " ")
+    .replace(/`+[^`\n]*`+/g, " ")
+    .replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, " ");
+  return userTextSegments(noCode)
+    .flatMap((segment) => (segment.kind === "text" ? [segment.value] : []))
+    .join("");
+}
+
+export function selfCorrectionProblem(text: string): string | null {
+  const prose = proseOf(text);
+  return REWRITE_PATTERNS.some((pattern) => pattern.test(prose))
+    ? "不要写改口：发现写错了就直接写对的，不留改口"
+    : null;
+}

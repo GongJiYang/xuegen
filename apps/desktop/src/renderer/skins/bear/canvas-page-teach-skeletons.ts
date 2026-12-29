@@ -2,7 +2,7 @@ import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import { isLessonTarget, TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { materialKindOf, materialOf, sectionRange } from "../../core/canvas/material-view.js";
-import { sectionCards } from "../../core/canvas/teach-view.js";
+import { lessonCardOf, sectionCards } from "../../core/canvas/teach-view.js";
 import {
   teachPlacementForLessonTarget,
   teachPlacementForSection,
@@ -29,6 +29,13 @@ function materialNodeById(doc: CanvasDoc, id: string): CanvasDocNode | undefined
   return doc.nodes.find((node) => node.id === id && materialOf(node) !== null);
 }
 
+function cardArrived(cards: readonly CanvasDocNode[], state: TeachSkeletonState): boolean {
+  if (!state.pendingNext || state.pendingN === null) return false;
+  return cards.some((card) => lessonCardOf(card)?.card.n === state.pendingN);
+}
+
+type TeachSkeletonState = ReturnType<typeof getAllTeachRequests>[number]["state"];
+
 export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkeletonView[] {
   const out: TeachSkeletonView[] = [];
   for (const entry of getAllTeachRequests()) {
@@ -41,6 +48,7 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
       const lesson = doc.xuegen.lessons?.[parts.sectionId];
       if (lesson === undefined) continue;
       const cards = sectionCards(doc, parts.materialId, parts.sectionId);
+      if (cardArrived(cards, state)) continue;
       const n = cards.length + 1;
       const placement = teachPlacementForLessonTarget(doc, parts.sectionId, n);
       out.push({
@@ -64,6 +72,7 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
     const section = material.sections.find((item) => item.id === parts.sectionId);
     if (section === undefined) continue;
     const cards = sectionCards(doc, parts.materialId, parts.sectionId);
+    if (cardArrived(cards, state)) continue;
     const n = cards.length + 1;
     const placement = teachPlacementForSection(doc, materialNode, parts.sectionId, n);
     const range = sectionRange(section, material.format);

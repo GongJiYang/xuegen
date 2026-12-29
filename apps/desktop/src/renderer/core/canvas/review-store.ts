@@ -40,6 +40,7 @@ const EMPTY_STATE: ReviewCardState = {
 const states = new Map<string, ReviewCardState>();
 const listeners = new Set<() => void>();
 const activeByKey = new Map<string, () => void>();
+const autoClaimed = new Set<string>();
 let version = 0;
 let counter = 0;
 
@@ -78,6 +79,13 @@ export function reviewVersion(): number {
 
 export function useReviewVersion(): number {
   return useSyncExternalStore(subscribeReview, reviewVersion, reviewVersion);
+}
+
+export function claimAutoReview(canvasId: string, nodeId: string): boolean {
+  const key = keyOf(canvasId, nodeId);
+  if (autoClaimed.has(key)) return false;
+  autoClaimed.add(key);
+  return true;
 }
 
 export function getReviewState(canvasId: string, nodeId: string): ReviewCardState {
@@ -160,6 +168,7 @@ export function dropCanvasReviews(canvasId: string): void {
 export function resetReviewStore(): void {
   for (const cleanup of [...activeByKey.values()]) cleanup();
   activeByKey.clear();
+  autoClaimed.clear();
   states.clear();
   version += 1;
   for (const listener of [...listeners]) listener();
