@@ -37,10 +37,10 @@ interface Section {
   text: string;
 }
 
-export function cardMarkdown(card: LessonCardView): string {
+export function cardMarkdown(card: LessonCardView, pagesText?: string): string {
   const meta: string[] = [];
   if (card.section !== undefined) meta.push(card.section);
-  if (card.pages !== undefined) meta.push(`原书 pp.${card.pages.from}–${card.pages.to}`);
+  if (card.pages !== undefined) meta.push(pagesText ?? `原书 pp.${card.pages.from}–${card.pages.to}`);
   const suffix = meta.length > 0 ? `（${meta.join(" · ")}）` : "";
   const lines = [`### 第 ${card.n} 张 · ${card.title}${suffix}`, "", card.paragraphs.join("\n\n")];
   if (card.check !== undefined) lines.push("", `小题：${card.check}`);
@@ -80,7 +80,7 @@ function toSections(messages: readonly ChatMessage[]): Section[] {
       const cards = message.toolCalls
         .map((call) => call.card)
         .filter((card): card is LessonCardView => card !== undefined)
-        .map(cardMarkdown);
+        .map((card) => cardMarkdown(card));
       if (cards.length > 0) text = [text.trim(), ...cards].filter((part) => part !== "").join("\n\n");
     }
     text = text.trim();

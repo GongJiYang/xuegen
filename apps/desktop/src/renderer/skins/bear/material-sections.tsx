@@ -34,6 +34,7 @@ function SectionRow({
   onShow,
   concept,
   onShowConcept,
+  pageOffset,
 }: {
   section: MaterialSection;
   hasChildren: boolean;
@@ -48,9 +49,10 @@ function SectionRow({
   onShow: ((sectionId: string) => void) | undefined;
   concept?: CanvasDocNode | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
+  pageOffset?: number | undefined;
 }): JSX.Element {
   const teachOn = useCanvasPlugin("teach");
-  const range = sectionRange(section, format);
+  const range = sectionRange(section, format, pageOffset);
   const state = progress ?? { status: "none" as const, lastCardId: null, done: false, total: 0 };
   const request = canvasId === "" ? undefined : getTeachRequest(teachKey(canvasId, materialId, section.id));
   const pending = request !== undefined && (request.pendingNext || request.skeleton);
@@ -149,9 +151,11 @@ export function MaterialSections({
   tones,
   concepts,
   onShowConcept,
+  pageOffset,
 }: {
   sections: readonly MaterialSection[];
   format: "pdf" | "epub" | "md";
+  pageOffset?: number | undefined;
   canvasId: string;
   materialId: string;
   progress: Readonly<Record<string, SectionProgress>>;
@@ -223,6 +227,7 @@ export function MaterialSections({
               onShow={onShow}
               concept={concepts?.get(group.top.id)}
               onShowConcept={onShowConcept}
+              pageOffset={pageOffset}
             />
             {open && (
               <>
@@ -245,6 +250,7 @@ export function MaterialSections({
                         onShow={onShow}
                         concept={concepts?.get(child.id)}
                         onShowConcept={onShowConcept}
+                        pageOffset={pageOffset}
                       />
                       {childOpen &&
                         sub.map((grand) => (
@@ -263,6 +269,7 @@ export function MaterialSections({
                             onShow={onShow}
                             concept={concepts?.get(grand.id)}
                             onShowConcept={onShowConcept}
+                            pageOffset={pageOffset}
                           />
                         ))}
                     </Fragment>
@@ -284,6 +291,7 @@ export function MaterialSections({
                     onShow={onShow}
                     concept={concepts?.get(grand.id)}
                     onShowConcept={onShowConcept}
+                    pageOffset={pageOffset}
                   />
                 ))}
               </>

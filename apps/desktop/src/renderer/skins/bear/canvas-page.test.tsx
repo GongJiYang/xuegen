@@ -1494,7 +1494,7 @@ describe("CanvasPage 画布讲课", () => {
     expect(ch1.textContent).not.toContain("讲这节");
     expect(ch1.querySelector(".bear-mat-tri")).not.toBeNull();
     expect(ch2.querySelector(".bear-mat-act--hover")?.textContent).toBe(canvasStrings.teachSection);
-    expect(ch2.querySelector(".bear-mat-range")?.textContent).toBe("p.20–40");
+    expect(ch2.querySelector(".bear-mat-range")?.textContent).toBe("PDF pp.20–40");
     fireEvent.click(ch2.querySelector(".bear-mat-sec-title")!);
     expect(teachCalls()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachSection }));
@@ -1559,7 +1559,7 @@ describe("CanvasPage 画布讲课", () => {
     expect(row.textContent).toContain(canvasStrings.teachGo);
     expect(row.querySelector(".bear-mat-range")).toBeNull();
     expect(row.querySelector(".bear-mat-act--status")?.getAttribute("data-status")).toBe("teaching");
-    expect(row.querySelector(".bear-mat-act--status")?.getAttribute("title")).toBe("p.20–40");
+    expect(row.querySelector(".bear-mat-act--status")?.getAttribute("title")).toBe("PDF pp.20–40");
     fireEvent.click(row.querySelector(".bear-mat-act--status")!);
     await waitFor(() => expect(savedView("a").y).toBeLessThan(0));
     first.unmount();
@@ -1623,7 +1623,7 @@ describe("CanvasPage 画布讲课", () => {
     fireEvent.click(rowOf(container, "Ch2").querySelector(".bear-mat-act--hover")!);
     const slot = container.querySelector<HTMLElement>("[data-teach-slot]");
     expect(slot).not.toBeNull();
-    expect(slot?.textContent).toContain("在读原文 p.20–40…");
+    expect(slot?.textContent).toContain("在读原文 PDF pp.20–40…");
     expect(slot?.querySelectorAll(".bear-node-sk").length).toBeGreaterThan(0);
     expect(savedView("a").x).toBeLessThan(0);
     expect(patchCalls).toHaveLength(before);
@@ -1681,8 +1681,8 @@ describe("CanvasPage 画布讲课", () => {
     expect(slot.textContent).toContain("为什么？");
     expect(slot.querySelector("input, textarea")).toBeNull();
     expect(slot.textContent).not.toContain("提交");
-    const link = within(slot).getByRole("button", { name: "看原文 p.12–13" });
-    expect(link.getAttribute("title")).toContain("p.12–13");
+    const link = within(slot).getByRole("button", { name: "看原文 PDF pp.12–13" });
+    expect(link.getAttribute("title")).toContain("PDF pp.12–13");
     fireEvent.click(link);
     await waitFor(() => expect(openCalls).toEqual(["raw/books/ctm.pdf"]));
     expect(within(slot).queryByRole("button", { name: canvasStrings.teachNext })).toBeNull();
@@ -1910,7 +1910,7 @@ describe("CanvasPage 画布讲课", () => {
     first.unmount();
     const second = renderPage("a");
     await screen.findByText("CTM 第 4 章");
-    expect(second.container.querySelector("[data-teach-slot]")?.textContent).toContain("在读原文 p.20–40…");
+    expect(second.container.querySelector("[data-teach-slot]")?.textContent).toContain("在读原文 PDF pp.20–40…");
   });
 
   it("deletes the newest lesson card with undo and moves 讲下一张 back to the previous card", async () => {
@@ -1947,7 +1947,7 @@ describe("CanvasPage 画布讲课", () => {
     const book = renderPage("a");
     await screen.findByText("卡1");
     const bookSlot = book.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
-    expect(within(bookSlot).getByRole("button", { name: "看原书 p.12–13" })).toBeTruthy();
+    expect(within(bookSlot).getByRole("button", { name: "看原书 PDF pp.12–13" })).toBeTruthy();
     book.unmount();
 
     docs.set("b", makeDoc("", [
@@ -1958,6 +1958,28 @@ describe("CanvasPage 画布讲课", () => {
     await screen.findByText("卡1");
     const webSlot = web.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
     expect(within(webSlot).getByRole("button", { name: "看原文 p.12–13" })).toBeTruthy();
+  });
+
+  it("shows printed pages in the material directory and lesson card, and still opens the PDF file", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        pageOffset: 23,
+        sections: [
+          { id: "s1", level: 1, title: "Ch1", from: 281, to: 282 },
+          { id: "s3", level: 1, title: "Ch2", from: 1, to: 10 },
+        ],
+        teach: { s3: { status: "teaching", plan: [{ title: "A" }], cards: ["c1"] } },
+      }),
+      lessonNode("c1", 1, { pages: { from: 281, to: 282 }, total: 1 }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    expect(rowOf(container, "Ch1").querySelector(".bear-mat-range")?.textContent).toBe("原书 pp.258–259");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    const link = within(slot).getByRole("button", { name: "看原书 pp.258–259" });
+    expect(link.textContent).toContain("原书 pp.258–259");
+    fireEvent.click(link);
+    await waitFor(() => expect(openCalls).toEqual(["raw/books/ctm.pdf"]));
   });
 
   it("adds data-title to lesson and material titles for the far overlay", async () => {

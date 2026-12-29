@@ -101,7 +101,9 @@ export const canvasStrings = {
   teachGo: "去看",
   teachReading: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
     const word = kind === "book" ? "原书" : "原文";
-    return range === null ? `在读${word}…` : `在读${word} ${range}…`;
+    if (range === null) return `在读${word}…`;
+    if (range.startsWith("原书 ")) return `在读${range}…`;
+    return `在读${word} ${range}…`;
   },
   teachWriting: (n: number): string => `在写第 ${n} 张…`,
   teachNext: "讲下一张",
@@ -117,7 +119,9 @@ export const canvasStrings = {
   teachThink: "想一想",
   teachOpenOriginal: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
     const word = kind === "book" ? "原书" : "原文";
-    return range === null ? `看${word}` : `看${word} ${range}`;
+    if (range === null) return `看${word}`;
+    if (range.startsWith("原书 ")) return `看${range}`;
+    return `看${word} ${range}`;
   },
   teachOpenTitle: (range: string | null): string =>
     range === null ? "打开原文" : `打开原文（${range}，不跳页）`,

@@ -418,7 +418,7 @@ describe("lessonMaterialMarkdown", () => {
     const text = materialOf(doc, KEY, lesson);
     expect(text).toContain("按原书改后的正文");
     expect(text).not.toContain("旧正文");
-    expect(text).toContain("原书 pp.12–14");
+    expect(text).toContain("PDF pp.12–14");
     expect(text).toContain("审核：已对照原书（haiku-test）");
     expect(text).toContain("没改的正文");
     expect(text.indexOf("没改的正文")).toBeLessThan(text.indexOf("审核存疑："));
@@ -520,5 +520,41 @@ describe("canvasLectureRawMarkdown", () => {
         "",
       ].join("\n"),
     );
+  });
+});
+
+describe("lessonMaterialMarkdown page labels", () => {
+  it("writes printed pages for PDF materials with pageOffset, falls back to PDF pages, and leaves Markdown alone", () => {
+    const lesson = entry(KEY, SECTIONS.slice(0, 1));
+    const pdfDoc = docWith(
+      [
+        materialNode(SECTIONS.slice(0, 1), {}),
+        cardNode("c1", { pages: { from: 281, to: 282 } }),
+      ],
+      { [KEY]: lesson },
+    );
+    pdfDoc.nodes[0]!.xuegen.pageOffset = 23;
+    expect(materialOf(pdfDoc, KEY, lesson)).toContain("原书 pp.258–259");
+    pdfDoc.nodes[0]!.xuegen.pageOffset = 0;
+    expect(materialOf(pdfDoc, KEY, lesson)).toContain("原书 pp.281–282");
+    delete pdfDoc.nodes[0]!.xuegen.pageOffset;
+    expect(materialOf(pdfDoc, KEY, lesson)).toContain("PDF pp.281–282");
+    const single = docWith(
+      [materialNode(SECTIONS.slice(0, 1)), cardNode("c1", { pages: { from: 5, to: 5 } })],
+      { [KEY]: lesson },
+    );
+    single.nodes[0]!.xuegen.pageOffset = 23;
+    expect(materialOf(single, KEY, lesson)).toContain("PDF p.5");
+    const mdDoc = docWith(
+      [
+        materialNode(SECTIONS.slice(0, 1)),
+        cardNode("c1", { pages: { from: 12, to: 14 } }),
+      ],
+      { [KEY]: lesson },
+    );
+    const md = mdDoc.nodes[0]!;
+    md.xuegen.format = "md";
+    md.xuegen.pageOffset = 23;
+    expect(materialOf(mdDoc, KEY, lesson)).toContain("原书 pp.12–14");
   });
 });

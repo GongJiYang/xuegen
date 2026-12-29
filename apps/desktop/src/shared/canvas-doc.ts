@@ -187,7 +187,9 @@ function serializeNode(node: CanvasDocNode, extras: Record<string, unknown> | un
   if (node.text !== undefined) out.text = node.text;
   if (node.file !== undefined) out.file = node.file;
   if (node.url !== undefined) out.url = node.url;
-  out.xuegen = orderedXuegen(node.xuegen, ["kind"]);
+  const xuegen = { ...node.xuegen };
+  delete xuegen.pageOffset;
+  out.xuegen = orderedXuegen(xuegen, ["kind"]);
   if (extras !== undefined) {
     for (const [key, value] of Object.entries(extras)) {
       if (!(key in out)) out[key] = value;

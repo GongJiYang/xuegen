@@ -433,6 +433,66 @@ describe("canvas review fix", () => {
     expect(doc.edges).toHaveLength(1);
   });
 
+  it("writes printed page labels when fixing a PDF card", async () => {
+    const f = setup({
+      nodes: [
+        materialNode(),
+        cardNode({
+          xuegen: {
+            review: doubt,
+            card: {
+              n: 1,
+              total: 2,
+              title: "定义卡",
+              covers: ["定义"],
+              paragraphs: ["看了第 281 页。"],
+              terms: ["定义"],
+              pages: { from: 281, to: 282 },
+            },
+          },
+        }),
+      ],
+    });
+    mkdirSync(join(f.vault, "wiki", "shelf"), { recursive: true });
+    writeFileSync(
+      join(f.vault, "wiki", "shelf", "epp.md"),
+      ["---", "kind: book", "file: raw/books/b.pdf", "page_offset: 23", "---", ""].join("\n"),
+      "utf8",
+    );
+    patchCanvas(
+      f.vault,
+      f.canvasId,
+      {
+        setNodes: [
+          {
+            id: "m1",
+            xuegen: {
+              format: "pdf",
+              file: "raw/books/b.pdf",
+              shelf: "epp",
+              pages: 282,
+              sections: [{ id: "s1", level: 1, title: "第一节", from: 281, to: 282 }],
+            },
+          },
+        ],
+      },
+      NOW,
+    );
+    const completeTeach = vi.fn().mockResolvedValue(fixedResponse());
+    await runCanvasReview(
+      request({ canvasId: f.canvasId, action: "fix" }),
+      makeDeps(f, {
+        completeTeach,
+        completeReview: () => Promise.resolve('{"verdict":"ok","issues":[]}'),
+        readSection: () => Promise.resolve("原文"),
+      }),
+    );
+    const node = cardOf(f)!;
+    expect(node.text).toContain("原书 pp.258–259");
+    expect(node.text).not.toContain("281");
+    expect((node.xuegen.card as Record<string, unknown>).pages).toEqual({ from: 281, to: 282 });
+  });
+
   it("preserves covers and terms when the model omits them", async () => {
     const f = setup({ nodes: [materialNode(), cardNode({ xuegen: { review: doubt } })] });
     const completeTeach = vi.fn().mockResolvedValue(

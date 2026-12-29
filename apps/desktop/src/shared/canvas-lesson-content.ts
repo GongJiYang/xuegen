@@ -19,6 +19,7 @@ import {
   type TeachSectionState,
 } from "./canvas-teach.js";
 import { cardFromArgs } from "./lesson-card.js";
+import { materialPagesInfo, type MaterialFormat } from "./material.js";
 import type { LessonReview } from "./lesson-calls.js";
 
 export interface LessonCardSource {
@@ -60,6 +61,8 @@ export interface LessonCardContent {
   data: LessonCardData;
   tries: CardTry[];
   asks: LessonAskContent[];
+  materialFormat?: MaterialFormat;
+  pageOffset?: number;
 }
 
 export interface LessonSectionProgress {
@@ -297,12 +300,17 @@ export function lessonContentOf(
   if (key === null || key === undefined || key === "") return emptyContent();
   const entry = doc.xuegen.lessons?.[key];
   if (entry === undefined) return emptyContent();
-  const cards: LessonCardContent[] = lessonCardsOf(doc, key).map((item) => ({
-    nodeId: item.node.id,
-    data: item.data,
-    tries: parseCardTries(item.node.xuegen.tries),
-    asks: asksOf(doc, item.node.id),
-  }));
+  const cards: LessonCardContent[] = lessonCardsOf(doc, key).map((item) => {
+    const pages = materialPagesInfo(doc, item.data.source.material);
+    return {
+      nodeId: item.node.id,
+      data: item.data,
+      tries: parseCardTries(item.node.xuegen.tries),
+      asks: asksOf(doc, item.node.id),
+      ...(pages.format === undefined ? {} : { materialFormat: pages.format }),
+      ...(pages.pageOffset === undefined ? {} : { pageOffset: pages.pageOffset }),
+    };
+  });
   const nodeIds: string[] = [];
   for (const card of cards) {
     nodeIds.push(card.nodeId);

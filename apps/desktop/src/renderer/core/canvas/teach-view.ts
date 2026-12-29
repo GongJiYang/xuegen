@@ -14,6 +14,7 @@ import {
   type TeachSectionState,
 } from "@shared/canvas-teach.js";
 import type { MaterialFormat, MaterialSection, MaterialXuegen } from "@shared/material.js";
+import { pagesLabel } from "@shared/book-pages.js";
 import { sectionToneMap, type SectionTone } from "@shared/canvas-tone.js";
 import { materialKindOf, materialOf, sectionRange, type MaterialKind } from "./material-view.js";
 
@@ -129,7 +130,7 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
         pagesLabel:
           material === null || section === undefined
             ? null
-            : lessonCardPagesLabel(data.card, section, material.format),
+            : lessonCardPagesLabel(data.card, section, material.format, material.pageOffset),
         tone,
         lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : noBook ? sectionId : null,
         lessonId: entry?.lesson ?? entryByNode?.lesson ?? (noBook ? keyLessonId : null),
@@ -149,13 +150,17 @@ export function lessonCardPagesLabel(
   card: TeachCard,
   section: MaterialSection,
   format: MaterialFormat,
+  pageOffset?: number,
 ): string | null {
   if (card.pages !== undefined) {
+    if (format === "pdf") {
+      return pagesLabel({ format, pageOffset, range: card.pages });
+    }
     return card.pages.from === card.pages.to
       ? `p.${card.pages.from}`
       : `p.${card.pages.from}–${card.pages.to}`;
   }
-  return sectionRange(section, format);
+  return sectionRange(section, format, pageOffset);
 }
 
 export function materialSectionOf(

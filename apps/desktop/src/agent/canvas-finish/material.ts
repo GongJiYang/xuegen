@@ -8,6 +8,7 @@ import type {
   LessonContent,
   LessonSectionProgress,
 } from "../../shared/canvas-lesson-content.js";
+import { pagesLabel } from "../../shared/book-pages.js";
 import { cardMarkdown } from "../lecture-raw.js";
 
 const ACTION_MARKER = /⟦xuegen:[^⟧]*⟧/g;
@@ -103,8 +104,18 @@ function asksMarkdown(asks: readonly LessonAskContent[], cardId: string): string
   return ["#### 用户的提问（学根回答的，不是答题）", "", blocks.join("\n\n")].join("\n");
 }
 
+function cardPagesLabel(card: LessonCardContent): string | undefined {
+  const pages = card.data.card.pages;
+  if (pages === undefined || card.materialFormat === undefined) return undefined;
+  return pagesLabel({
+    format: card.materialFormat,
+    pageOffset: card.pageOffset,
+    range: pages,
+  });
+}
+
 function cardBlockOf(card: LessonCardContent): string {
-  const parts = [cardMarkdown(cardViewOf(card))];
+  const parts = [cardMarkdown(cardViewOf(card), cardPagesLabel(card))];
   const tries = triesMarkdown(card.tries);
   if (tries !== null) parts.push(tries);
   const asks = asksMarkdown(card.asks, card.nodeId);

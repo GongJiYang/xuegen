@@ -1,4 +1,4 @@
-import type { CanvasDocNode } from "./canvas-doc-types.js";
+import type { CanvasDoc, CanvasDocNode } from "./canvas-doc-types.js";
 import { isCanvasId } from "./canvas-doc.js";
 
 export type MaterialFormat = "pdf" | "epub" | "md";
@@ -20,6 +20,7 @@ export interface MaterialXuegen {
   author?: string;
   file: string;
   shelf?: string;
+  pageOffset?: number;
   url?: string;
   pages?: number;
   status: MaterialStatus;
@@ -258,4 +259,19 @@ export function isMaterialRequest(value: unknown): boolean {
   if (typeof value.id !== "string" || !isCanvasId(value.id)) return false;
   if (!isFiniteNumber(value.x) || !isFiniteNumber(value.y)) return false;
   return isSource(value.source);
+}
+
+export function materialPagesInfo(
+  doc: CanvasDoc,
+  materialId: string,
+): { format?: MaterialFormat; pageOffset?: number } {
+  const node = doc.nodes.find((item) => item.id === materialId);
+  if (node === undefined || node.xuegen.kind !== "material") return {};
+  const format = node.xuegen.format;
+  if (format !== "pdf" && format !== "epub" && format !== "md") return {};
+  const offset = node.xuegen.pageOffset;
+  return {
+    format,
+    ...(typeof offset === "number" && Number.isFinite(offset) ? { pageOffset: offset } : {}),
+  };
 }
