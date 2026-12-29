@@ -11,6 +11,7 @@ import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
 import {
   courseTodayBySlug,
   doneTodayOf,
+  lessonDoneOf,
   lessonLineOf,
   nextSessionForLesson,
   openLessonOf,
@@ -176,6 +177,32 @@ describe("course-today 读取", () => {
     const map = courseTodayBySlug([course({ slug: "old", title: "停用课", archived: true })]);
     expect(lessonLineOf(map, "old", TOMORROW)).toBeNull();
     expect(lessonLineOf(null, "ctm", TOMORROW)).toBeNull();
+  });
+
+  it("学没学完：先看 doneLessons，不在其他列表里也算；旧数据没有 doneLessons 照旧看 course.today", () => {
+    const map = courseTodayBySlug([
+      course({
+        slug: "ctm",
+        title: "编程范式",
+        nextLesson: lesson("D8", "2026-12-20"),
+        doneLessons: ["D9"],
+      }),
+    ]);
+    expect(lessonDoneOf(map, "ctm", "D9")).toBe(true);
+    expect(lessonDoneOf(map, "ctm", "D8")).toBe(false);
+    expect(lessonDoneOf(map, "ctm", "D99")).toBeNull();
+    expect(lessonDoneOf(null, "ctm", "D9")).toBeNull();
+    const old = courseTodayBySlug([
+      course({
+        slug: "old",
+        title: "旧数据",
+        nextLesson: lesson("D8", "2026-12-20"),
+        plannedToday: [lesson("D9", "2026-12-23", { done: true })],
+      }),
+    ]);
+    expect(lessonDoneOf(old, "old", "D9")).toBe(true);
+    expect(lessonDoneOf(old, "old", "D8")).toBe(false);
+    expect(lessonDoneOf(old, "old", "D99")).toBeNull();
   });
 
   it("主题取冒号后的短语；没有冒号时去掉 ChN §x 前缀", () => {

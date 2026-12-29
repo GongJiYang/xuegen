@@ -54,6 +54,16 @@ test("今天那节已学完：todayLesson 为 null，plannedToday 带 done，下
   assert.deepEqual(out.overdue, []);
 });
 
+test("doneLessons：上周排的、今天学完的课次在里，没学完的不在；停用和没有排期是空数组", () => {
+  const out = lessonToday(schedule(ROWS), new Set([...firstFour, "D5"]), "2026-11-25");
+  assert.equal(out.todayLesson.id, "D6");
+  assert.deepEqual(out.doneLessons, ["D1", "D2", "D3", "D4", "D5"]);
+  assert.equal(out.doneLessons.includes("D6"), false);
+  assert.deepEqual(lessonToday(schedule(ROWS), new Set([...firstFour, "D5"]), "2026-11-25", { archived: true }).doneLessons, []);
+  assert.deepEqual(lessonToday(schedule(ROWS), new Set([...firstFour, "D5"]), "2026-11-25", {}).doneLessons, ["D1", "D2", "D3", "D4", "D5"]);
+  assert.deepEqual(lessonToday(null, new Set(["D1"]), "2026-11-25").doneLessons, []);
+});
+
 test("没学的留在原日：逾期课次不改日期，今天这节只认原排今天，下一节仍是最早没学的", () => {
   const out = lessonToday(schedule(ROWS), firstFour, "2026-11-25");
   assert.deepEqual(ids(out.rows.filter((item) => item.kind === "new")), ["D1", "D2", "D3", "D4", "D5", "D6"]);
@@ -196,6 +206,7 @@ test("没有排期表：全部为空并带 hasSchedule:false", () => {
     upcoming: null,
     week: null,
     hasSchedule: false,
+    doneLessons: [],
   });
 });
 
@@ -325,18 +336,21 @@ test("CLI --vault：整库逐门给 slug / 标题 / 今天这节 / 下一节 / �
     assert.equal(ctm.nextLesson.id, "D6");
     assert.equal(ctm.defaultLesson.id, "D6");
     assert.deepEqual(ctm.plannedToday.map((item) => [item.id, item.done]), [["D5", true]]);
+    assert.deepEqual(ctm.doneLessons, ["D1", "D2", "D3", "D4", "D5"]);
 
     const archived = out.find((item) => item.slug === "archived");
     assert.equal(archived.archived, true);
     assert.equal(archived.nextLesson, null);
     assert.equal(archived.todayLesson, null);
     assert.equal(archived.defaultLesson, null);
+    assert.deepEqual(archived.doneLessons, []);
 
     const none = out.find((item) => item.slug === "noschedule");
     assert.equal(none.hasSchedule, false);
     assert.equal(none.nextLesson, null);
     assert.equal(none.defaultLesson, null);
     assert.deepEqual(none.plannedToday, []);
+    assert.deepEqual(none.doneLessons, []);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

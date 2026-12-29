@@ -368,7 +368,7 @@ describe("courseLineOf：在学和今天开过的旧上课", () => {
       TODAY,
       null,
       {
-        learning: { course: "math", lesson: "D9" },
+        learning: { course: "math", lesson: "D9", topic: "D9 主题" },
         lessons: { "math/D9": lessonEntry("math", "D9") },
         opened: {},
       },
@@ -416,9 +416,10 @@ describe("courseLineOf：在学和今天开过的旧上课", () => {
       ]),
     ]);
     const d8 = todayLesson("D8", "2026-12-20");
+    const doneToday = todayCourse("math", "离散数学", { defaultLesson: d8, doneLessons: ["D9"] });
     const openedDone = courseLineOf(
       completed,
-      [todayCourse("math", "离散数学", { defaultLesson: d8 })],
+      [doneToday],
       TODAY,
       null,
       { opened: { math: "D9" } },
@@ -426,10 +427,10 @@ describe("courseLineOf：在学和今天开过的旧上课", () => {
     expect(openedDone).toMatchObject({ status: "next", lesson: { id: "D8" }, dateText: "排在 12-20" });
     const learningDone = courseLineOf(
       completed,
-      [todayCourse("math", "离散数学", { defaultLesson: d8 })],
+      [doneToday],
       TODAY,
       null,
-      { learning: { course: "math", lesson: "D9" } },
+      { learning: { course: "math", lesson: "D9", topic: "D9 主题" } },
     );
     expect(learningDone?.status).not.toBe("learning");
     expect(learningDone?.lesson?.id).toBe("D8");
@@ -450,7 +451,7 @@ describe("courseLineOf：在学和今天开过的旧上课", () => {
     });
     expect(
       courseLineOf(outline, [first, second], TODAY, null, {
-        learning: { course: "second", lesson: "B1" },
+        learning: { course: "second", lesson: "B1", topic: "B1 主题" },
       })?.course.slug,
     ).toBe("second");
     expect(
@@ -469,7 +470,7 @@ describe("courseLineOf：在学和今天开过的旧上课", () => {
       ]),
     ]);
     const today = todayCourse("math", "离散数学", { defaultLesson: todayLesson("D9", "2026-12-23") });
-    const context = { learning: { course: "math", lesson: "D9" } };
+    const context = { learning: { course: "math", lesson: "D9", topic: "D9 主题" } };
     const other = courseLineOf(outline, [today], TODAY, { courseSlug: "math", lessonId: "D10" }, context);
     expect(other).toMatchObject({ status: "next", lesson: { id: "D10" }, canStudy: true });
     expect(other?.dateText).toBe("排在 12-25");
@@ -486,7 +487,7 @@ describe("courseLineOf：在学和今天开过的旧上课", () => {
     ]);
     const today = todayCourse("math", "离散数学", { defaultLesson: todayLesson("L03", "2026-12-23") });
     const line = courseLineOf(outline, [today], TODAY, null, {
-      learning: { course: "math", lesson: "L03" },
+      learning: { course: "math", lesson: "L03", topic: "L03 主题" },
       lessons: {
         "math/L03": lessonEntry("math", "L03"),
         "math/第 3 讲": lessonEntry("math", "第 3 讲"),
@@ -498,5 +499,28 @@ describe("courseLineOf：在学和今天开过的旧上课", () => {
       symbol: "◐",
       dateLabel: "12-25",
     });
+  });
+});
+
+describe("courseLineOf：学完的 learning / opened 不再决定默认课", () => {
+  it("在学第二门的 L03、L03 学完、今天第一门有课 → 默认第一门", () => {
+    const outline = outlineOf([
+      outlineCourse("first", "第一门", [outlineLesson("A1", TODAY)]),
+      outlineCourse("second", "第二门", [outlineLesson("L03", "2027-01-05", { done: true })]),
+    ]);
+    const first = todayCourse("first", "第一门", {
+      todayLesson: todayLesson("A1", TODAY),
+      nextLesson: todayLesson("A1", TODAY),
+      defaultLesson: todayLesson("A1", TODAY),
+    });
+    const second = todayCourse("second", "第二门", {
+      defaultLesson: todayLesson("L03", "2027-01-05"),
+      doneLessons: ["L03"],
+    });
+    const line = courseLineOf(outline, [first, second], TODAY, null, {
+      learning: { course: "second", lesson: "L03", topic: "L03 主题" },
+    });
+    expect(line?.course.slug).toBe("first");
+    expect(line?.lesson?.id).toBe("A1");
   });
 });

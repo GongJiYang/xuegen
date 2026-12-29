@@ -11,7 +11,6 @@ import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import {
   lessonContentOf,
-  lessonDoneOf,
   shortTopic,
   type CourseLessonLine,
   type CourseTodayMap,
@@ -116,12 +115,13 @@ function lessonTopic(
   slug: string,
   lesson: string,
   file: string | undefined,
+  fallback: string | undefined,
 ): string {
   const detail = file === undefined ? undefined : input.sessionDetails?.get(file);
   const content = lessonContentOf(input.courseToday, slug, lesson);
   if (detail?.lesson === lesson && detail.topic !== "") return detail.topic;
   if (content !== null && content !== "") return shortTopic(content);
-  return "";
+  return fallback === undefined || fallback === "" ? "" : shortTopic(fallback);
 }
 
 /** 每门课一行（按 slug 去重，同科目两门课各一行）。 */
@@ -155,18 +155,11 @@ export function todayRowsByFolder(input: TodayRowsInput): Map<string, TodayRowEn
       : null;
     const subjectId = key.startsWith("subject:") ? key.slice("subject:".length) : null;
     const canvasLearning = subjectId === null ? null : input.canvasLearning?.[subjectId] ?? null;
-    const doneOf = (id: string): boolean | null => {
-      const done = lessonDoneOf(input.courseToday, slug, id);
-      if (done === true) return true;
-      if (line !== null && line.when === "none" && line.label.includes(id)) return true;
-      return done;
-    };
     const current = currentLessonOf({
       slug,
       learning: canvasLearning,
       opened: openedLesson,
-      course: input.courseToday?.[slug],
-      doneOf,
+      courseToday: input.courseToday,
     });
     if (current !== null && current.kind === "learning") {
       const todayCourse = input.courseToday?.[slug];
@@ -178,7 +171,7 @@ export function todayRowsByFolder(input: TodayRowsInput): Map<string, TodayRowEn
       const row: FolderToday = {
         label: current.id,
         full: fullWithLesson(course.label, current.id),
-        topic: lessonTopic(input, slug, current.id, courseFile),
+        topic: lessonTopic(input, slug, current.id, courseFile, canvasLearning?.topic),
         busy,
         active: course.active,
         started: true,

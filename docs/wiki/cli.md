@@ -40,9 +40,9 @@ order: 120
 - `env -u NODE_OPTIONS node skills/course/course-today.mjs <课程页.md> [--today YYYY-MM-DD] [--json]`
 - `env -u NODE_OPTIONS node skills/course/course-today.mjs --vault <库> [--today YYYY-MM-DD] [--json]`
 
-**会发生什么**：只读不写。只由排期表 + `Learning Record` 的「完成：」行算出「今天这节」「下一节」「默认那节」「逾期」「本周」，不读 `This Week` 的手写勾选与手写课次。
+**会发生什么**：只读不写。只由排期表 + `Learning Record` 的「完成：」行算出「今天这节」「下一节」「默认那节」「逾期」「本周」和全部学完的新课 id `doneLessons`，不读 `This Week` 的手写勾选与手写课次。
 **规则与限制**：
-- 「今天这节」只认排期日正好是今天的未完成新课；「下一节」是最早没学的（讲了一半的优先）；「默认那节」`defaultLesson` 只有一处规则：讲了一半的 → 没有就今天排的第一节没学的（`todayLesson`）→ 没有就第一节没学的（`nextLesson`）→ null。开课 brief、下课、科目页「这节课」都用它；今天排过但已学完的那节只进 `plannedToday`。
+- 「今天这节」只认排期日正好是今天的未完成新课；「下一节」是最早没学的（讲了一半的优先）；「默认那节」`defaultLesson` 只有一处规则：讲了一半的 → 没有就今天排的第一节没学的（`todayLesson`）→ 没有就第一节没学的（`nextLesson`）→ null。开课 brief、下课、科目页「这节课」都用它；今天排过但已学完的那节只进 `plannedToday`；`doneLessons` 是这门课全部学完的新课 id，按排期顺序，和 `outline` 的 `done` 同来自 `completedIds`，没有排期或停用时是空数组。
 - 本周按课程所属周期的周算：周期页 frontmatter 的 `start` 是第 1 周第一天，第 N 周为第 N 个七天；没有周期、周期页缺失或今天在周期之外就退回自然周（周一到周日）。
 - 本周标签写作 `第 N 周 · MM-DD ~ MM-DD · 首个课次–末个课次`；退回自然周时不写「第 N 周」，本周没课写「本周无课」。
 - 没有排期标记的课输出 `hasSchedule: false`，界面显示「没有排期」，不落回手写文字。

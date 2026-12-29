@@ -129,7 +129,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     }),
     [goPage, openKeys, props.onOpenBook, props.onPrompt],
   );
-  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, onPickSession: props.sessions.onPick, subjectId, trashCount: trash.entries.length + canvas.trashCount, canvas, canvases, domains });
+  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, onPickSession: props.sessions.onPick, subjectId, trashCount: trash.entries.length + canvas.trashCount, canvas, domains });
   const canvasSubjectId = sidebar.subjectCanvasId;
   const studySwitch = useMemo<StudyTabSwitch>(
     () => ({

@@ -81,7 +81,7 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
       ...(parsed.doc.xuegen.home === true ? { home: true as const } : {}),
       ...(learningEntry === undefined
         ? {}
-        : { learning: { course: learningEntry.course, lesson: learningEntry.lesson } }),
+        : { learning: { course: learningEntry.course, lesson: learningEntry.lesson, topic: learningEntry.topic } }),
     });
   }
   return entries.sort((a, b) => {

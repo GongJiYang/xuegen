@@ -2,12 +2,12 @@ import type { CanvasLearningRef, CanvasLessonEntry } from "@shared/canvas-doc.js
 import type { CourseToday } from "@shared/course-today.js";
 import type { SubjectOutline } from "@shared/subject-outline.js";
 import { currentLessonOf } from "../board/current-lesson.js";
+import { courseTodayBySlug, lessonDoneOf, type CourseTodayMap } from "../board/course-today.js";
 import {
   activeCoursesOf,
   courseLineMarks,
   rowForLesson,
   statusForRow,
-  todayLessonIn,
   type ActiveCourse,
 } from "./course-line-rows.js";
 
@@ -75,15 +75,23 @@ export interface CourseLineContext {
 function defaultCourseOf(
   courses: readonly ActiveCourse[],
   context: CourseLineContext | null | undefined,
+  courseToday: CourseTodayMap,
 ): ActiveCourse {
   const learning = context?.learning ?? null;
   if (learning !== null && learning !== undefined) {
-    const match = courses.find((course) => course.outline.slug === learning.course);
+    const match = courses.find(
+      (course) =>
+        course.outline.slug === learning.course &&
+        lessonDoneOf(courseToday, learning.course, learning.lesson) !== true,
+    );
     if (match !== undefined) return match;
   }
   const opened = context?.opened ?? null;
   if (opened !== null && opened !== undefined) {
-    const match = courses.find((course) => (opened[course.outline.slug] ?? null) !== null);
+    const match = courses.find((course) => {
+      const id = opened[course.outline.slug] ?? null;
+      return id !== null && lessonDoneOf(courseToday, course.outline.slug, id) !== true;
+    });
     if (match !== undefined) return match;
   }
   return (
@@ -108,24 +116,18 @@ function resolveLesson(
   selection: CourseLineSelection | null | undefined,
   todayDate: string,
   context: CourseLineContext | null | undefined,
+  courseToday: CourseTodayMap,
 ): { status: CourseLineStatus; lesson: CourseLineLesson | null } {
   const pickedId = selection?.lessonId ?? null;
   if (pickedId !== null) {
     const picked = rowForLesson(course, pickedId, todayDate, context);
     if (picked !== null) return statusForRow(picked, course.outline.slug, context);
   }
-  const doneOf = (id: string): boolean | null => {
-    const row = course.rows.find((item) => item.id === id);
-    if (row !== undefined) return row.done;
-    const todayLesson = todayLessonIn(course.today, id);
-    return todayLesson === null ? null : todayLesson.done;
-  };
   const current = currentLessonOf({
     slug: course.outline.slug,
     learning: context?.learning ?? null,
     opened: context?.opened?.[course.outline.slug] ?? null,
-    course: course.today,
-    doneOf,
+    courseToday,
   });
   if (current === null) return { status: "all-done", lesson: null };
   const row = rowForLesson(course, current.id, todayDate, context);
@@ -155,11 +157,12 @@ export function courseLineOf(
   context?: CourseLineContext | null,
 ): CourseLine | null {
   if (outline === null || outline === undefined) return null;
+  const todayMap = courseTodayBySlug(courseToday ?? []);
   const active = activeCoursesOf(outline, courseToday ?? [], todayDate, context);
   if (active.length === 0) return null;
-  const fallback = defaultCourseOf(active, context);
+  const fallback = defaultCourseOf(active, context, todayMap);
   const course = chosenCourseOf(active, fallback, selection);
-  const { status, lesson } = resolveLesson(course, selection, todayDate, context);
+  const { status, lesson } = resolveLesson(course, selection, todayDate, context, todayMap);
   return {
     status,
     course: { slug: course.outline.slug, title: course.outline.title },

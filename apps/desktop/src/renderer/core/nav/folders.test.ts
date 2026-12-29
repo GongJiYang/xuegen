@@ -1319,7 +1319,7 @@ describe("buildFolders：在学那一行", () => {
   }
 
   function build(overrides: {
-    learning?: { course: string; lesson: string } | null;
+    learning?: { course: string; lesson: string; topic?: string } | null;
     openSubjectCanvas?: ReturnType<typeof vi.fn>;
     courseToday?: Record<string, unknown>;
     label?: string;
@@ -1343,7 +1343,18 @@ describe("buildFolders：在学那一行", () => {
       courseToday: (overrides.courseToday ?? ctmToday()) as never,
       ...(overrides.learning === undefined
         ? {}
-        : { canvasLearning: { "ctm-subject": overrides.learning } }),
+        : {
+            canvasLearning: {
+              "ctm-subject":
+                overrides.learning === null
+                  ? null
+                  : {
+                      course: overrides.learning.course,
+                      lesson: overrides.learning.lesson,
+                      topic: overrides.learning.topic ?? "",
+                    },
+            },
+          }),
       ...(overrides.openSubjectCanvas === undefined
         ? {}
         : { openSubjectCanvas: overrides.openSubjectCanvas }),
@@ -1389,7 +1400,8 @@ describe("buildFolders：在学那一行", () => {
       courseToday: ctmToday({
         defaultLesson: lesson("D10", "2026-12-30"),
         nextLesson: lesson("D10", "2026-12-30"),
-        plannedToday: [lesson("D9", "2026-12-23", undefined, true)],
+        plannedToday: [],
+        doneLessons: ["D9"],
       }),
     });
     const ctm = done.folders.find((folder) => folder.key === "subject:ctm-subject")!;
@@ -1435,7 +1447,7 @@ describe("buildFolders：在学那一行", () => {
       custom: [],
       today: TODAY,
       courseToday: courseToday as never,
-      canvasLearning: { "ctm-subject": { course: "other", lesson: "第 3 讲" } },
+      canvasLearning: { "ctm-subject": { course: "other", lesson: "第 3 讲", topic: "第 3 讲 主题" } },
       openSubjectCanvas: vi.fn(),
     });
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
@@ -1443,6 +1455,22 @@ describe("buildFolders：在学那一行", () => {
       ["today", "L03"],
       ["learning", "第 3 讲"],
     ]);
+  });
+
+  it("提前学下个月的 D20：课程数据里没有，主题用画布 learning 带的 topic", () => {
+    const { folders } = build({
+      learning: { course: "ctm", lesson: "D20", topic: "Ch5 §5.5：D20 主题" },
+      courseToday: ctmToday({
+        defaultLesson: lesson("D8", "2026-12-20"),
+        nextLesson: lesson("D8", "2026-12-20"),
+      }),
+    });
+    const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
+    expect(ctm.today).toMatchObject({
+      label: "D20",
+      topic: "D20 主题",
+      when: "learning",
+    });
   });
 
   it("停用的课、没有 learning 时和原来一样", () => {

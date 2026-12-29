@@ -4,6 +4,7 @@ import type { CanvasLearningRef, CanvasListItem } from "@shared/canvas-doc.js";
 import type { CanvasesResource } from "../../core/canvas/use-canvases.js";
 import type { SessionsView } from "../contract.js";
 import { useCanvasTrash, type CanvasTrashView } from "../../core/canvas/use-canvas-trash.js";
+import { useSubjectCanvas, type SubjectCanvasController } from "../../core/canvas/use-subject-canvas.js";
 import { recentCanvasId, resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
@@ -58,6 +59,7 @@ export function useShellCanvas(
   sidebar: ShellCanvasSidebar;
   page: CanvasPageProps;
   foldersInput: ShellCanvasFoldersInput;
+  subjectOpen: SubjectCanvasController;
   trash: CanvasTrashView;
   trashCount: number;
   toast: { message: string; undo?: (() => void) | undefined; undoLabel?: string | undefined } | null;
@@ -88,6 +90,13 @@ export function useShellCanvas(
     },
     [goPage],
   );
+
+  const subjectOpen = useSubjectCanvas({
+    canvases,
+    page,
+    openCanvas,
+    showToast,
+  });
 
   const createCanvas = useCallback((): void => {
     if (creatingRef.current) return;
@@ -148,10 +157,7 @@ export function useShellCanvas(
   const foldersInput: ShellCanvasFoldersInput = {
     canvasSubjects,
     canvasLearning,
-    openSubjectCanvas: (subjectId: string): void => {
-      const home = pickSubjectHomeCanvas(items, subjectId);
-      if (home !== null) openCanvas(home.id);
-    },
+    openSubjectCanvas: subjectOpen.open,
   };
 
   return {
@@ -164,6 +170,7 @@ export function useShellCanvas(
       onTrashCanvas: trashFromSidebar,
     },
     foldersInput,
+    subjectOpen,
     page: {
       canvasId,
       items,

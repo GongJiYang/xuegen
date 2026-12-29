@@ -635,6 +635,15 @@ describe("CanvasCourseLine 在学和旧的上课", () => {
       ],
       concepts: [],
     };
+    const current = todayLesson("D10", TODAY);
+    todayData = [
+      todayCourse("math", "离散数学", {
+        todayLesson: current,
+        nextLesson: current,
+        defaultLesson: current,
+        doneLessons: ["D9"],
+      }),
+    ];
     docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9") }));
     renderPage();
     const group = await screen.findByRole("group", { name: courseLineStrings.label });

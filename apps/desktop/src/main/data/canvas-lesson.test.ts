@@ -346,6 +346,7 @@ describe("canvas.startLesson", () => {
       expect((listed.data as { id: string; learning?: unknown }[]).find((item) => item.id === id)?.learning).toEqual({
         course: "orbits",
         lesson: "D9",
+        topic: result.topic,
       });
     }
     const sameBytes = readFileSync(canvasFile(id), "utf8");

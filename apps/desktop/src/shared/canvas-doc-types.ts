@@ -56,6 +56,7 @@ export interface CanvasLessonEntry {
 export interface CanvasLearningRef {
   course: string;
   lesson: string;
+  topic: string;
 }
 
 export interface CanvasDocXuegen {

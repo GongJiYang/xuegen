@@ -1,4 +1,8 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useContext, useEffect, type JSX } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,6 +60,7 @@ let readErrors: Map<string, string>;
 let trashedDocs: Map<string, CanvasDoc>;
 let subjectOutline: SubjectOutline;
 let subjectToday: CourseToday[];
+let openSubjectResult: ((subject: string) => Promise<unknown>) | null;
 
 function makeDoc(title = "画布", text = ""): CanvasDoc {
   const doc = emptyCanvasDoc({ title, subject: null, now: NOW });
@@ -119,12 +124,17 @@ beforeEach(() => {
   trashedDocs = new Map();
   subjectOutline = { subject: { id: "empty", title: "空" }, courses: [], concepts: [] };
   subjectToday = [];
+  openSubjectResult = null;
   window.localStorage.clear();
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: Record<string, unknown>) => {
     const kind = request.kind as string;
     if (kind === "canvas.list") return Promise.resolve({ ok: true, data: listItems });
     if (kind === "subject.outline") return Promise.resolve({ ok: true, data: subjectOutline });
+    if (kind === "canvas.openSubject") {
+      if (openSubjectResult !== null) return openSubjectResult(request.subject as string);
+      return Promise.resolve({ ok: false, code: "unknown", error: "no openSubject" });
+    }
     if (kind === "course.today") return Promise.resolve({ ok: true, data: subjectToday });
     if (kind === "canvas.read") {
       const id = request.id as string;
@@ -700,6 +710,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     learning?: { course: string; lesson: string } | null;
     done?: string[];
     openedExtra?: string | null;
+    courseToday?: CourseToday;
   }) {
     const done = new Set(options.done ?? []);
     const lessons = ["D8", "D9", "D10"];
@@ -711,8 +722,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
       content: `Ch5 §5.2：${id} 主题`,
     }));
     const d8 = todayLesson("D8", "2026-12-20", { done: done.has("D8") });
-    const d9 = todayLesson("D9", "2026-12-23", { done: done.has("D9") });
-    const mathToday: CourseToday = {
+    const mathToday: CourseToday = options.courseToday ?? {
       slug: "math",
       title: "离散数学",
       hasSchedule: true,
@@ -721,8 +731,9 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
       nextLesson: d8,
       defaultLesson: d8,
       upcoming: null,
-      plannedToday: done.has("D9") ? [d9] : [],
+      plannedToday: [],
       overdue: [],
+      doneLessons: lessons.filter((id) => done.has(id)),
     };
     subjectOutline = {
       subject: { id: "discrete-math", title: "离散数学" },
@@ -755,7 +766,9 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
       },
     });
     const learningRef: CanvasLearningRef | undefined =
-      learning === null ? undefined : { course: learning.course, lesson: learning.lesson };
+      learning === null
+        ? undefined
+        : { course: learning.course, lesson: learning.lesson, topic: `${learning.lesson} 主题` };
     listItems = [
       {
         id: "home-1",
@@ -827,9 +840,9 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     };
   }
 
-  function sidebarText(container: HTMLElement): string {
+  function sidebarText(container: HTMLElement, key = "subject:discrete-math"): string {
     const row = container.querySelector(
-      '.bear-side-folder[data-key="subject:discrete-math"] .bear-side-today',
+      `.bear-side-folder[data-key="${key}"] .bear-side-today`,
     );
     return row?.textContent ?? "";
   }
@@ -913,7 +926,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
   });
 
   it("在学的那节在课程页打了勾：两处都不再写「在学」", async () => {
-    const wired = setup({ learning: { course: "math", lesson: "D9" }, done: ["D9"] });
+    const wired = setup({ learning: { course: "math", lesson: "D9" }, opened: "D9", done: ["D9"] });
     window.localStorage.setItem("xuegen.nav.page", "canvas");
     window.localStorage.setItem("xuegen.canvas.current", "home-1");
     const view = render(<ShellWithSidebar {...wired.shellProps} />);
@@ -922,5 +935,177 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     expect(sidebarText(view.container)).not.toContain(courseLineStrings.learning);
     expect(topText()).not.toContain(courseLineStrings.learning);
     expect(lessonId(sidebarText(view.container))).toBe(lessonId(topText()));
+  });
+
+  it("course.today 用脚本真跑：D9 排在 12-23、今天 12-29 学完，只在 doneLessons，两处都回 D8", async () => {
+    const root = mkdtempSync(join(tmpdir(), "canvas-course-today-"));
+    try {
+      mkdirSync(join(root, "wiki", "courses"), { recursive: true });
+      const table = [
+        "<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki -->",
+        "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+        "|---|---|---|---|---|",
+        "| D8 | 2026-12-20（周日） | Ch5 §5.2：D8 主题 | 书 | 能讲 |",
+        "| D9 | 2026-12-23（周三） | Ch5 §5.2：D9 主题 | 书 | 能讲 |",
+        "| D10 | 2026-12-25（周五） | Ch5 §5.2：D10 主题 | 书 | 能讲 |",
+        "<!-- xuegen:schedule:end -->",
+      ].join("\n");
+      writeFileSync(
+        join(root, "wiki", "courses", "math.md"),
+        `<!-- xuegen:course-state -->\n# 离散数学\n\n## 计划表\n\n${table}\n\n## Learning Record\n\n### 2026-12-29-01（收课：D9）\n\n- 完成：D9\n`,
+      );
+      const script = resolve(process.cwd(), "../../skills/course/course-today.mjs");
+      const output = JSON.parse(
+        execFileSync(process.execPath, [script, "--vault", root, "--today", TODAY, "--json"], { encoding: "utf8" }),
+      ) as Array<CourseToday>;
+      const scriptToday = output.find((item) => item.slug === "math")!;
+      expect(scriptToday.doneLessons).toEqual(["D9"]);
+      expect(scriptToday.plannedToday.map((item) => item.id)).not.toContain("D9");
+      expect(scriptToday.overdue.map((item) => item.id)).not.toContain("D9");
+      const wired = setup({
+        learning: { course: "math", lesson: "D9" },
+        opened: "D9",
+        done: ["D9"],
+        courseToday: scriptToday,
+      });
+      window.localStorage.setItem("xuegen.nav.page", "canvas");
+      window.localStorage.setItem("xuegen.canvas.current", "home-1");
+      const view = render(<ShellWithSidebar {...wired.shellProps} />);
+      await screen.findByRole("group", { name: courseLineStrings.label });
+      await waitFor(() => expect(sidebarText(view.container)).toContain("D8"));
+      expect(sidebarText(view.container)).not.toContain(courseLineStrings.learning);
+      expect(topText()).not.toContain(courseLineStrings.learning);
+      expect(topText()).toContain("D8");
+      expect(lessonId(sidebarText(view.container))).toBe("D8");
+      expect(lessonId(topText())).toBe("D8");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("点甲科还在等时点乙科的在学行，走同一条打开路，甲科晚到不把人拉走", async () => {
+    const tree = ["D8", "D9"];
+    const mathLessons = tree.map((id) => ({
+      id,
+      date: id === "D8" ? "2026-12-20" : "2026-12-23",
+      plannedDate: id === "D8" ? "2026-12-20" : "2026-12-23",
+      done: false,
+      content: `Ch5 §5.2：${id} 主题`,
+    }));
+    subjectOutline = {
+      subject: { id: "subject-b", title: "乙科" },
+      courses: [{ slug: "math", title: "乙科数学", book: null, lessons: mathLessons, overview: null, skips: [] }],
+      concepts: [],
+    };
+    const d8 = todayLesson("D8", "2026-12-20");
+    const mathToday: CourseToday = {
+      slug: "math",
+      title: "乙科数学",
+      hasSchedule: true,
+      archived: false,
+      todayLesson: null,
+      nextLesson: d8,
+      defaultLesson: d8,
+      upcoming: null,
+      plannedToday: [],
+      overdue: [],
+      doneLessons: [],
+    };
+    subjectToday = [mathToday];
+    const bDoc = makeDoc("乙科画布");
+    docs.set("b-1", {
+      ...bDoc,
+      xuegen: {
+        ...bDoc.xuegen,
+        subject: "subject-b",
+        home: true,
+        learning: "math/D9",
+        lessons: { "math/D9": lessonEntry("math", "D9") },
+      },
+    });
+    listItems = [
+      {
+        id: "b-1",
+        title: "乙科画布",
+        subject: "subject-b",
+        created: NOW,
+        updated: NOW,
+        nodes: 0,
+        home: true,
+        learning: { course: "math", lesson: "D9", topic: "D9 主题" },
+      },
+    ];
+    const base = props();
+    const panels = {
+      ...base.panels,
+      today: { ...base.panels.today, courseToday: { math: mathToday }, agentReady: true },
+    };
+    const tabs = {
+      items: [
+        { key: "control", label: "总控", active: true, busy: false },
+        { key: "course:math", label: "乙科数学 D8", active: false, busy: false },
+        { key: "course:a-course", label: "甲科课程 A1", active: false, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    const sessions = {
+      ...base.sessions,
+      groups: [],
+      courses: [
+        {
+          slug: "math",
+          label: "乙科（Math）",
+          sub: null,
+          topic: null,
+          tomorrow: null,
+          group: "cycle" as const,
+          line: { when: "today" as const, date: TODAY, label: "D8", topic: "D8 主题" },
+        },
+        {
+          slug: "a-course",
+          label: "甲科（A）",
+          sub: null,
+          topic: null,
+          tomorrow: null,
+          group: "cycle" as const,
+          line: { when: "today" as const, date: TODAY, label: "A1", topic: "A1 主题" },
+        },
+      ],
+      onOpenCourse: vi.fn(),
+    };
+    const domains: DomainsSink["domains"] = [
+      { id: "subject-a", title: "甲科" },
+      { id: "subject-b", title: "乙科" },
+    ];
+    let resolveOpen!: (value: unknown) => void;
+    const pending = new Promise((resolve) => {
+      resolveOpen = resolve;
+    });
+    openSubjectResult = (subject) => (subject === "subject-a" ? pending : Promise.resolve({ ok: false, code: "unknown", error: "no" }));
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "b-1");
+    const view = render(
+      <ShellWithSidebar {...props({ tabs, panels, sessions, planbook: <DomainsPlanbook domains={domains} /> })} />,
+    );
+    await screen.findByRole("button", { name: /甲科/ });
+    await waitFor(() => expect(sidebarText(view.container, "subject:subject-b")).toContain(navStrings.learningRow));
+    await userEvent.click(screen.getByTitle("甲科"));
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "subject-a" })),
+    );
+    const learningRow = view.container.querySelector(
+      '.bear-side-folder[data-key="subject:subject-b"] .bear-side-today',
+    ) as HTMLElement;
+    await userEvent.click(learningRow);
+    await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("b-1"));
+    await act(async () => {
+      resolveOpen({ ok: true, data: { canvasId: "a-1", title: "甲科画布", created: true } });
+      await pending;
+    });
+    expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("b-1");
+    expect(clientMock.data.mock.calls.some((call: unknown[]) => {
+      const request = call[0] as { kind: string; id?: string };
+      return request.kind === "canvas.read" && request.id === "a-1";
+    })).toBe(false);
   });
 });

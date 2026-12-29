@@ -107,7 +107,10 @@ export function lessonDoneOf(
   slug: string,
   id: string,
 ): boolean | null {
-  const lesson = courseLessonsOf(map?.[slug]).find((row) => row.id === id);
+  const course = map?.[slug];
+  if (course === undefined) return null;
+  if (course.doneLessons?.includes(id) === true) return true;
+  const lesson = courseLessonsOf(course).find((row) => row.id === id);
   return lesson === undefined ? null : lesson.done;
 }
 

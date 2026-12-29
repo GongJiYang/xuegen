@@ -311,6 +311,7 @@ describe("canvas-store 列表带出正在学的一节", () => {
     expect(listCanvases(vault).find((item) => item.id === created.id)?.learning).toEqual({
       course: "orbits",
       lesson: "D9",
+      topic: "轨道",
     });
     const plain = createCanvas(vault, { title: "普通", subject: null, today: TODAY, now: NOW }, home);
     const listed = listCanvases(vault).find((item) => item.id === plain.id);
