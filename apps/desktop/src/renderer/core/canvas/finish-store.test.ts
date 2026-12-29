@@ -646,6 +646,7 @@ describe("finish-store", () => {
       left: "§5.2",
       partial: true,
     });
+    expect(getFinishState("a", key)).toEqual({ phase: "written", error: null, partial: true });
     expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish).toEqual({
       record: "2026-12-14-01",
       at: "2026-12-14T10:00:00.000Z",
@@ -761,7 +762,7 @@ describe("finish-store", () => {
     });
     await assignAndFinish("a", "epp", "D10", () => undefined, env.deps);
     await flush();
-    expect(getFinishState("a", key)).toEqual({ phase: "written", error: null });
+    expect(getFinishState("a", key)).toEqual({ phase: "written", error: null, partial: true });
     expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish?.from).toEqual(free);
     await undoFinish("a", key, env.deps);
     expect(JSON.stringify(env.docs.get("a"))).toBe(before);

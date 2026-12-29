@@ -597,6 +597,23 @@ describe("finishedPartOf：学完了那一段", () => {
     });
   });
 
+  it("画布还没重读时，只要状态里带着一半，也写学了一半", () => {
+    expect(
+      finishedPartOf(
+        "math/D11",
+        { "math/D11": entry({ lesson: "D11" }) },
+        { phase: "writing", error: null, partial: true },
+      ),
+    ).toMatchObject({ id: "D11", phase: "writing", partial: true });
+    expect(
+      finishedPartOf(
+        "math/D11",
+        { "math/D11": entry({ lesson: "D11" }) },
+        { phase: "written", error: null, partial: true },
+      ),
+    ).toMatchObject({ id: "D11", phase: "written", partial: true });
+  });
+
   it("没写 finish 但状态是 writing / written / failed / undoing 也认；换个课次编号照旧", () => {
     expect(finishedPartOf("math/A1", { "math/A1": entry({ lesson: "A1" }) }, { phase: "writing", error: null })).toEqual({
       id: "A1",

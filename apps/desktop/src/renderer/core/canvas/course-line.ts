@@ -212,7 +212,7 @@ export function finishedPartOf(
     error,
     undoable: finish?.undoable !== false,
     retryable,
-    partial: finish?.partial === true,
+    partial: finish?.partial === true || state?.partial === true,
   };
 }
 

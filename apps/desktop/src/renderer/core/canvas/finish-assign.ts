@@ -3,6 +3,7 @@ import type { CanvasLessonEntry } from "@shared/canvas-doc.js";
 import {
   cardsOfFree,
   getFinishState,
+  markPartial,
   reasonOf,
   setPhase,
   startWrite,
@@ -82,6 +83,7 @@ export async function assignAndFinish(
     const doc = await deps.readDoc(canvasId);
     const content = lessonContentOf(doc, key);
     const left = content.left.length > 0 ? content.left.join("、") : undefined;
+    if (left !== undefined) markPartial(sk);
     const finished = await deps.finish({
       slug: course,
       lesson,

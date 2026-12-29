@@ -12,6 +12,7 @@ export interface FinishState {
   phase: FinishPhase;
   error: string | null;
   retryable?: boolean;
+  partial?: true;
 }
 
 export interface AssignUndoContext extends CanvasLessonAssign {
@@ -102,7 +103,19 @@ export function setPhase(
   error: string | null,
   retryable?: boolean,
 ): void {
-  states.set(sk, retryable === undefined ? { phase, error } : { phase, error, retryable });
+  const partial =
+    phase === "starting" || phase === "none" ? undefined : states.get(sk)?.partial;
+  const next: FinishState =
+    retryable === undefined ? { phase, error } : { phase, error, retryable };
+  if (partial === true) next.partial = true;
+  states.set(sk, next);
+  emit();
+}
+
+export function markPartial(sk: string): void {
+  const current = states.get(sk);
+  if (current === undefined || current.partial === true) return;
+  states.set(sk, { ...current, partial: true });
   emit();
 }
 

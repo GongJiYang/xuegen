@@ -1179,14 +1179,26 @@ describe("直接点小节讲：学完了时算进哪一节", () => {
     fireEvent.keyDown(document, { key: "Escape" });
 
     const doc = docs.get("a")!;
+    const readsBefore = clientMock.data.mock.calls.filter(
+      (call) => (call[0] as { kind: string }).kind === "canvas.read",
+    ).length;
     delete doc.xuegen.free;
-    act(() => emitVaultChanged("canvas"));
+    act(() => emitVaultChanged());
+    await waitFor(
+      () => {
+        const reads = clientMock.data.mock.calls.filter(
+          (call) => (call[0] as { kind: string }).kind === "canvas.read",
+        ).length;
+        expect(reads).toBeGreaterThan(readsBefore);
+      },
+      { timeout: 3000 },
+    );
     await waitFor(
       () => {
         expect(lineGroup().textContent).toContain(courseLineStrings.next);
         expect(lineGroup().textContent).not.toContain("不在课次里");
       },
-      { timeout: 2500 },
+      { timeout: 3000 },
     );
   });
 
