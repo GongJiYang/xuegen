@@ -1,0 +1,223 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyRest, type CanvasDoc, type CanvasLessonEntry } from "@shared/canvas-doc.js";
+
+const clientMock = vi.hoisted(() => ({
+  data: vi.fn(),
+  send: vi.fn(),
+  listeners: [] as ((event: unknown) => void)[],
+}));
+
+vi.mock("../client.js", () => ({
+  data: clientMock.data,
+  send: clientMock.send,
+  subscribe: (listener: (event: unknown) => void) => {
+    clientMock.listeners.push(listener);
+    return () => {
+      const index = clientMock.listeners.indexOf(listener);
+      if (index >= 0) clientMock.listeners.splice(index, 1);
+    };
+  },
+}));
+
+vi.mock("../today.js", () => ({
+  todayKey: () => "2026-12-14",
+  now: () => new Date("2026-12-14T10:00:00.000Z"),
+}));
+
+import { createFinishDeps } from "./finish-deps.js";
+
+async function flush(): Promise<void> {
+  for (let index = 0; index < 6; index += 1) await Promise.resolve();
+}
+
+function reply(requestId: string, payload: Record<string, unknown>): void {
+  for (const listener of [...clientMock.listeners]) {
+    listener({ type: "canvas-finish-reply", requestId, ...payload });
+  }
+}
+
+function entryOf(key: string): CanvasLessonEntry {
+  return {
+    course: "epp",
+    lesson: key.slice(key.indexOf("/") + 1),
+    topic: "课",
+    sections: [],
+    missing: [],
+    at: "2026-12-01T00:00:00.000Z",
+  };
+}
+
+function docOf(entries: Record<string, CanvasLessonEntry>): CanvasDoc {
+  return {
+    nodes: [],
+    edges: [],
+    xuegen: {
+      version: 1,
+      title: "画布",
+      subject: null,
+      created: "2026-12-01T00:00:00.000Z",
+      updated: "2026-12-01T00:00:00.000Z",
+      lessons: entries,
+    },
+    rest: emptyRest(),
+  };
+}
+
+beforeEach(() => {
+  clientMock.data.mockReset();
+  clientMock.send.mockReset();
+  clientMock.listeners.length = 0;
+});
+
+describe("finish-deps", () => {
+  it("把 course.finish / unfinish / recordStatus 和画布读写接对", async () => {
+    const key = "epp/D8";
+    const doc = docOf({ [key]: entryOf(key) });
+    clientMock.data.mockImplementation(async (request: { kind: string }) => {
+      switch (request.kind) {
+        case "course.finish":
+          return {
+            ok: true,
+            data: {
+              slug: "epp",
+              record: "2026-12-14-01",
+              heading: "第 8 课",
+              lesson: { id: "D8", content: "行星轨道" },
+              done: true,
+              next: null,
+              existing: false,
+              undoable: true,
+            },
+          };
+        case "course.unfinish":
+          return { ok: true, data: { restored: [], removed: [], keptCards: [] } };
+        case "course.recordStatus":
+          return {
+            ok: true,
+            data: { exists: true, pending: true, done: true, verified: false, left: null, summary: null },
+          };
+        case "canvas.read":
+          return { ok: true, data: doc };
+        case "canvas.patch":
+          return { ok: true, data: { doc, changed: true } };
+        default:
+          throw new Error(`unexpected ${request.kind}`);
+      }
+    });
+    const notify = vi.fn();
+    const deps = createFinishDeps(notify);
+
+    await expect(deps.finish({ slug: "epp", lesson: "D8", unanswered: true })).resolves.toEqual({
+      ok: true,
+      record: "2026-12-14-01",
+      undoable: true,
+    });
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "course.finish",
+      slug: "epp",
+      lesson: "D8",
+      today: "2026-12-14",
+      unanswered: true,
+    });
+
+    await expect(deps.unfinish({ slug: "epp", record: "2026-12-14-01" })).resolves.toEqual({ ok: true });
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "course.unfinish",
+      slug: "epp",
+      record: "2026-12-14-01",
+    });
+
+    await expect(deps.recordStatus({ slug: "epp", record: "2026-12-14-01" })).resolves.toEqual({
+      ok: true,
+      exists: true,
+      pending: true,
+    });
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "course.recordStatus",
+      slug: "epp",
+      record: "2026-12-14-01",
+    });
+
+    await expect(deps.readDoc("a")).resolves.toEqual(doc);
+    expect(clientMock.data).toHaveBeenLastCalledWith({ kind: "canvas.read", id: "a" });
+
+    const finish = { record: "2026-12-14-01", at: "2026-12-14T10:00:00.000Z", undoable: true };
+    await deps.patchLesson("a", key, (entry) => ({ ...entry, finish }));
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "canvas.patch",
+      id: "a",
+      patch: { lessons: { [key]: { ...entryOf(key), finish } } },
+    });
+    const patchCalls = clientMock.data.mock.calls.filter(
+      (call) => (call[0] as { kind: string }).kind === "canvas.patch",
+    ).length;
+    const change = vi.fn((entry: CanvasLessonEntry) => entry);
+    await deps.patchLesson("a", "epp/missing", change);
+    expect(change).not.toHaveBeenCalled();
+    expect(
+      clientMock.data.mock.calls.filter((call) => (call[0] as { kind: string }).kind === "canvas.patch"),
+    ).toHaveLength(patchCalls);
+
+    deps.notify("学根停下了");
+    expect(notify).toHaveBeenCalledWith("学根停下了");
+    expect(deps.now()).toBe("2026-12-14T10:00:00.000Z");
+
+    clientMock.data.mockResolvedValueOnce({ ok: false, code: "script-failed", error: "这节课不在计划里" });
+    await expect(deps.finish({ slug: "epp", lesson: "D9", unanswered: false })).resolves.toEqual({
+      ok: false,
+      error: "这节课不在计划里",
+    });
+    clientMock.data.mockResolvedValueOnce({ ok: false, code: "unknown", error: "查不了" });
+    await expect(deps.recordStatus({ slug: "epp", record: "2026-12-14-01" })).resolves.toEqual({
+      ok: false,
+      error: "查不了",
+    });
+  });
+
+  it("background 发 canvas-finish 请求，别的 requestId 的回复不会认错", async () => {
+    const deps = createFinishDeps();
+    let settled: unknown = null;
+    const promise = deps.background({
+      canvasId: "a",
+      key: "epp/D8",
+      record: "2026-12-14-01",
+      action: "write",
+    });
+    void promise.then((value) => {
+      settled = value;
+    });
+    expect(clientMock.send).toHaveBeenCalledTimes(1);
+    const sent = clientMock.send.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(sent).toEqual({
+      type: "canvas-finish",
+      requestId: expect.any(String),
+      canvasId: "a",
+      lesson: "epp/D8",
+      record: "2026-12-14-01",
+      action: "write",
+    });
+    expect(clientMock.listeners).toHaveLength(1);
+    reply("other-id", { ok: true, state: "written" });
+    await flush();
+    expect(settled).toBeNull();
+    expect(clientMock.listeners).toHaveLength(1);
+    reply(String(sent.requestId), { ok: true, state: "writing" });
+    await promise;
+    expect(settled).toEqual({ ok: true, state: "writing" });
+    expect(clientMock.listeners).toHaveLength(0);
+
+    clientMock.send.mockClear();
+    const failing = deps.background({
+      canvasId: "a",
+      key: "epp/D8",
+      record: "2026-12-14-01",
+      action: "stop",
+    });
+    const stopRequest = clientMock.send.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(stopRequest.action).toBe("stop");
+    expect(stopRequest.requestId).not.toBe(sent.requestId);
+    reply(String(stopRequest.requestId), { ok: false, error: "没在写" });
+    await expect(failing).resolves.toEqual({ ok: false, error: "没在写" });
+    expect(clientMock.listeners).toHaveLength(0);
+  });
+});
