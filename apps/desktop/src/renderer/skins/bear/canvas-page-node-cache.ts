@@ -1,5 +1,6 @@
 import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import type { LessonCardMeta, SectionProgress } from "../../core/canvas/teach-view.js";
+import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 
 function sameLink(left: AiLinkInfo, right: AiLinkInfo): boolean {
   return (
@@ -19,6 +20,8 @@ export function sameProgress(
 }
 
 export function sameMeta(left: LessonCardMeta, right: LessonCardMeta): boolean {
+  const leftTarget = left.lessonNextTarget;
+  const rightTarget = right.lessonNextTarget;
   return (
     left.isNewest === right.isNewest &&
     left.sectionDone === right.sectionDone &&
@@ -29,7 +32,17 @@ export function sameMeta(left: LessonCardMeta, right: LessonCardMeta): boolean {
     left.sectionId === right.sectionId &&
     left.pagesLabel === right.pagesLabel &&
     left.materialKind === right.materialKind &&
-    left.tone === right.tone
+    left.tone === right.tone &&
+    left.lessonKey === right.lessonKey &&
+    left.lessonId === right.lessonId &&
+    left.lessonLabel === right.lessonLabel &&
+    left.lessonLast === right.lessonLast &&
+    left.lessonDone === right.lessonDone &&
+    ((leftTarget === null && rightTarget === null) ||
+      (leftTarget !== null &&
+        rightTarget !== null &&
+        leftTarget.material === rightTarget.material &&
+        leftTarget.section === rightTarget.section))
   );
 }
 
@@ -43,4 +56,15 @@ export function stableLink(
   if (cached !== undefined && sameLink(cached, next)) return cached;
   cache.set(nodeId, next);
   return next;
+}
+
+export function cardPendingNext(canvasId: string, meta: LessonCardMeta | undefined): boolean {
+  if (meta === undefined) return false;
+  const target = meta.lessonNextTarget;
+  const key = teachKey(
+    canvasId,
+    target?.material ?? meta.materialId,
+    target?.section ?? meta.sectionId,
+  );
+  return getTeachRequest(key).pendingNext;
 }

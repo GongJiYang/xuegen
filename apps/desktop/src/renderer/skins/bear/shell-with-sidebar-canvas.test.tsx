@@ -13,6 +13,7 @@ import {
   type CanvasDoc,
   type CanvasLearningRef,
   type CanvasLessonEntry,
+  type CanvasLessonSection,
   type CanvasListItem,
   type CanvasPatch,
   type CanvasTrashEntry,
@@ -61,6 +62,7 @@ let trashedDocs: Map<string, CanvasDoc>;
 let subjectOutline: SubjectOutline;
 let subjectToday: CourseToday[];
 let openSubjectResult: ((subject: string) => Promise<unknown>) | null;
+let startLessonSections: Record<string, CanvasLessonSection[]>;
 
 function makeDoc(title = "画布", text = ""): CanvasDoc {
   const doc = emptyCanvasDoc({ title, subject: null, now: NOW });
@@ -125,11 +127,48 @@ beforeEach(() => {
   subjectOutline = { subject: { id: "empty", title: "空" }, courses: [], concepts: [] };
   subjectToday = [];
   openSubjectResult = null;
+  startLessonSections = {};
   window.localStorage.clear();
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: Record<string, unknown>) => {
     const kind = request.kind as string;
     if (kind === "canvas.list") return Promise.resolve({ ok: true, data: listItems });
+    if (kind === "canvas.startLesson") {
+      const id = request.id as string;
+      const course = request.course as string;
+      const lesson = request.lesson as string;
+      const current = docs.get(id);
+      if (current === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+      const key = `${course}/${lesson}`;
+      const outlineCourse = subjectOutline.courses.find((item) => item.slug === course);
+      const outlineLesson = outlineCourse?.lessons.find((item) => item.id === lesson);
+      const topic = outlineLesson?.content ?? `${lesson} 主题`;
+      const existing = current.xuegen.lessons?.[key];
+      const sections = existing?.sections ?? startLessonSections[key] ?? [];
+      const entry: CanvasLessonEntry = existing ?? {
+        course,
+        lesson,
+        topic,
+        sections,
+        missing: [],
+        at: NOW,
+      };
+      docs.set(id, {
+        ...current,
+        xuegen: {
+          ...current.xuegen,
+          learning: key,
+          lessons: { ...(current.xuegen.lessons ?? {}), [key]: entry },
+        },
+      });
+      listItems = listItems.map((item) =>
+        item.id === id ? { ...item, learning: { course, lesson, topic } } : item,
+      );
+      return Promise.resolve({
+        ok: true,
+        data: { course, lesson, topic, sections: entry.sections, missing: entry.missing },
+      });
+    }
     if (kind === "subject.outline") return Promise.resolve({ ok: true, data: subjectOutline });
     if (kind === "canvas.openSubject") {
       if (openSubjectResult !== null) return openSubjectResult(request.subject as string);
@@ -981,6 +1020,55 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it("从画布点学这节走第一条，侧栏那一行变成在学 D9", async () => {
+    const wired = setup({ learning: null });
+    const home = docs.get("home-1")!;
+    docs.set("home-1", {
+      ...home,
+      nodes: [
+        {
+          id: "m1",
+          type: "text",
+          x: 0,
+          y: 0,
+          width: 320,
+          height: 240,
+          text: "# Book",
+          xuegen: {
+            kind: "material",
+            format: "pdf",
+            title: "书",
+            file: "raw/books/b.pdf",
+            pages: 40,
+            status: "ready",
+            sections: [{ id: "s1", level: 1, title: "§5.2", from: 1, to: 10 }],
+            teach: {},
+          },
+        },
+      ],
+    });
+    startLessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.2" }];
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const view = render(<ShellWithSidebar {...wired.shellProps} />);
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(sidebarText(view.container)).not.toContain(navStrings.learningRow);
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(menu).getByRole("button", { name: /D9/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    await userEvent.click(
+      within(screen.getByRole("group", { name: courseLineStrings.label })).getByRole("button", {
+        name: courseLineStrings.studyLesson,
+      }),
+    );
+    await waitFor(() => expect(sidebarText(view.container)).toContain(navStrings.learningRow));
+    expect(sidebarText(view.container)).toContain("D9");
+    expect(topText()).toContain(courseLineStrings.learning);
+    expect(topText()).toContain("在写第 1 张");
+    expect(wired.onOpenCourse).not.toHaveBeenCalled();
   });
 
   it("点甲科还在等时点乙科的在学行，走同一条打开路，甲科晚到不把人拉走", async () => {

@@ -1,0 +1,888 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  applyCanvasPatch,
+  emptyCanvasDoc,
+  emptyRest,
+  type CanvasDoc,
+  type CanvasDocNode,
+  type CanvasLessonEntry,
+  type CanvasLessonSection,
+  type CanvasListItem,
+  type CanvasPatch,
+} from "@shared/canvas-doc.js";
+import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
+import type { SubjectOutline, SubjectOutlineCourse, SubjectOutlineLesson } from "@shared/subject-outline.js";
+import { courseLineStrings } from "../../core/canvas/course-line.js";
+import { resetTeachStore } from "../../core/canvas/teach-store.js";
+import { resetLinkStore } from "../../core/canvas/link-store.js";
+import { resetAskStore } from "../../core/canvas/ask-store.js";
+import { resetGradeStore } from "../../core/canvas/grade-store.js";
+import { setTodayOverride, todayKey } from "../../core/today.js";
+import { LearningProvider } from "../../core/settings/learning-context.js";
+import { CanvasPage, type CanvasPageProps } from "./canvas-page.js";
+
+const TODAY = "2026-12-28";
+const NOW = "2026-12-28T09:00:00.000Z";
+
+const clientMock = vi.hoisted(() => ({
+  data: vi.fn(),
+  pathForFile: vi.fn(),
+  send: vi.fn(),
+  listeners: [] as ((event: unknown) => void)[],
+}));
+
+vi.mock("../../core/client.js", () => ({
+  data: clientMock.data,
+  pathForFile: clientMock.pathForFile,
+  send: clientMock.send,
+  subscribe: (listener: (event: unknown) => void) => {
+    clientMock.listeners.push(listener);
+    return () => {
+      const index = clientMock.listeners.indexOf(listener);
+      if (index >= 0) clientMock.listeners.splice(index, 1);
+    };
+  },
+}));
+
+if (typeof Element.prototype.animate !== "function") {
+  Element.prototype.getAnimations = vi.fn(() => []) as unknown as Element["getAnimations"];
+  Element.prototype.animate = vi.fn(() => ({
+    cancel: vi.fn(),
+    finish: vi.fn(),
+    play: vi.fn(),
+    pause: vi.fn(),
+    commitStyles: vi.fn(),
+    persist: vi.fn(),
+    reverse: vi.fn(),
+    updatePlaybackRate: vi.fn(),
+    ready: Promise.resolve(),
+    finished: Promise.resolve(),
+    currentTime: 0,
+    playState: "running",
+    replaceState: "active",
+    startTime: 0,
+    timeline: null,
+    effect: null,
+    id: "",
+    pending: false,
+    playbackRate: 1,
+    autoScroll: false,
+    oncancel: null,
+    onfinish: null,
+    onremove: null,
+    dispatchEvent: vi.fn(),
+  })) as unknown as Element["animate"];
+}
+
+interface TeachCall {
+  type: "canvas-teach";
+  requestId: string;
+  canvasId: string;
+  materialId: string;
+  sectionId: string;
+  action: "next" | "prepare" | "stop";
+  lesson?: string;
+}
+
+function sectionsDef(): Array<{ id: string; level: 1; title: string; from: number; to: number }> {
+  return [
+    { id: "s1", level: 1, title: "§5.1", from: 1, to: 10 },
+    { id: "s2", level: 1, title: "§5.2", from: 11, to: 20 },
+  ];
+}
+
+function materialNode(teach: Record<string, unknown> = {}): CanvasDocNode {
+  return {
+    id: "m1",
+    type: "text",
+    x: 0,
+    y: 0,
+    width: 320,
+    height: 240,
+    text: "# Book",
+    xuegen: {
+      kind: "material",
+      format: "pdf",
+      title: "书",
+      file: "raw/books/b.pdf",
+      pages: 40,
+      status: "ready",
+      sections: sectionsDef(),
+      teach,
+    },
+  };
+}
+
+function lessonCard(
+  id: string,
+  section: string,
+  over: {
+    lesson?: string;
+    n?: number;
+    total?: number;
+    title?: string;
+    at?: string;
+    x?: number;
+    y?: number;
+    material?: string;
+    sourceTitle?: string;
+  } = {},
+): CanvasDocNode {
+  const n = over.n ?? 1;
+  const total = over.total ?? 2;
+  const title = over.title ?? `卡${id}`;
+  return {
+    id,
+    type: "text",
+    x: over.x ?? 480,
+    y: over.y ?? 0,
+    width: 480,
+    height: 80,
+    text: `## ${title}`,
+    xuegen: {
+      kind: "card",
+      card: { n, total, title, covers: [], paragraphs: ["正文"], terms: [] },
+      summary: "小结",
+      source: {
+        material: over.material ?? "m1",
+        section,
+        title: over.sourceTitle ?? section,
+      },
+      at: over.at ?? NOW,
+      ...(over.lesson === undefined ? {} : { lesson: over.lesson }),
+    },
+  };
+}
+
+function entry(
+  course: string,
+  lesson: string,
+  sections: CanvasLessonSection[],
+  topic = `${lesson} 主题`,
+): CanvasLessonEntry {
+  return { course, lesson, topic, sections, missing: [], at: NOW };
+}
+
+function courseDoc(over: {
+  nodes?: CanvasDocNode[];
+  learning?: string;
+  lessons?: Record<string, CanvasLessonEntry>;
+  plugins?: Record<string, boolean>;
+  subject?: string | null;
+  home?: boolean;
+}): CanvasDoc {
+  const doc = emptyCanvasDoc({ title: "画布", subject: over.subject === undefined ? "subject-a" : over.subject, now: NOW });
+  return {
+    ...doc,
+    nodes: over.nodes ?? [],
+    edges: [],
+    rest: emptyRest(),
+    xuegen: {
+      ...doc.xuegen,
+      ...(over.home === false ? {} : { home: true as const }),
+      ...(over.learning === undefined ? {} : { learning: over.learning }),
+      ...(over.lessons === undefined ? {} : { lessons: over.lessons }),
+      ...(over.plugins === undefined ? {} : { plugins: over.plugins }),
+    },
+  };
+}
+
+function outlineLesson(id: string, date: string, content = `Ch5 §5.4：${id} 主题`): SubjectOutlineLesson {
+  return { id, date, plannedDate: date, done: false, content };
+}
+
+function todayLesson(id: string, date: string, content = `Ch5 §5.4：${id} 主题`): CourseTodayLesson {
+  return { id, date, plannedDate: date, kind: "new", content, material: "书", doneWhen: "能讲", done: false };
+}
+
+let docs: Map<string, CanvasDoc>;
+let outline: SubjectOutline;
+let todayData: CourseToday[];
+let lessonSections: Record<string, CanvasLessonSection[]>;
+let startLessonImpl: ((request: Record<string, unknown>) => Promise<unknown>) | null;
+
+function setupCourse(ids: string[] = ["D9", "D10"], current = "D9"): void {
+  const lessons = ids.map((id, index) =>
+    outlineLesson(id, id === current ? TODAY : `2026-12-${String(20 + index).padStart(2, "0")}`),
+  );
+  const course: SubjectOutlineCourse = {
+    slug: "math",
+    title: "离散数学",
+    book: null,
+    lessons,
+    overview: null,
+    skips: [],
+  };
+  outline = { subject: { id: "subject-a", title: "离散数学" }, courses: [course], concepts: [] };
+  const currentLesson = lessons.find((item) => item.id === current) ?? lessons[0]!;
+  const today = todayLesson(currentLesson.id, currentLesson.date, currentLesson.content);
+  todayData = [
+    {
+      slug: "math",
+      title: "离散数学",
+      hasSchedule: true,
+      archived: false,
+      todayLesson: today,
+      nextLesson: today,
+      defaultLesson: today,
+      upcoming: null,
+      plannedToday: [],
+      overdue: [],
+      doneLessons: [],
+    },
+  ];
+}
+
+function listItem(id: string, doc: CanvasDoc): CanvasListItem {
+  return {
+    id,
+    title: doc.xuegen.title,
+    subject: doc.xuegen.subject,
+    ...(doc.xuegen.home === true ? { home: true as const } : {}),
+    created: NOW,
+    updated: NOW,
+    nodes: doc.nodes.length,
+  };
+}
+
+function startLessonDefault(request: Record<string, unknown>): Promise<unknown> {
+  const id = request.id as string;
+  const course = request.course as string;
+  const lesson = request.lesson as string;
+  const current = docs.get(id);
+  if (current === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+  const key = `${course}/${lesson}`;
+  const previous = current.xuegen.lessons?.[key];
+  const sections = previous?.sections ?? lessonSections[key] ?? [];
+  const topic = previous?.topic ?? `${lesson} 主题`;
+  const nextEntry = previous ?? entry(course, lesson, sections, topic);
+  docs.set(id, {
+    ...current,
+    xuegen: {
+      ...current.xuegen,
+      learning: key,
+      lessons: { ...(current.xuegen.lessons ?? {}), [key]: nextEntry },
+    },
+  });
+  return Promise.resolve({
+    ok: true,
+    data: { course, lesson, topic: nextEntry.topic, sections: nextEntry.sections, missing: nextEntry.missing },
+  });
+}
+
+beforeEach(() => {
+  setTodayOverride(TODAY);
+  resetTeachStore();
+  resetAskStore();
+  resetGradeStore();
+  resetLinkStore();
+  docs = new Map();
+  lessonSections = {};
+  startLessonImpl = null;
+  window.localStorage.clear();
+  setupCourse();
+  clientMock.data.mockReset();
+  clientMock.send.mockReset();
+  clientMock.listeners.length = 0;
+  clientMock.data.mockImplementation((request: Record<string, unknown>) => {
+    const kind = request.kind as string;
+    if (kind === "canvas.list") return Promise.resolve({ ok: true, data: [...docs.entries()].map(([id, doc]) => listItem(id, doc)) });
+    if (kind === "canvas.read") {
+      const doc = docs.get(request.id as string);
+      if (doc === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+      return Promise.resolve({ ok: true, data: doc });
+    }
+    if (kind === "canvas.patch") {
+      const id = request.id as string;
+      const current = docs.get(id);
+      if (current === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+      const result = applyCanvasPatch(current, request.patch as CanvasPatch, NOW);
+      if (!result.ok) return Promise.resolve({ ok: false, code: "invalid-request", error: result.reason });
+      docs.set(id, result.doc);
+      return Promise.resolve({ ok: true, data: { doc: result.doc, changed: result.changed } });
+    }
+    if (kind === "canvas.startLesson") {
+      const impl = startLessonImpl ?? startLessonDefault;
+      return impl(request);
+    }
+    if (kind === "subject.outline") return Promise.resolve({ ok: true, data: outline });
+    if (kind === "course.today") return Promise.resolve({ ok: true, data: todayData });
+    if (kind === "material.open") return Promise.resolve({ ok: true, data: { file: request.file } });
+    return Promise.resolve({ ok: false, code: "unknown", error: `no handler ${kind}` });
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(340);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(80);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  setTodayOverride(null);
+  window.localStorage.clear();
+});
+
+function pageElement(id: string, overrides: Partial<CanvasPageProps> = {}) {
+  const doc = docs.get(id);
+  return (
+    <LearningProvider settings={{ ahead: false }} update={() => undefined}>
+      <CanvasPage
+        canvasId={id}
+        items={doc === undefined ? [] : [listItem(id, doc)]}
+        create={vi.fn(async () => null)}
+        rename={vi.fn(async () => true)}
+        onOpen={vi.fn()}
+        onStudyCourse={vi.fn()}
+        agentReady
+        {...overrides}
+      />
+    </LearningProvider>
+  );
+}
+
+function renderPage(id: string, overrides: Partial<CanvasPageProps> = {}) {
+  return render(pageElement(id, overrides));
+}
+
+function lineGroup(): HTMLElement {
+  return screen.getByRole("group", { name: courseLineStrings.label });
+}
+
+function teachCalls(): TeachCall[] {
+  return clientMock.send.mock.calls
+    .map((call) => call[0] as Record<string, unknown>)
+    .filter((message) => message?.type === "canvas-teach")
+    .map((message) => message as unknown as TeachCall);
+}
+
+function startCalls(): Array<Record<string, unknown>> {
+  return clientMock.data.mock.calls
+    .map((call) => call[0] as Record<string, unknown>)
+    .filter((request) => request.kind === "canvas.startLesson");
+}
+
+function replyTeach(
+  requestId: string,
+  reply: { ok: true; nodeId?: string; done: boolean } | { ok: false; error: string },
+): void {
+  act(() => {
+    for (const listener of [...clientMock.listeners]) {
+      listener({ type: "canvas-teach-reply", requestId, ...reply });
+    }
+  });
+}
+
+function setView(id: string, view: { x: number; y: number; scale: number }): void {
+  window.localStorage.setItem(`xuegen.canvas.view.${id}`, JSON.stringify(view));
+}
+
+function savedView(id: string): { x: number; y: number; scale: number } {
+  return JSON.parse(window.localStorage.getItem(`xuegen.canvas.view.${id}`) ?? "null") as {
+    x: number;
+    y: number;
+    scale: number;
+  };
+}
+
+function addCard(id: string, card: CanvasDocNode, materialTeach?: Record<string, unknown>): void {
+  const doc = docs.get(id)!;
+  const nodes = [...doc.nodes.filter((node) => node.id !== card.id), card];
+  const nextNodes = materialTeach === undefined
+    ? nodes
+    : nodes.map((node) => (node.id === "m1" ? { ...node, xuegen: { ...node.xuegen, teach: materialTeach } } : node));
+  docs.set(id, { ...doc, nodes: nextNodes });
+}
+
+async function clickStudy(): Promise<void> {
+  const group = await screen.findByRole("group", { name: courseLineStrings.label });
+  await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.studyLesson }));
+}
+
+describe("CanvasPage 学这节在画布上讲", () => {
+  it("学这节发 startLesson 和带 lesson 的 next，不进旧上课，卡出来后顶上写第 1 张", async () => {
+    const onStudyCourse = vi.fn();
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
+    lessonSections["math/D10"] = [];
+    const { container } = renderPage("a", { onStudyCourse });
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain(courseLineStrings.next);
+    expect(group.textContent).toContain("D9");
+    await clickStudy();
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startCalls()[0]).toEqual({
+      kind: "canvas.startLesson",
+      id: "a",
+      course: "math",
+      lesson: "D9",
+      today: todayKey(),
+    });
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    const next = teachCalls().find((call) => call.action === "next")!;
+    expect(next).toMatchObject({
+      canvasId: "a",
+      materialId: "m1",
+      sectionId: "s1",
+      action: "next",
+      lesson: "math/D9",
+    });
+    expect(onStudyCourse).not.toHaveBeenCalled();
+    expect(container.querySelector(".bear-canvas-page")).not.toBeNull();
+    expect(lineGroup().textContent).toContain(courseLineStrings.learning);
+    expect(lineGroup().textContent).toContain("D9 主题");
+    await waitFor(() => expect(lineGroup().textContent).toContain("在写第 1 张"));
+    expect(container.querySelector("[data-teach-slot]")).not.toBeNull();
+    addCard(
+      "a",
+      lessonCard("c1", "s1", { lesson: "math/D9", n: 1, total: 2, at: "2026-12-28T09:01:00.000Z" }),
+      { s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } },
+    );
+    replyTeach(next.requestId, { ok: true, nodeId: "c1", done: false });
+    await waitFor(() => expect(lineGroup().textContent).toContain("第 1 张"));
+    expect(lineGroup().textContent).not.toContain("在写");
+    const slot = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-node-slot="c1"]');
+      if (found === null) throw new Error("no card");
+      return found;
+    });
+    expect(slot.textContent).toContain("D9 · §5.1 · 第 1 / 2 张");
+  });
+
+  it("一节课两个小节按顺序讲完，最近那张给讲下一张，全讲完写 D9 讲完了", async () => {
+    const key = "math/D9";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "done", plan: [{ title: "A" }], cards: ["c1"] },
+          }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 1, at: "2026-12-28T09:00:00.000Z" }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: entry("math", "D9", [
+            { material: "m1", section: "s1", label: "§5.1" },
+            { material: "m1", section: "s2", label: "§5.2" },
+          ]),
+        },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(lineGroup().textContent).toContain("第 1 张");
+    expect(container.textContent).not.toContain("这一节讲完了");
+    const slot1 = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    await userEvent.click(within(slot1).getByRole("button", { name: "讲下一张" }));
+    const next = teachCalls().find((call) => call.action === "next")!;
+    expect(next).toMatchObject({ sectionId: "s2", lesson: key });
+    expect(container.querySelector("[data-teach-slot]")).not.toBeNull();
+    addCard(
+      "a",
+      lessonCard("c2", "s2", { lesson: key, n: 1, total: 1, at: "2026-12-28T09:02:00.000Z" }),
+      {
+        s1: { status: "done", plan: [{ title: "A" }], cards: ["c1"] },
+        s2: { status: "done", plan: [{ title: "B" }], cards: ["c2"] },
+      },
+    );
+    replyTeach(next.requestId, { ok: true, nodeId: "c2", done: true });
+    await screen.findByText("卡c2");
+    expect(lineGroup().textContent).toContain("讲完了");
+    const slot2 = container.querySelector<HTMLElement>('[data-node-slot="c2"]')!;
+    expect(slot2.textContent).toContain("D9 讲完了");
+    expect(slot2.textContent).not.toContain("讲下一张");
+  });
+
+  it("学 D9 两张、D10 一张后换回 D9 点学这节：不再发 next，移到 D9 最后一张，顶上写第 2 张，D10 的卡还在", async () => {
+    lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
+    lessonSections["math/D10"] = [];
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }, { title: "C" }], cards: ["c1", "c2"] },
+            s2: { status: "done", plan: [{ title: "C" }], cards: ["c3"] },
+          }),
+          lessonCard("c1", "s1", { lesson: "math/D9", n: 1, total: 3, at: "2026-12-28T09:00:00.000Z", x: 480, y: 0 }),
+          lessonCard("c2", "s1", { lesson: "math/D9", n: 2, total: 3, at: "2026-12-28T09:01:00.000Z", x: 480, y: 1200 }),
+          lessonCard("c3", "s2", { lesson: "math/D10", n: 1, total: 1, at: "2026-12-28T09:02:00.000Z", x: 1100, y: 0 }),
+        ],
+        learning: "math/D10",
+        lessons: {
+          "math/D9": entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]),
+          "math/D10": entry("math", "D10", [{ material: "m1", section: "s2", label: "§5.2" }]),
+        },
+      }),
+    );
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡c3");
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(menu).getByRole("button", { name: /D9/ }));
+    await waitFor(() => expect(lineGroup().textContent).toContain("D9"));
+    await clickStudy();
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startCalls()[0]).toMatchObject({ course: "math", lesson: "D9" });
+    await waitFor(() => expect(lineGroup().textContent).toContain("第 2 张"));
+    await waitFor(() => expect(savedView("a").y).toBeLessThan(0));
+    expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(0);
+    expect(container.querySelector('[data-node-slot="c3"]')).not.toBeNull();
+    expect(lineGroup().textContent).toContain(courseLineStrings.learning);
+  });
+
+  it("离开画布再回来，顶上和卡都一样，没有新的模型请求", async () => {
+    const key = "math/D9";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({ s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 2 }),
+        ],
+        learning: key,
+        lessons: { [key]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]) },
+      }),
+    );
+    const first = renderPage("a");
+    await screen.findByText("卡c1");
+    const topBefore = lineGroup().textContent;
+    const headBefore = first.container.querySelector('[data-node-slot="c1"] .bear-lesson-label')?.textContent;
+    expect(topBefore).toContain("第 1 张");
+    expect(headBefore).toContain("D9 · §5.1 · 第 1 / 2 张");
+    first.unmount();
+    clientMock.send.mockClear();
+    renderPage("a");
+    await screen.findByText("卡c1");
+    expect(lineGroup().textContent).toBe(topBefore);
+    expect(screen.getByText(headBefore!)).toBeTruthy();
+    expect(teachCalls()).toHaveLength(0);
+  });
+
+  it("停下收掉占位卡和在写，发 stop；再点学这节只再发一次 next；讲下一张在等时停下也一样", async () => {
+    lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
+    lessonSections["math/D10"] = [];
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [materialNode()],
+        learning: "math/D9",
+        lessons: { "math/D9": entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]) },
+      }),
+    );
+    const first = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await clickStudy();
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    await waitFor(() => expect(lineGroup().textContent).toContain("在写第 1 张"));
+    expect(first.container.querySelector("[data-teach-slot]")).not.toBeNull();
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.stop }));
+    expect(teachCalls().filter((call) => call.action === "stop")).toHaveLength(1);
+    expect(first.container.querySelector("[data-teach-slot]")).toBeNull();
+    expect(lineGroup().textContent).not.toContain("在写");
+    await clickStudy();
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(2));
+    first.unmount();
+    cleanup();
+    resetTeachStore();
+    clientMock.send.mockClear();
+    docs.set(
+      "b",
+      courseDoc({
+        nodes: [
+          materialNode({ s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } }),
+          lessonCard("c1", "s1", { lesson: "math/D9", n: 1, total: 2 }),
+        ],
+        learning: "math/D9",
+        lessons: { "math/D9": entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]) },
+      }),
+    );
+    const second = renderPage("b");
+    await screen.findByText("卡c1");
+    await userEvent.click(within(second.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!).getByRole("button", { name: "讲下一张" }));
+    await waitFor(() => expect(lineGroup().textContent).toContain("在写第 2 张"));
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.stop }));
+    expect(teachCalls().filter((call) => call.action === "stop")).toHaveLength(1);
+    expect(lineGroup().textContent).not.toContain("在写");
+    expect(within(second.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!).getByRole("button", { name: "讲下一张" })).toBeTruthy();
+  });
+
+  it("sections 为空时照旧进旧上课，用对的课和课次调一次 onStudyCourse", async () => {
+    lessonSections["math/D9"] = [];
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    const onStudyCourse = vi.fn();
+    renderPage("a", { onStudyCourse });
+    await clickStudy();
+    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
+    expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
+  });
+
+  it("startLesson 失败显示原因还在下一节，再点重发；连点两下只发一次", async () => {
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    let calls = 0;
+    startLessonImpl = () => {
+      calls += 1;
+      return Promise.resolve({ ok: false, code: "script-failed", error: "课程页读不到" });
+    };
+    renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    const study = within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson });
+    fireEvent.click(study);
+    fireEvent.click(study);
+    await waitFor(() => expect(calls).toBe(1));
+    expect(await screen.findByText("课程页读不到")).toBeTruthy();
+    expect(lineGroup().textContent).toContain(courseLineStrings.next);
+    await waitFor(() => expect((within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson }) as HTMLButtonElement).disabled).toBe(false));
+    await clickStudy();
+    await waitFor(() => expect(calls).toBe(2));
+  });
+
+  it("等 startLesson 时切到别的画布，旧结果不在新画布上开讲", async () => {
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    docs.set("b", courseDoc({ nodes: [materialNode()] }));
+    lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
+    let resolveStart!: (value: unknown) => void;
+    const pending = new Promise((resolve) => {
+      resolveStart = resolve;
+    });
+    startLessonImpl = () => pending;
+    const view = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    fireEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson }));
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    view.rerender(pageElement("b"));
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await act(async () => {
+      resolveStart({
+        ok: true,
+        data: {
+          course: "math",
+          lesson: "D9",
+          topic: "D9 主题",
+          sections: [{ material: "m1", section: "s1", label: "§5.1" }],
+          missing: [],
+        },
+      });
+      await pending;
+    });
+    expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(0);
+    expect(docs.get("b")?.xuegen.learning).toBeUndefined();
+  });
+
+  it("已经用讲这节讲过的小节跳过，从下一个小节开始", async () => {
+    const key = "math/D9";
+    lessonSections[key] = [];
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "done", plan: [{ title: "A" }], cards: ["c1"] },
+          }),
+          lessonCard("c1", "s1", { n: 1, total: 1 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: entry("math", "D9", [
+            { material: "m1", section: "s1", label: "§5.1" },
+            { material: "m1", section: "s2", label: "§5.2" },
+          ]),
+        },
+      }),
+    );
+    renderPage("a");
+    await screen.findByText("卡c1");
+    await clickStudy();
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    expect(teachCalls().find((call) => call.action === "next")).toMatchObject({
+      sectionId: "s2",
+      lesson: key,
+    });
+  });
+
+  it("直接点课本里不在课次的小节讲这节，请求不带 lesson，卡头照旧，顶上张数不变", async () => {
+    const key = "math/D9";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] },
+          }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 2 }),
+        ],
+        learning: key,
+        lessons: { [key]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]) },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(lineGroup().textContent).toContain("第 1 张");
+    const row = Array.from(container.querySelectorAll<HTMLElement>(".bear-mat-sec")).find(
+      (item) => item.querySelector(".bear-mat-sec-title")?.textContent === "§5.2",
+    )!;
+    fireEvent.click(row.querySelector(".bear-mat-act--hover")!);
+    const request = teachCalls().find((call) => call.action === "next")!;
+    expect(request.sectionId).toBe("s2");
+    expect(request).not.toHaveProperty("lesson");
+    addCard(
+      "a",
+      lessonCard("c2", "s2", { n: 1, total: 2, sourceTitle: "§5.2" }),
+      {
+        s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] },
+        s2: { status: "teaching", plan: [{ title: "C" }, { title: "D" }], cards: ["c2"] },
+      },
+    );
+    replyTeach(request.requestId, { ok: true, nodeId: "c2", done: false });
+    await screen.findByText("卡c2");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c2"]')!;
+    expect(slot.textContent).toContain("§5.2 · 第 1 / 2 张");
+    expect(slot.textContent).not.toContain("D9 ·");
+    expect(lineGroup().textContent).toContain("第 1 张");
+  });
+
+  it("画布缩到 17% 时点学这节放大到 100%，80% 时缩放不变", async () => {
+    lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
+    lessonSections["math/D10"] = [];
+    const key = "math/D9";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [materialNode()],
+        learning: key,
+        lessons: { [key]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]) },
+      }),
+    );
+    setView("a", { x: 0, y: 0, scale: 0.17 });
+    const first = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await clickStudy();
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    await waitFor(() => expect(savedView("a").scale).toBe(1));
+    first.unmount();
+    cleanup();
+    resetTeachStore();
+    clientMock.send.mockClear();
+    docs.set(
+      "b",
+      courseDoc({
+        nodes: [materialNode()],
+        learning: key,
+        lessons: { [key]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]) },
+      }),
+    );
+    setView("b", { x: 0, y: 0, scale: 0.8 });
+    renderPage("b");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await clickStudy();
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    expect(savedView("b").scale).toBe(0.8);
+  });
+
+  it.each(["L03", "第 3 讲"])("换课次编号 %s 时卡头和顶上都写对", async (lessonId) => {
+    const key = `math/${lessonId}`;
+    setupCourse([lessonId], lessonId);
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({ s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 2 }),
+        ],
+        learning: key,
+        lessons: { [key]: entry("math", lessonId, [{ material: "m1", section: "s1", label: "§5.2" }]) },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(container.querySelector(".bear-lesson-label")?.textContent).toBe(`${lessonId} · §5.2 · 第 1 / 2 张`);
+    expect(lineGroup().textContent).toContain(lessonId);
+    expect(lineGroup().textContent).toContain("第 1 张");
+  });
+
+  it("不属于在学课次的卡一点不变", async () => {
+    const key = "math/D10";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({
+            s2: { status: "done", plan: [{ title: "A" }], cards: ["c10"] },
+          }),
+          lessonCard("c10", "s2", { lesson: key, n: 1, total: 1, sourceTitle: "§5.2" }),
+        ],
+        learning: "math/D9",
+        lessons: {
+          "math/D9": entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]),
+          [key]: entry("math", "D10", [{ material: "m1", section: "s2", label: "§5.2" }]),
+        },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c10");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c10"]')!;
+    expect(slot.querySelector(".bear-lesson-label")?.textContent).toBe("§5.2 · 第 1 / 1 张");
+    expect(slot.textContent).toContain("这一节讲完了");
+    expect(slot.textContent).not.toContain("D10");
+  });
+
+  it("关掉课程进度插件，顶上没有但卡上照样把课讲完；关掉讲课插件，顶上按钮不能点并说明原因", async () => {
+    const key = "math/D9";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({ s1: { status: "done", plan: [{ title: "A" }], cards: ["c1"] } }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 1 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: entry("math", "D9", [
+            { material: "m1", section: "s1", label: "§5.1" },
+            { material: "m1", section: "s2", label: "§5.2" },
+          ]),
+        },
+        plugins: { course: false },
+      }),
+    );
+    const { container, unmount } = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(screen.queryByRole("group", { name: courseLineStrings.label })).toBeNull();
+    await userEvent.click(within(container.querySelector<HTMLElement>('[data-node-slot="c1"]')!).getByRole("button", { name: "讲下一张" }));
+    const next = teachCalls().find((call) => call.action === "next")!;
+    expect(next).toMatchObject({ sectionId: "s2", lesson: key });
+    addCard(
+      "a",
+      lessonCard("c2", "s2", { lesson: key, n: 1, total: 1, at: "2026-12-28T09:05:00.000Z" }),
+      {
+        s1: { status: "done", plan: [{ title: "A" }], cards: ["c1"] },
+        s2: { status: "done", plan: [{ title: "B" }], cards: ["c2"] },
+      },
+    );
+    replyTeach(next.requestId, { ok: true, nodeId: "c2", done: true });
+    await screen.findByText("卡c2");
+    expect(container.querySelector('[data-node-slot="c2"]')?.textContent).toContain("D9 讲完了");
+    unmount();
+    cleanup();
+    resetTeachStore();
+    clientMock.send.mockClear();
+    docs.set(
+      "b",
+      courseDoc({
+        nodes: [materialNode()],
+        plugins: { teach: false },
+      }),
+    );
+    renderPage("b");
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    const study = within(group).getByRole("button", { name: courseLineStrings.studyLesson }) as HTMLButtonElement;
+    expect(study.disabled).toBe(true);
+    expect(study.getAttribute("title")).toBe("先在插件里打开讲课");
+    fireEvent.click(study);
+    expect(startCalls()).toHaveLength(0);
+  });
+});

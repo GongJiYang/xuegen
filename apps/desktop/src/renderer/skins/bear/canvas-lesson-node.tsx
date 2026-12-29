@@ -59,6 +59,18 @@ function LessonNodeView({
   const teachOn = useCanvasPlugin("teach");
   const card = data.card;
   const total = meta.total;
+  const lessonHead =
+    meta.lessonId === null
+      ? null
+      : meta.lessonLabel !== null && meta.lessonLabel !== ""
+        ? `${meta.lessonId} · ${meta.lessonLabel}`
+        : meta.lessonId;
+  const headTitle = lessonHead ?? meta.sectionTitle;
+  const lessonNext = meta.lessonNextTarget !== null;
+  const showNext =
+    teachOn && meta.isNewest && (!meta.sectionDone || lessonNext) && !meta.lessonDone;
+  const showSectionDone =
+    meta.isNewest && meta.sectionDone && !meta.lessonDone && (!lessonNext || !teachOn);
   const summary = lessonFarSummary(data.summary, card.paragraphs);
   const titleLines = farTitleLines ?? 3;
   const summaryLines = farSummaryLines ?? 3;
@@ -73,7 +85,7 @@ function LessonNodeView({
       head={
         <>
           <span className="bear-lesson-label">
-            {canvasStrings.teachCardHead(meta.sectionTitle, card.n, total)}
+            {canvasStrings.teachCardHead(headTitle, card.n, total)}
           </span>
           {link !== undefined && (
             <CardLinkBadge
@@ -132,7 +144,7 @@ function LessonNodeView({
             {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
           </button>
           <span className="bear-lesson-foot-gap" />
-          {teachOn && meta.isNewest && !meta.sectionDone && (
+          {showNext && (
             <button
               type="button"
               className="bear-btn bear-btn-primary"
@@ -149,7 +161,12 @@ function LessonNodeView({
               )}
             </button>
           )}
-          {meta.isNewest && meta.sectionDone && (
+          {meta.isNewest && meta.lessonDone && (
+            <span className="bear-lesson-done">
+              {canvasStrings.teachLessonDone(meta.lessonId ?? "")}
+            </span>
+          )}
+          {showSectionDone && (
             <span className="bear-lesson-done">{canvasStrings.teachSectionDone}</span>
           )}
         </div>
@@ -185,7 +202,17 @@ export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodePro
     left.meta.total === right.meta.total &&
     left.meta.materialFile === right.meta.materialFile &&
     left.meta.pagesLabel === right.meta.pagesLabel &&
-    left.meta.materialKind === right.meta.materialKind
+    left.meta.materialKind === right.meta.materialKind &&
+    left.meta.lessonKey === right.meta.lessonKey &&
+    left.meta.lessonId === right.meta.lessonId &&
+    left.meta.lessonLabel === right.meta.lessonLabel &&
+    left.meta.lessonLast === right.meta.lessonLast &&
+    left.meta.lessonDone === right.meta.lessonDone &&
+    ((left.meta.lessonNextTarget === null && right.meta.lessonNextTarget === null) ||
+      (left.meta.lessonNextTarget !== null &&
+        right.meta.lessonNextTarget !== null &&
+        left.meta.lessonNextTarget.material === right.meta.lessonNextTarget.material &&
+        left.meta.lessonNextTarget.section === right.meta.lessonNextTarget.section))
   );
 }
 

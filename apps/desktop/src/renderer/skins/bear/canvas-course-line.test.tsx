@@ -216,6 +216,35 @@ beforeEach(() => {
       docs.set(id, result.doc);
       return Promise.resolve({ ok: true, data: { doc: result.doc, changed: result.changed } });
     }
+    if (kind === "canvas.startLesson") {
+      const id = request.id as string;
+      const current = docs.get(id);
+      if (current === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+      const course = request.course as string;
+      const lesson = request.lesson as string;
+      const key = `${course}/${lesson}`;
+      const existing = current.xuegen.lessons?.[key];
+      const entry: CanvasLessonEntry = existing ?? {
+        course,
+        lesson,
+        topic: `${lesson} 主题`,
+        sections: [],
+        missing: [],
+        at: NOW,
+      };
+      docs.set(id, {
+        ...current,
+        xuegen: {
+          ...current.xuegen,
+          learning: key,
+          lessons: { ...(current.xuegen.lessons ?? {}), [key]: entry },
+        },
+      });
+      return Promise.resolve({
+        ok: true,
+        data: { course, lesson, topic: entry.topic, sections: entry.sections, missing: entry.missing },
+      });
+    }
     if (kind === "subject.outline") {
       if (failRead) return Promise.resolve({ ok: false, code: "script-failed", error: "课程页读不到" });
       if (deferredOutline !== null) return deferredOutline.promise;
@@ -375,7 +404,7 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     expect(updated.textContent).toContain("D9");
     expect(updated.textContent).toContain("· 排在 12-25");
     await userEvent.click(within(updated).getByRole("button", { name: courseLineStrings.studyLesson }));
-    expect(onStudyCourse).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
     expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
   });
 
@@ -387,8 +416,9 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     const study = within(group).getByRole("button", { name: courseLineStrings.studyLesson });
     fireEvent.click(study);
     fireEvent.click(study);
-    expect(onStudyCourse).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
     expect(onStudyCourse).toHaveBeenCalledWith("math", "D10");
+    expect(clientMock.data.mock.calls.filter((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.startLesson")).toHaveLength(1);
     first.unmount();
     const notReady = vi.fn();
     renderPage({ onStudyCourse: notReady, agentReady: false });
@@ -431,7 +461,7 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
     await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson }));
-    expect(onStudyCourse).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
     expect(onStudyCourse).toHaveBeenCalledWith("first", "A1");
   });
 
@@ -592,7 +622,7 @@ describe("CanvasCourseLine 在学和旧的上课", () => {
     expect(group.textContent).toContain("D9");
     expect(group.textContent).toContain("D9 主题");
     expect(group.querySelector(".bear-course-line-date")).toBeNull();
-    expect(within(group).queryByRole("button", { name: courseLineStrings.studyLesson })).toBeNull();
+    expect(within(group).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
     expect(within(group).getByRole("button", { name: courseLineStrings.switchLesson })).toBeTruthy();
     await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.switchLesson }));
     const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
@@ -621,7 +651,7 @@ describe("CanvasCourseLine 在学和旧的上课", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
     expect(lineGroup().textContent).toContain(courseLineStrings.learning);
     expect(lineGroup().textContent).not.toContain(courseLineStrings.next);
-    expect(within(lineGroup()).queryByRole("button", { name: courseLineStrings.studyLesson })).toBeNull();
+    expect(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
   });
 
   it("在学的那节在课程页打了勾就不再写在学", async () => {

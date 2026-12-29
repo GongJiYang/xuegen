@@ -107,6 +107,7 @@ export const canvasStrings = {
   teachNext: "讲下一张",
   teachWritingNext: "在写…",
   teachSectionDone: "这一节讲完了",
+  teachLessonDone: (lessonId: string): string => `${lessonId} 讲完了`,
   teachThink: "想一想",
   teachOpenOriginal: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
     const word = kind === "book" ? "原书" : "原文";

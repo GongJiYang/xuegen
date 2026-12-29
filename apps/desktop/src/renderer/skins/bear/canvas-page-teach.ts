@@ -17,12 +17,10 @@ import {
 import {
   dismissTeachSkeleton,
   getAllTeachRequests,
-  getTeachRequest,
-  retryTeachNext,
-  startTeachNext,
-  teachKey,
   useTeachRequestsVersion,
 } from "../../core/canvas/teach-store.js";
+import { enrichLessonCards } from "../../core/canvas/lesson-progress.js";
+import { focusRectAt100 } from "./canvas-page-focus.js";
 import { viewportSize } from "./canvas-view-parts.js";
 import { buildTeachSkeletons, type TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
 import {
@@ -33,6 +31,7 @@ import {
 } from "./canvas-page-teach-helpers.js";
 import { useReadyHintDismiss } from "./canvas-page-ready-hint.js";
 import { useCanvasPageTeachPlugins } from "./canvas-page-teach-plugins.js";
+import { useTeachLessonActions } from "./canvas-page-teach-lesson.js";
 
 export interface CanvasPageTeach {
   teachVersion: number;
@@ -46,6 +45,13 @@ export interface CanvasPageTeach {
   onRetryTeach: (materialId: string, sectionId: string) => void;
   onDismissTeach: (materialId: string, sectionId: string) => void;
   onGoNextReady: () => void;
+  startLessonSection: (
+    materialId: string,
+    sectionId: string,
+    lessonKey: string,
+    sourceDoc?: CanvasDoc,
+  ) => void;
+  focusLessonCard: (nodeId: string, sourceDoc?: CanvasDoc) => void;
 }
 
 export function useCanvasPageTeach({
@@ -61,6 +67,7 @@ export function useCanvasPageTeach({
   recordLearned,
   displayView,
   visibleInsets,
+  far,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -74,6 +81,7 @@ export function useCanvasPageTeach({
   recordLearned: (nodeId: string) => void;
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
+  far: boolean;
 }): CanvasPageTeach {
   const { aheadRef, canLink } = useCanvasPageTeachPlugins(canvasId, ahead);
   const teachVersion = useTeachRequestsVersion();
@@ -81,9 +89,13 @@ export function useCanvasPageTeach({
   const sizesRef = useRef(sizes);
   const liveRef = useRef(live);
   const viewportRefLatest = useRef(viewportRef);
+  const farRef = useRef(far);
   useEffect(() => {
     docRef.current = doc;
   }, [doc]);
+  useEffect(() => {
+    farRef.current = far;
+  }, [far]);
   useEffect(() => {
     sizesRef.current = sizes;
   }, [sizes]);
@@ -102,7 +114,8 @@ export function useCanvasPageTeach({
     }
     return map;
   }, [doc]);
-  const lessonMeta = useMemo(() => lessonCardMetaMap(doc), [doc]);
+  const baseLessonMeta = useMemo(() => lessonCardMetaMap(doc), [doc]);
+  const lessonMeta = useMemo(() => enrichLessonCards(doc, baseLessonMeta), [doc, baseLessonMeta]);
   const [nextReadyNodeId, setNextReadyNodeId] = useState<string | null>(null);
   const recordsRef = useRef(new Map<string, NextInteraction>());
   const seqRef = useRef(new Map<string, number>());
@@ -116,7 +129,14 @@ export function useCanvasPageTeach({
   }, [reload, showToast]);
 
   const panRect = useCallback(
-    (rect: { x: number; y: number; w: number; h: number }): boolean => {
+    (rect: { x: number; y: number; w: number; h: number }, zoomTo100 = false): boolean => {
+      if (zoomTo100) {
+        return focusRectAt100({
+          rect,
+          viewportRef: viewportRefLatest.current,
+          live: liveRef.current,
+        });
+      }
       const viewport = viewportSize(viewportRefLatest.current.current);
       if (viewport.w <= 0 || viewport.h <= 0) return false;
       const current = liveRef.current.get();
@@ -226,34 +246,22 @@ export function useCanvasPageTeach({
     [],
   );
 
-  const onTeachSection = useCallback(
-    (materialId: string, sectionId: string): void => {
-      const materialNode = materialNodeById(docRef.current, materialId);
-      if (materialNode === undefined) return;
-      const cards = sectionCards(docRef.current, materialId, sectionId);
-      const placement = teachPlacementForSection(docRef.current, materialNode, sectionId, cards.length + 1);
-      const key = teachKey(canvasId, materialId, sectionId);
-      if (cards.length > 0) {
-        if (getTeachRequest(key).pendingNext) return;
-        trackTyping(key);
-        startTeachNext({ canvasId, materialId, sectionId, skeleton: false, ahead: aheadRef.current, canLink });
-        return;
-      }
-      startTeachNext({ canvasId, materialId, sectionId, skeleton: true, ahead: aheadRef.current, canLink });
-      panRect({ x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height });
-    },
-    [canvasId, panRect, trackTyping, aheadRef, canLink],
-  );
-
-  const onNextCard = useCallback(
-    (materialId: string, sectionId: string): void => {
-      const key = teachKey(canvasId, materialId, sectionId);
-      if (getTeachRequest(key).pendingNext) return;
-      trackTyping(key);
-      startTeachNext({ canvasId, materialId, sectionId, skeleton: false, ahead: aheadRef.current, canLink });
-    },
-    [canvasId, trackTyping, aheadRef, canLink],
-  );
+  const {
+    startLessonSection,
+    focusLessonCard,
+    onTeachSection,
+    onNextCard,
+    onRetryTeach,
+  } = useTeachLessonActions({
+    canvasId,
+    docRef,
+    sizesRef,
+    aheadRef,
+    canLink,
+    panRect,
+    farRef,
+    trackTyping,
+  });
 
   const onShowSection = useCallback(
     (materialId: string, sectionId: string): void => {
@@ -269,13 +277,6 @@ export function useCanvasPageTeach({
       panRect({ x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height });
     },
     [panRect, panToNode],
-  );
-
-  const onRetryTeach = useCallback(
-    (materialId: string, sectionId: string): void => {
-      retryTeachNext({ canvasId, materialId, sectionId, ahead: aheadRef.current, canLink });
-    },
-    [canvasId, aheadRef, canLink],
   );
 
   const onDismissTeach = useCallback(
@@ -308,5 +309,7 @@ export function useCanvasPageTeach({
     onRetryTeach,
     onDismissTeach,
     onGoNextReady,
+    startLessonSection,
+    focusLessonCard,
   };
 }

@@ -85,6 +85,12 @@ function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof l
     pagesLabel: null,
     materialKind: null,
     tone: 1,
+    lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : null,
+    lessonId: null,
+    lessonLabel: null,
+    lessonLast: false,
+    lessonDone: false,
+    lessonNextTarget: null,
   };
 }
 

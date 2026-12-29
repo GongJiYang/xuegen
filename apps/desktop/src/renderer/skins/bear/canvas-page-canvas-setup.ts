@@ -14,6 +14,7 @@ import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
 import { useCanvasPageModel } from "./canvas-page-model.js";
 import { useCanvasPageLearning } from "./canvas-page-learning.js";
+import { useCanvasPageLesson } from "./canvas-page-lesson.js";
 import { pageLayoutSizes, useCanvasPageCardHeight, useCanvasPageLayoutDoc } from "./canvas-page-height.js";
 import { useCanvasSizing } from "./canvas-view-hooks.js";
 
@@ -24,6 +25,8 @@ export function useCanvasPageCanvasSetup({
   rename,
   fitAllRequest,
   viewOnly,
+  onStudyCourse,
+  onCanvasChanged,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -31,6 +34,8 @@ export function useCanvasPageCanvasSetup({
   rename: (id: string, title: string) => Promise<boolean>;
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   viewOnly: boolean;
+  onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
+  onCanvasChanged?: (() => void) | undefined;
 }) {
   const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
     useCanvasPageLive(canvasId);
@@ -105,6 +110,17 @@ export function useCanvasPageCanvasSetup({
     recordLearned: learning.recordLearned,
     displayView,
     visibleInsets,
+    far,
+  });
+  const lesson = useCanvasPageLesson({
+    canvasId,
+    doc,
+    reload,
+    showToast,
+    onStudyCourse,
+    onCanvasChanged,
+    startSection: teach.startLessonSection,
+    focusCard: teach.focusLessonCard,
   });
   useCanvasPageCardHeight({ doc, sizes, apply: store.apply, far });
 
@@ -137,7 +153,7 @@ export function useCanvasPageCanvasSetup({
     toast, showToast, clearToast,
     focusTextarea, setFocusTextarea, setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
-    zoomBy, resetZoom, fitAllNodes, material, learning, teach,
+    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
   };
 }

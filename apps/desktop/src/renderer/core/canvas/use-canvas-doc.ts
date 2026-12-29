@@ -23,7 +23,7 @@ export interface CanvasDocStore {
   apply(patch: CanvasPatch): void;
   retry(): void;
   flush(): void;
-  reload(): void;
+  reload(): Promise<CanvasDoc | null>;
 }
 
 interface Session {
@@ -76,16 +76,16 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
   const sessionRef = useRef<Session | null>(null);
   const ticketRef = useRef(0);
 
-  const reloadDoc = useCallback((session: Session, force = false): void => {
+  const reloadDoc = useCallback((session: Session, force = false): Promise<CanvasDoc | null> => {
     const ticket = session.ticket;
-    void client
+    return client
       .data({ kind: "canvas.read", id: session.id })
       .then((result) => {
-        if (ticket !== ticketRef.current || sessionRef.current !== session) return;
+        if (ticket !== ticketRef.current || sessionRef.current !== session) return null;
         if (session.inFlight !== null || session.waiting.length > 0) {
           session.reloadPending = true;
           if (force) session.reloadPendingForce = true;
-          return;
+          return null;
         }
         if (!result.ok) {
           if (isMissingCanvasError(result.error)) {
@@ -94,19 +94,21 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
             setStatus("missing");
           }
           setError(result.error);
-          return;
+          return null;
         }
         const current = docRef.current;
-        if (!force && current !== null && result.data.xuegen.updated === current.xuegen.updated) return;
+        if (!force && current !== null && result.data.xuegen.updated === current.xuegen.updated) return current;
         const nextDoc = current === null ? result.data : reuseNodes(current, result.data);
         docRef.current = nextDoc;
         setDoc(nextDoc);
         setStatus("ready");
         setError(null);
+        return nextDoc;
       })
       .catch((reason: unknown) => {
-        if (ticket !== ticketRef.current || sessionRef.current !== session) return;
+        if (ticket !== ticketRef.current || sessionRef.current !== session) return null;
         setError(reasonOf(reason));
+        return null;
       });
   }, []);
 
@@ -217,16 +219,14 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     flushSession(session);
   }, [flushSession]);
 
-  const reload = useCallback((): void => {
+  const reload = useCallback((): Promise<CanvasDoc | null> => {
     const session = sessionRef.current;
-    if (session === null) return;
+    if (session === null) return Promise.resolve(null);
     session.skipOwnReload = false;
     if (session.inFlight !== null || session.waiting.length > 0) {
-      session.reloadPending = true;
-      session.reloadPendingForce = true;
-      return;
+      session.reloadPending = true; session.reloadPendingForce = true; return Promise.resolve(docRef.current);
     }
-    reloadDoc(session, true);
+    return reloadDoc(session, true);
   }, [reloadDoc]);
 
   useEffect(() => {

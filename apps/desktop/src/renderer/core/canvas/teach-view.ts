@@ -43,6 +43,12 @@ export interface LessonCardMeta {
   pagesLabel: string | null;
   materialKind: MaterialKind | null;
   tone: SectionTone;
+  lessonKey: string | null;
+  lessonId: string | null;
+  lessonLabel: string | null;
+  lessonLast: boolean;
+  lessonDone: boolean;
+  lessonNextTarget: { material: string; section: string } | null;
 }
 
 export interface TeachPlacement {
@@ -182,6 +188,8 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
     for (const [index, node] of ordered.entries()) {
       const data = lessonCardOf(node);
       if (data === null) continue;
+      const entry = typeof node.xuegen.lesson === "string" ? doc.xuegen.lessons?.[node.xuegen.lesson] : undefined;
+      const matched = entry?.sections.find((item) => item.material === materialId && item.section === sectionId);
       out.set(node.id, {
         isNewest: index === ordered.length - 1,
         sectionDone: progress.done,
@@ -196,6 +204,12 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
             ? null
             : lessonCardPagesLabel(data.card, section, material.format),
         tone,
+        lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : null,
+        lessonId: entry?.lesson ?? null,
+        lessonLabel: matched?.label ?? null,
+        lessonLast: false,
+        lessonDone: false,
+        lessonNextTarget: null,
       });
     }
   }

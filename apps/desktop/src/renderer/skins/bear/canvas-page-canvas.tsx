@@ -1,5 +1,8 @@
-import { useCallback, type JSX } from "react";
+import { useCallback, useState, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
+import type { CourseLessonSessions } from "@shared/protocol.js";
+import { learningRefOf } from "../../core/board/current-lesson.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { randomEdgeId } from "../../core/canvas/doc-view.js";
 import { toggleViewMode, useViewMode, useViewModeShortcut } from "../../core/canvas/view-mode.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
@@ -17,6 +20,7 @@ import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
 import { useCanvasLinkDrag } from "./canvas-link-drag.js";
 import { useCanvasWheel } from "./canvas-view-hooks.js";
 import { useCanvasCourseLineOffset } from "./canvas-page-course-line-offset.js";
+import { CanvasCourseLine } from "./canvas-course-line.js";
 
 
 export function CanvasPageCanvas({
@@ -29,8 +33,12 @@ export function CanvasPageCanvas({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
-  hasCourseLine = false,
+  courseFiles,
+  courseLessonSessions,
+  onStudyCourse,
+  agentReady,
   hideTitle = false,
+  onCanvasChanged,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -41,10 +49,18 @@ export function CanvasPageCanvas({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
-  hasCourseLine?: boolean | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
+  onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
+  agentReady?: boolean | undefined;
   hideTitle?: boolean | undefined;
+  onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
   const viewOnly = useViewMode("page");
+  const courseOn = useCanvasPlugin("course");
+  const lineEnabled = courseOn && doc.xuegen.subject !== null && !viewOnly;
+  const [hasCourseLine, setHasCourseLine] = useState(lineEnabled);
+  const learningRef = learningRefOf(doc.xuegen.learning, doc.xuegen.lessons);
   const toggleView = useCallback((): void => toggleViewMode("page"), []);
   const setup = useCanvasPageCanvasSetup({
     canvasId,
@@ -53,6 +69,8 @@ export function CanvasPageCanvas({
     rename,
     fitAllRequest,
     viewOnly,
+    onStudyCourse,
+    onCanvasChanged,
   });
   const {
     live, displayView, viewportRef, attachViewport, attachWorld, setView,
@@ -61,7 +79,7 @@ export function CanvasPageCanvas({
     toast, showToast, clearToast,
     focusTextarea, setFocusTextarea, setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
-    zoomBy, resetZoom, fitAllNodes, material, learning, teach,
+    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
   } = setup;
   useCanvasCourseLineOffset({ viewportRef, hasCourseLine, live });
@@ -135,6 +153,21 @@ export function CanvasPageCanvas({
   });
 
   return (
+    <>
+      <CanvasCourseLine
+        subject={doc.xuegen.subject}
+        learning={learningRef}
+        lessons={doc.xuegen.lessons ?? null}
+        courseFiles={courseFiles}
+        courseLessonSessions={courseLessonSessions}
+        onStudyCourse={onStudyCourse}
+        agentReady={agentReady}
+        onPresentChange={setHasCourseLine}
+        lessonState={lesson.state}
+        startingLesson={lesson.starting}
+        onStartLesson={lesson.onStudyLesson}
+        onStopLesson={lesson.onStopLesson}
+      />
     <div
       className="bear-canvas"
       data-canvas-mode="page"
@@ -241,5 +274,6 @@ export function CanvasPageCanvas({
         hideTitle={hideTitle}
       />
     </div>
+    </>
   );
 }

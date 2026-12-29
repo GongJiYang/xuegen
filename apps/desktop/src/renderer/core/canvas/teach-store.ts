@@ -26,21 +26,12 @@ export interface TeachRequestState {
 }
 
 const EMPTY_STATE: TeachRequestState = {
-  pendingNext: false,
-  pendingPrepare: false,
-  skeleton: false,
-  phase: null,
-  error: null,
-  replySeq: 0,
-  lastReply: null,
+  pendingNext: false, pendingPrepare: false, skeleton: false, phase: null, error: null, replySeq: 0, lastReply: null,
 };
 
 interface InternalState extends TeachRequestState {
-  canvasId: string;
-  materialId: string;
-  sectionId: string;
-  ahead: boolean;
-  canLink: () => boolean;
+  canvasId: string; materialId: string; sectionId: string; ahead: boolean; canLink: () => boolean;
+  nextRequestId: string | null;
 }
 
 const ALWAYS_LINK = (): boolean => true;
@@ -89,13 +80,8 @@ export function getAllTeachRequests(): ReadonlyArray<{ key: string; state: Teach
   return [...states.entries()].map(([key, state]) => ({
     key,
     state: {
-      pendingNext: state.pendingNext,
-      pendingPrepare: state.pendingPrepare,
-      skeleton: state.skeleton,
-      phase: state.phase,
-      error: state.error,
-      replySeq: state.replySeq,
-      lastReply: state.lastReply,
+      pendingNext: state.pendingNext, pendingPrepare: state.pendingPrepare, skeleton: state.skeleton,
+      phase: state.phase, error: state.error, replySeq: state.replySeq, lastReply: state.lastReply,
     },
   }));
 }
@@ -113,12 +99,7 @@ function ensureState(
     return existing;
   }
   const created: InternalState = {
-    ...EMPTY_STATE,
-    canvasId,
-    materialId,
-    sectionId,
-    ahead,
-    canLink: ALWAYS_LINK,
+    ...EMPTY_STATE, canvasId, materialId, sectionId, ahead, canLink: ALWAYS_LINK, nextRequestId: null,
   };
   states.set(key, created);
   return created;
@@ -159,39 +140,31 @@ function sendRequest(
 function handlePrepareReply(key: string): void {
   const current = states.get(key);
   if (current === undefined) return;
-  updateState(key, {
-    pendingPrepare: false,
-    replySeq: current.replySeq + 1,
-  });
+  updateState(key, { pendingPrepare: false, replySeq: current.replySeq + 1 });
   emit();
 }
 
-function handleNextReply(key: string, reply: CanvasTeachReply, skeleton: boolean): void {
-  clearTimer(key);
+function handleNextReply(
+  key: string,
+  requestId: string,
+  reply: CanvasTeachReply,
+  skeleton: boolean,
+): void {
   const current = states.get(key);
-  if (current === undefined) return;
+  if (current === undefined || current.nextRequestId !== requestId) return;
+  clearTimer(key);
   if (reply.ok) {
     const summary: TeachReplySummary = {
-      action: "next",
-      ok: true,
-      done: reply.done,
+      action: "next", ok: true, done: reply.done,
       ...(reply.nodeId !== undefined ? { nodeId: reply.nodeId } : {}),
     };
     updateState(key, {
-      pendingNext: false,
-      skeleton: false,
-      phase: null,
-      error: null,
-      lastReply: summary,
-      replySeq: current.replySeq + 1,
+      pendingNext: false, skeleton: false, phase: null, error: null, nextRequestId: null,
+      lastReply: summary, replySeq: current.replySeq + 1,
     });
     emit();
     if (!reply.done && current.ahead) {
-      startTeachPrepare({
-        canvasId: current.canvasId,
-        materialId: current.materialId,
-        sectionId: current.sectionId,
-      });
+      startTeachPrepare({ canvasId: current.canvasId, materialId: current.materialId, sectionId: current.sectionId });
     }
     if (reply.nodeId !== undefined && current.canLink()) {
       startLink({ canvasId: current.canvasId, nodeId: reply.nodeId });
@@ -200,12 +173,8 @@ function handleNextReply(key: string, reply: CanvasTeachReply, skeleton: boolean
   }
   const summary: TeachReplySummary = { action: "next", ok: false, error: reply.error };
   updateState(key, {
-    pendingNext: false,
-    skeleton,
-    phase: null,
-    error: reply.error,
-    lastReply: summary,
-    replySeq: current.replySeq + 1,
+    pendingNext: false, skeleton, phase: null, error: reply.error, nextRequestId: null,
+    lastReply: summary, replySeq: current.replySeq + 1,
   });
   emit();
 }
@@ -216,19 +185,18 @@ export function startTeachNext(input: {
   sectionId: string;
   skeleton: boolean;
   ahead: boolean;
+  lesson?: string | undefined;
   canLink?: (() => boolean) | undefined;
 }): void {
   const key = teachKey(input.canvasId, input.materialId, input.sectionId);
   const state = ensureState(input.canvasId, input.materialId, input.sectionId, input.ahead);
   if (input.canLink !== undefined) state.canLink = input.canLink;
   if (state.pendingNext) return;
+  counter += 1;
+  const requestId = `ct-${Date.now()}-${counter}`;
   const next: InternalState = {
-    ...state,
-    ahead: input.ahead,
-    pendingNext: true,
-    skeleton: input.skeleton,
-    phase: input.skeleton ? "reading" : null,
-    error: null,
+    ...state, ahead: input.ahead, pendingNext: true, skeleton: input.skeleton,
+    phase: input.skeleton ? "reading" : null, error: null, nextRequestId: requestId,
   };
   states.set(key, next);
   clearTimer(key);
@@ -236,23 +204,20 @@ export function startTeachNext(input: {
     const timer = setTimeout(() => {
       timers.delete(key);
       const current = states.get(key);
-      if (current === undefined || !current.pendingNext || !current.skeleton) return;
+      if (current === undefined || current.nextRequestId !== requestId) return;
+      if (!current.pendingNext || !current.skeleton) return;
       updateState(key, { phase: "writing" });
       emit();
     }, TEACH_SKELETON_WRITE_DELAY_MS);
     timers.set(key, timer);
   }
   emit();
-  counter += 1;
   const request: CanvasTeachRequest = {
-    type: "canvas-teach",
-    requestId: `ct-${Date.now()}-${counter}`,
-    canvasId: input.canvasId,
-    materialId: input.materialId,
-    sectionId: input.sectionId,
-    action: "next",
+    type: "canvas-teach", requestId, canvasId: input.canvasId, materialId: input.materialId,
+    sectionId: input.sectionId, action: "next",
+    ...(input.lesson === undefined ? {} : { lesson: input.lesson }),
   };
-  sendRequest(request, (reply) => handleNextReply(key, reply, input.skeleton));
+  sendRequest(request, (reply) => handleNextReply(key, requestId, reply, input.skeleton));
 }
 
 export function startTeachPrepare(input: {
@@ -267,12 +232,8 @@ export function startTeachPrepare(input: {
   emit();
   counter += 1;
   const request: CanvasTeachRequest = {
-    type: "canvas-teach",
-    requestId: `ct-${Date.now()}-${counter}`,
-    canvasId: input.canvasId,
-    materialId: input.materialId,
-    sectionId: input.sectionId,
-    action: "prepare",
+    type: "canvas-teach", requestId: `ct-${Date.now()}-${counter}`,
+    canvasId: input.canvasId, materialId: input.materialId, sectionId: input.sectionId, action: "prepare",
   };
   sendRequest(request, () => handlePrepareReply(key));
 }
@@ -282,6 +243,7 @@ export function retryTeachNext(input: {
   materialId: string;
   sectionId: string;
   ahead: boolean;
+  lesson?: string | undefined;
   canLink?: (() => boolean) | undefined;
 }): void {
   const key = teachKey(input.canvasId, input.materialId, input.sectionId);
@@ -290,6 +252,25 @@ export function retryTeachNext(input: {
     updateState(key, { error: null, skeleton: true });
   }
   startTeachNext({ ...input, skeleton: true });
+}
+
+export function stopTeachNext(input: {
+  canvasId: string;
+  materialId: string;
+  sectionId: string;
+}): void {
+  const key = teachKey(input.canvasId, input.materialId, input.sectionId);
+  const current = states.get(key);
+  if (current === undefined || !current.pendingNext) return;
+  clearTimer(key);
+  updateState(key, { pendingNext: false, skeleton: false, phase: null, error: null, nextRequestId: null });
+  emit();
+  counter += 1;
+  const request: CanvasTeachRequest = {
+    type: "canvas-teach", requestId: `ct-stop-${Date.now()}-${counter}`,
+    canvasId: input.canvasId, materialId: input.materialId, sectionId: input.sectionId, action: "stop",
+  };
+  client.send(request);
 }
 
 export function setTeachAhead(canvasId: string, ahead: boolean): void {
