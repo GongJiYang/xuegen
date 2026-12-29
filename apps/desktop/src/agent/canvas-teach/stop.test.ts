@@ -213,6 +213,35 @@ describe("runCanvasTeach stop", () => {
     });
   });
 
+  it.each([false, true])("stops a next that waits for a running prepare (next again: %s)", async (again) => {
+    const f = fixture();
+    const pending = deferred<string>();
+    const complete = vi
+      .fn()
+      .mockResolvedValueOnce(firstResponse())
+      .mockImplementationOnce(() => pending.promise);
+    const deps = makeDeps(f, { complete });
+    await runCanvasTeach(request({ canvasId: f.canvasId, requestId: "r1" }), deps);
+    const preparing = runCanvasTeach(request({ canvasId: f.canvasId, requestId: "p1", action: "prepare" }), deps);
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(2));
+    const waiting = runCanvasTeach(request({ canvasId: f.canvasId, requestId: "r2" }), deps);
+    await runCanvasTeach(request({ canvasId: f.canvasId, requestId: "s1", action: "stop" }), deps);
+    const retry = again ? runCanvasTeach(request({ canvasId: f.canvasId, requestId: "r3" }), deps) : null;
+    pending.resolve(nextResponse());
+    await preparing;
+    const stopped = await waiting;
+    if (retry === null) {
+      expect(stopped).toEqual({ type: "canvas-teach-reply", requestId: "r2", ok: true, done: false });
+      expect(cardNodes(f)).toHaveLength(1);
+      expect(teachOf(f)).toMatchObject({ s1: { ready: { card: { n: 2 } } } });
+      await runCanvasTeach(request({ canvasId: f.canvasId, requestId: "r4" }), deps);
+    } else {
+      expect(await retry).toMatchObject({ ok: true, nodeId: expect.any(String) });
+    }
+    expect(cardNodes(f)).toHaveLength(2);
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+
   it("stays stopped across repeated stop requests", async () => {
     const f = fixture();
     const pending = deferred<string>();

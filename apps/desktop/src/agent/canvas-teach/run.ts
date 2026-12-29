@@ -21,6 +21,7 @@ function joinActive(
 ): Promise<CanvasTeachReply> {
   return existing.promise.then((active) => {
     if (request.action === "next" && existing.kind === "prepare") {
+      if (existing.stopRequested) return stopReply(request);
       return runCanvasTeach({ ...request, action: "next" }, deps);
     }
     if (active.ok) {
@@ -50,14 +51,12 @@ export async function runCanvasTeach(
   const key = `${request.canvasId}\u0000${request.materialId}\u0000${request.sectionId}`;
   if (request.action === "stop") {
     const active = activeByKey.get(key);
-    if (active !== undefined && active.kind === "next") active.stopRequested = true;
+    if (active !== undefined) active.stopRequested = true;
     return stopReply(request);
   }
   const existing = activeByKey.get(key);
   if (existing !== undefined) {
-    if (request.action === "next" && existing.kind === "next" && existing.stopRequested) {
-      existing.stopRequested = false;
-    }
+    if (request.action === "next") existing.stopRequested = false;
     return joinActive(request, existing, deps);
   }
   let resolveEntry: (reply: CanvasTeachReply) => void = () => {};
