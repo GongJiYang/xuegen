@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isValidDate } from "../course-schedule.mjs";
 import { recordIdOf } from "../record-summary.mjs";
@@ -14,37 +14,12 @@ import {
   jj,
   jjCommit,
 } from "./jj.mjs";
+import { findRecordInDir } from "./record-id.mjs";
 import { restoreFiles as restoreFromRev } from "./restore.mjs";
 import { blockText, recordBlocks } from "./rules.mjs";
 
 function blocksIn(path, courseRel, text) {
   return path === courseRel ? recordBlocks(text) : recordBlocks(text, { whole: true });
-}
-
-function findOnDisk(vault, slug, record) {
-  const courseRel = `wiki/courses/${slug}.md`;
-  const scan = (path, text) => {
-    for (const block of blocksIn(path, courseRel, text)) {
-      if (recordIdOf(block.heading) === record) return block;
-    }
-    return null;
-  };
-  const page = join(vault, courseRel);
-  if (existsSync(page)) {
-    const block = scan(courseRel, readFileSync(page, "utf8"));
-    if (block !== null) return block;
-  }
-  const recordsDir = join(vault, "wiki", "courses", slug, "records");
-  if (!existsSync(recordsDir)) return null;
-  for (const name of readdirSync(recordsDir).sort()) {
-    if (!name.endsWith(".md")) continue;
-    const abs = join(recordsDir, name);
-    if (!statSync(abs).isFile()) continue;
-    const rel = `wiki/courses/${slug}/records/${name}`;
-    const block = scan(rel, readFileSync(abs, "utf8"));
-    if (block !== null) return block;
-  }
-  return null;
 }
 
 function fileAt(vault, rev, path) {
@@ -177,7 +152,7 @@ export function cmdUnfinish(vaultArg, slug, workspaceArg, flags, json) {
   ) {
     fail("--record 要写成 YYYY-MM-DD-NN");
   }
-  if (findOnDisk(vault, slug, record) === null) fail("这条记录不在了，可能已经撤销过");
+  if (findRecordInDir(vault, slug, record) === null) fail("这条记录不在了，可能已经撤销过");
   const { chain, creation } = findChain(vault, slug, record);
   const { creationParent, restored, removed, keptCards, toRestore } = collectChanges(
     vault,
