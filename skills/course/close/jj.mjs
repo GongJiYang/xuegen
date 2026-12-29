@@ -79,6 +79,43 @@ export function diffEntries(vault, revset) {
   return parseDiffEntries(jj(["diff", "-r", revset, "-T", DIFF_TEMPLATE], vault));
 }
 
+export function courseCloseCommits(vault, slug) {
+  let listed;
+  try {
+    listed = jj(
+      [
+        "log",
+        "-r",
+        '(description(glob:"收课 *") | description(glob:"下课 *")) & ::@',
+        "--no-graph",
+        "-T",
+        'json(description) ++ "\\t" ++ commit_id ++ "\\n"',
+      ],
+      vault,
+    );
+  } catch (error) {
+    fail(`jj log 失败：${error instanceof Error ? error.message : error}`);
+  }
+  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const own = new RegExp(`^(收课|下课) ${escaped} (\\d{4}-\\d{2}-\\d{2})\\s*$`);
+  const out = [];
+  for (const line of listed.split("\n")) {
+    if (line.trim() === "") continue;
+    const [descriptionJson, commitId] = line.split("\t");
+    if (commitId === undefined) continue;
+    let description;
+    try {
+      description = JSON.parse(descriptionJson);
+    } catch {
+      continue;
+    }
+    const match = own.exec(description);
+    if (!match) continue;
+    out.push({ id: commitId.trim(), verb: match[1], date: match[2] });
+  }
+  return out;
+}
+
 /**
  * undo 的安全闸：收课提交 <id> 之后（<id>+::@，含之后的所有提交与工作副本改动）
  * 又改过这批文件，就不能从 <id>- 恢复，否则会盖掉那次改动。有冲突时 fail 且什么都不动。

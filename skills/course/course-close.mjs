@@ -41,14 +41,15 @@ import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
 import { endStaged, localTime } from "./close/end.mjs";
 import { cmdFinish } from "./close/finish.mjs";
+import { cmdUnfinish } from "./close/unfinish.mjs";
 import { addedCompletedIds, checkSelfReport, isOwned, isSafeRelPath } from "./close/rules.mjs";
 import { addAfterRead, COURSE_AFTER_FOLLOWERS } from "../reading/shelf-after.mjs";
 import { BOARD_RELS, refreshBoard } from "./close/board.mjs";
 import {
+  courseCloseCommits,
   diffEntries,
   guardLaterChanges,
   isJjRepo,
-  jj,
   jjCommit,
 } from "./close/jj.mjs";
 import { restoreFiles as restoreFromRev } from "./close/restore.mjs";
@@ -59,7 +60,6 @@ import {
 } from "./close/durable.mjs";
 import {
   commitInternal,
-  escapeRegExp,
   gatherCheck,
   loadManifest,
   saveManifest,
@@ -262,43 +262,9 @@ function cmdUndo(vaultArg, slug, workspaceArg, json) {
   recoverInternal(workspace);
   if (!isJjRepo(vault)) fail("撤销需要库在 jj 下");
   if (!slug) fail("undo 需要 <slug>");
-  // 只用 glob 会把 slug 前缀相同的另一门课（epp 与 epp-advanced）当成自己。
-  let listed;
-  try {
-    listed = jj(
-      [
-        "log",
-        "-r",
-        '(description(glob:"收课 *") | description(glob:"下课 *")) & ::@',
-        "--no-graph",
-        "-T",
-        'json(description) ++ "\\t" ++ commit_id ++ "\\n"',
-      ],
-      vault,
-    );
-  } catch (error) {
-    fail(`jj log 失败：${error instanceof Error ? error.message : error}`);
-  }
-  const own = new RegExp(`^(收课|下课) ${escapeRegExp(slug)} (\\d{4}-\\d{2}-\\d{2})\\s*$`);
-  let id = null;
-  let originalDate = null;
-  for (const line of listed.split("\n")) {
-    if (line.trim() === "") continue;
-    const [descriptionJson, commitId] = line.split("\t");
-    if (commitId === undefined) continue;
-    let description;
-    try {
-      description = JSON.parse(descriptionJson);
-    } catch {
-      continue;
-    }
-    const match = own.exec(description);
-    if (!match) continue;
-    id = commitId.trim();
-    originalDate = match[2];
-    break;
-  }
-  if (!id) fail(`没有找到这门课的收课提交：${slug}`);
+  const latest = courseCloseCommits(vault, slug)[0] ?? null;
+  if (latest === null) fail(`没有找到这门课的收课提交：${slug}`);
+  const { id, date: originalDate } = latest;
   let entries;
   try {
     entries = diffEntries(vault, id);
@@ -742,6 +708,7 @@ function usage() {
     "  node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]",
     "  node course-close.mjs end     <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--lesson <id>] [--json]",
     "  node course-close.mjs finish  <vault> <slug> --workspace <工作区> --lesson <课次> [--unanswered] [--left <没讲的小节>] [--today YYYY-MM-DD] [--time HH:MM] [--json]",
+    "  node course-close.mjs unfinish <vault> <slug> --workspace <工作区> --record <YYYY-MM-DD-NN> [--json]",
     "  node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]",
     "  node course-close.mjs recover <vault> --workspace <工作区> [--json]",
     "  node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]",
@@ -757,6 +724,7 @@ function usage() {
     "  finish 点了学完了就写记录骨架并打勾；--unanswered 写「- 作答：没有，还没验证」，",
     "  --left 写「- 只学了一半：还没讲 …」只算学了一半、不写「完成：」；",
     "  后台补写记录时「完成：…」「- 作答：没有，还没验证」「- 只学了一半：…」三行要原样留着。",
+    "  unfinish 按学习记录编号一次退掉「学完了」和后台补写（含新建页、日志、归档）；卡片页保留，别处改过就拒绝。",
   ].join("\n");
 }
 
@@ -781,6 +749,7 @@ async function main() {
   else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
   else if (command === "end") cmdEnd(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "finish") cmdFinish(rest[0], rest[1], flags.workspace, flags, json);
+  else if (command === "unfinish") cmdUnfinish(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "undo") cmdUndo(rest[0], rest[1], flags.workspace, json);
   else if (command === "recover") cmdRecover(rest[0], flags.workspace, json);
   else if (command === "snapshot") cmdSnapshot(rest[0], rest[1], rest[2], json);
