@@ -21,6 +21,8 @@ import { useCanvasLinkDrag } from "./canvas-link-drag.js";
 import { useCanvasWheel } from "./canvas-view-hooks.js";
 import { useCanvasCourseLineOffset } from "./canvas-page-course-line-offset.js";
 import { CanvasCourseLine } from "./canvas-course-line.js";
+import { useCanvasPageWidthRoom } from "./canvas-page-study-offset.js";
+import { useCanvasPageStudy } from "./canvas-page-study.js";
 
 
 export function CanvasPageCanvas({
@@ -83,6 +85,7 @@ export function CanvasPageCanvas({
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
   } = setup;
   useCanvasCourseLineOffset({ viewportRef, hasCourseLine, live });
+  useCanvasPageWidthRoom({ viewportRef, live });
   useViewModeShortcut("page", true, viewportRef);
 
   const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView, find } =
@@ -150,6 +153,14 @@ export function CanvasPageCanvas({
     live,
     viewportRef,
     visibleInsets,
+  });
+  const studyPanel = useCanvasPageStudy({
+    canvasId,
+    doc,
+    courseOn,
+    viewOnly,
+    focusLessonCard: teach.focusLessonCard,
+    revealAnswerBlock,
   });
 
   return (
@@ -274,6 +285,7 @@ export function CanvasPageCanvas({
         hideTitle={hideTitle}
       />
     </div>
+    {studyPanel}
     </>
   );
 }

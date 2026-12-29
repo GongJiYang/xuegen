@@ -36,6 +36,8 @@ import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { useVaultReloadAll, VaultReloadProvider } from "../../core/board/reload-registry.js";
 import { DomainsSinkContext, TilesSinkContext, type DomainsSink } from "./tiles-context.js";
+import { Thread } from "./slots.js";
+import type { PinBoard } from "../../core/chat/pin-board.js";
 
 const NOW = "2026-12-22T09:00:00.000Z";
 const clientMock = vi.hoisted(() => ({ data: vi.fn(), send: vi.fn() }));
@@ -331,7 +333,9 @@ describe("ShellWithSidebar 画布页", () => {
     await userEvent.click(row);
     expect(onPick).not.toHaveBeenCalled();
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
-    expect(container.querySelector(".bear-study-slot")?.hasAttribute("hidden")).toBe(true);
+    expect(
+      container.querySelector(".bear-study-slot")?.querySelector(".bear-study, .bear-study-show"),
+    ).toBeNull();
     const back = screen.getByRole("button", { name: "返回对话" });
     await userEvent.click(back);
     expect(onPick).not.toHaveBeenCalled();
@@ -1205,5 +1209,134 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
       const request = call[0] as { kind: string; id?: string };
       return request.kind === "canvas.read" && request.id === "a-1";
     })).toBe(false);
+  });
+});
+
+describe("ShellWithSidebar 画布上的学习栏", () => {
+  it("opens on the canvas, keeps the same state across a session page round trip, and leaves the session study panel alone", async () => {
+    const key = "math/D9";
+    const doc = makeDoc("离散画布");
+    docs.set("home-1", {
+      ...doc,
+      nodes: [
+        {
+          id: "c1",
+          type: "text",
+          x: 0,
+          y: 0,
+          width: 480,
+          height: 90,
+          text: "## 归纳",
+          xuegen: {
+            kind: "card",
+            card: {
+              n: 1,
+              total: 1,
+              title: "归纳",
+              covers: [],
+              paragraphs: ["正文"],
+              terms: ["归纳法"],
+              check: "为什么成立？",
+            },
+            summary: "小结",
+            source: { material: "@lesson", section: key, title: "归纳法" },
+            at: NOW,
+            lesson: key,
+          },
+        },
+      ],
+      xuegen: {
+        ...doc.xuegen,
+        subject: "discrete-math",
+        home: true,
+        learning: key,
+        lessons: {
+          [key]: {
+            course: "math",
+            lesson: "D9",
+            topic: "归纳法",
+            sections: [],
+            missing: [],
+            at: NOW,
+            teach: { status: "teaching", plan: [{ title: "第一张" }], cards: ["c1"] },
+          },
+        },
+      },
+    });
+    listItems = [
+      {
+        id: "home-1",
+        title: "离散画布",
+        subject: "discrete-math",
+        created: NOW,
+        updated: NOW,
+        nodes: 1,
+        home: true,
+        learning: { course: "math", lesson: "D9", topic: "归纳法" },
+      },
+    ];
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: false, busy: false },
+        { key: "course:ctm", label: "CTM", active: true, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    const pin: PinBoard = {
+      defs: { title: "今日要点", items: [{ term: "量词顺序", body: "写在前面的先定。" }], messageId: "a1" },
+      questions: { items: ["第一题"], messageId: "a2" },
+    };
+    const domains: DomainsSink["domains"] = [{ id: "discrete-math", title: "离散数学" }];
+    const { container } = render(
+      <ShellWithSidebar
+        {...props({
+          tabs: courseTabs,
+          control: null,
+          sessionTitle: "CTM",
+          planbook: <DomainsPlanbook domains={domains} />,
+          children: (
+            <Thread
+              termReader={null}
+              header={null}
+              older={null}
+              messages={[]}
+              thinking={false}
+              noModels={false}
+              modelsReason={null}
+              intro={null}
+              systemNotes={[]}
+              activity={null}
+              pin={pin}
+              renderMessage={() => null}
+            />
+          ),
+        })}
+      />,
+    );
+    const slot = container.querySelector<HTMLElement>(".bear-study-slot")!;
+    await screen.findByText("归纳");
+    expect(slot.querySelector(".bear-study")).toBeNull();
+    expect(slot.querySelector(".bear-study-show")?.textContent).toBe("学习栏");
+    expect(slot.textContent).not.toContain("量词顺序");
+    await userEvent.click(slot.querySelector<HTMLButtonElement>(".bear-study-show")!);
+    expect(slot.querySelector(".bear-study[data-canvas-study]")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: "这节课" }).getAttribute("aria-selected")).toBe("true");
+
+    await userEvent.click(screen.getByTitle(navStrings.today));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false));
+    const sessionSlot = container.querySelector<HTMLElement>(".bear-study-slot")!;
+    expect(sessionSlot.querySelector(".bear-study[data-canvas-study]")).toBeNull();
+    expect(sessionSlot.querySelector(".bear-study")).not.toBeNull();
+    expect(sessionSlot.textContent).toContain("量词顺序");
+    expect(screen.getByRole("tab", { name: "今日要点" })).toBeTruthy();
+
+    await userEvent.click(screen.getByTitle("离散数学"));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    const canvasSlot = container.querySelector<HTMLElement>(".bear-study-slot")!;
+    await waitFor(() => expect(canvasSlot.querySelector(".bear-study[data-canvas-study]")).not.toBeNull());
+    expect(screen.getByRole("tab", { name: "这节课" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "检查理解 0 / 1" })).toBeTruthy();
   });
 });

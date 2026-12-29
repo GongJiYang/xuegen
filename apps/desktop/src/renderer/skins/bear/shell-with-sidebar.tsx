@@ -297,7 +297,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
           )}
         </NavSectionContext.Provider>
       </TilesSinkContext.Provider>
-      <div className="bear-study-slot" ref={setStudySlot} hidden={page === "learning" || page === "canvas"} />
+      <div className="bear-study-slot" ref={setStudySlot} hidden={page === "learning"} />
       <ShellCanvasToast key={page} toast={canvas.toast} onClose={canvas.clearToast} />
     </div>
     </DomainsSinkContext.Provider>,

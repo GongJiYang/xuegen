@@ -15,6 +15,7 @@ import { bookPanelStrings } from "../../core/shelf-book/panel-strings.js";
 import { readHidden, writeHidden } from "./pin-rail.js";
 import { StudyPanel } from "./study-panel.js";
 import { StudySlotContext } from "./study-slot.js";
+import { NavSectionContext } from "./nav-section.js";
 
 type BookTab = "rows" | "digests";
 
@@ -201,6 +202,8 @@ export function SideStudy({
   onHiddenChange?: ((hidden: boolean) => void) | undefined;
   pane: RefObject<HTMLElement | null>;
 }): ReactElement {
+  const section = useContext(NavSectionContext);
+  if (section !== "all" && section !== "today") return <></>;
   if (book != null) {
     return <BookPanel view={book} onAsk={onBookAsk} onDigest={onBookDigest} onHiddenChange={onHiddenChange} />;
   }
