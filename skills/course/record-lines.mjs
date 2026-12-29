@@ -28,7 +28,7 @@ export function hasUnansweredLine(lines) {
 }
 
 export function halfLearnedLine(left) {
-  return `- 只学了一半：还没讲 ${left}`;
+  return `- 只学了一半：还没讲完 ${left}`;
 }
 
 export function halfLearnedValue(line) {
@@ -37,6 +37,15 @@ export function halfLearnedValue(line) {
   if (match === null) return null;
   const value = match[1].trim();
   return value === "" ? null : value;
+}
+
+export function halfLearnedValueOf(lines) {
+  if (!Array.isArray(lines)) return null;
+  for (const line of lines) {
+    const value = halfLearnedValue(line);
+    if (value !== null) return value;
+  }
+  return null;
 }
 
 export function hasFinishRecordLine(lines) {

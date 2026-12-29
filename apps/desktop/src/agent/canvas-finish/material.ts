@@ -173,7 +173,7 @@ function introMarkdown(content: LessonContent, entry: CanvasLessonEntry): string
     `课次：${cleanInline(entry.lesson)}`,
     `主题：${cleanInline(entry.topic)}`,
     `讲了的小节：${taught.length > 0 ? taught.join("、") : "无"}`,
-    `还没讲的小节：${left.length > 0 ? left.join("、") : "无"}`,
+    `还没讲完的小节：${left.length > 0 ? left.join("、") : "无"}`,
     `没对上原书：${missing.length > 0 ? missing.join("、") : "无"}`,
   ];
   if (!content.answered) lines.push("", "这一节没有答题");

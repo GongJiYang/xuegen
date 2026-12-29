@@ -35,7 +35,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fail } from "./close/fail.mjs";
-import { completedIds, readSchedule } from "./course-schedule.mjs";
+import { completedIds, isValidDate, readSchedule } from "./course-schedule.mjs";
 import { KEEP_RECORDS, addInternal, archiveStaging } from "./close/archive.mjs";
 import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
@@ -98,10 +98,21 @@ async function cmdStage(vaultArg, slug, flags, json) {
   if (!slug) fail("stage 需要 <slug>");
   if (flags.today && !/^\d{4}-\d{2}-\d{2}$/.test(flags.today)) fail("--today 要写成 YYYY-MM-DD");
   const kind = flags.kind ?? "close";
+  if (flags.record !== undefined && kind !== "close") fail("--record 只能和 --kind close 一起用");
+  if (flags.record !== undefined) {
+    if (
+      typeof flags.record !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}-\d{2}$/.test(flags.record) ||
+      !isValidDate(flags.record.slice(0, 10))
+    ) {
+      fail("--record 要写成 YYYY-MM-DD-NN");
+    }
+  }
   const staging = stageInternal(vault, slug, workspace, {
     kind,
     isNew: flags.new === true,
     subject: flags.subject ?? null,
+    record: flags.record ?? null,
   });
   if (kind === "close") {
     let brief = null;
@@ -695,7 +706,7 @@ function usage() {
     "暂存分两种：close（默认，课程会话收课）与 plan（总控建课/改计划，commit 记「计划」）。",
     "",
     "用法：",
-    "  node course-close.mjs stage   <vault> <slug> --workspace <工作区> [--kind plan] [--new --subject <科目id>] [--today YYYY-MM-DD] [--json]",
+    "  node course-close.mjs stage   <vault> <slug> --workspace <工作区> [--kind plan] [--new --subject <科目id>] [--record YYYY-MM-DD-NN] [--today YYYY-MM-DD] [--json]",
     "  node course-close.mjs add     <暂存目录> <库内相对路径> [--json]",
     "  node course-close.mjs archive <暂存目录> [--keep N] [--json]",
     "  node course-close.mjs check   <暂存目录> [--json]",
@@ -722,8 +733,9 @@ function usage() {
     "  收课暂存可以用 add 把本科目页复制进来，但只能改它的「## 讲解偏好」一节（≤ 15 行）；",
     "  课上记「以后讲<科目>都…」用 --label 偏好；undo 不撤偏好提交。",
     "  finish 点了学完了就写记录骨架并打勾；--unanswered 写「- 作答：没有，还没验证」，",
-    "  --left 写「- 只学了一半：还没讲 …」只算学了一半、不写「完成：」；",
+    "  --left 写「- 只学了一半：还没讲完 …」只算学了一半、不写「完成：」；",
     "  后台补写记录时「完成：…」「- 作答：没有，还没验证」「- 只学了一半：…」三行要原样留着。",
+    "  stage --record <记录编号>（只配 close）：补写这条「小结待写」骨架，brief 对准它自己讲的那节。",
     "  unfinish 按学习记录编号一次退掉「学完了」和后台补写（含新建页、日志、归档）；卡片页保留，别处改过就拒绝。",
   ].join("\n");
 }

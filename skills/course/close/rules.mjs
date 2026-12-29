@@ -10,7 +10,7 @@ import { completedIds, readSchedule, VERIFY_ID_RE } from "../course-schedule.mjs
 import { doneIdsInLines } from "../done-ids.mjs";
 import { hasSummaryLine, isCloseHeading, knownLessonIdsOf, recordIdOf, summaryProblems } from "../record-summary.mjs";
 import { AFTER_HEADING, parseAfterReads } from "../../reading/shelf-after.mjs";
-import { checkFinishKept } from "./finish-check.mjs";
+import { checkFinishKept, checkFinishRecord } from "./finish-check.mjs";
 
 export const COURSE_PAGE_MAX_LINES = 200;
 const PREF_HEADING_RE = /^##\s+讲解偏好\s*$/;
@@ -751,5 +751,6 @@ export function planCheck(manifest, staged, current) {
     }
   }
   problems.push(...checkFinishKept(manifest, staged, current));
+  if (manifest.record !== undefined) problems.push(...checkFinishRecord(manifest, staged, current));
   return { ok: problems.length === 0, problems, changes };
 }

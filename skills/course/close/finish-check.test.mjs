@@ -59,7 +59,7 @@ const FILLED = record("2026-12-29-01（收课：D10 · 第 10 课）", [
 
 const HALF_LINES = [
   "- 课次：D10（第 10 课）。14:05 点了学完了；小结和仍待验证由学根补写。",
-  "- 只学了一半：还没讲 §5.2",
+  "- 只学了一半：还没讲完 §5.2",
 ];
 
 const HALF = record("2026-12-29-01（下课：D10 · 小结待写）", HALF_LINES);
@@ -146,7 +146,7 @@ test("finish-kept：给学了一半的加上「完成：」→ 报一条；照�
 test("finish-kept：只学了一半这一行被改掉 → 报一条，要求原样留着", () => {
   const altered = record("2026-12-29-01（收课：D10 · 讲了一半）", [
     "- 课次：D10（第 10 课）。14:05 点了学完了；小结和仍待验证由学根补写。",
-    "- 只学了一半：还没讲 §5.3",
+    "- 只学了一半：还没讲完 §5.3",
     "- 学到哪：没讲完 · 只讲了开头",
     "- 还差什么：§5.3 还没讲",
     "- 下次从哪开始：接着讲 §5.3",
@@ -168,6 +168,31 @@ test("finish-kept：记录挪进归档、内容照规矩 → 通过；归档里�
   const problems = finishProblems(result);
   assert.equal(problems.length, 1);
   assert.equal(problems[0].detail, "用户点了学完了，不能去掉「完成：D10」");
+});
+
+function runFinishRecordCheck({ base, staged, record }) {
+  const current = new Map([[PAGE, { sha: "base-page", text: base }]]);
+  const manifest = { kind: "close", slug: "epp", subject: "demo", record, base: { [PAGE]: "base-page" } };
+  const stagedItems = [{ path: PAGE, sha: "new-page", text: staged, symlink: false }];
+  return planCheck(manifest, stagedItems, current);
+}
+
+function finishRecordProblems(result) {
+  return result.problems.filter((problem) => problem.kind === "finish-record");
+}
+
+test("finish-record：整段替换成（收课：…）→ 通过；骨架没动、另加新记录各报", () => {
+  const base = pageWith(SKELETON);
+  assert.deepEqual(finishRecordProblems(runFinishRecordCheck({ base, staged: pageWith(FILLED), record: "2026-12-29-01" })), []);
+  const untouched = runFinishRecordCheck({ base, staged: base, record: "2026-12-29-01" });
+  const untouchedProblems = finishRecordProblems(untouched);
+  assert.equal(untouchedProblems.length, 1);
+  assert.match(untouchedProblems[0].detail, /小结待写/);
+  const extra = record("2026-12-29-02（收课：D11 · 新加的）", ["- 学到哪：讲完了 · 多写一条", "- 还差什么：没有", "- 下次从哪开始：先复习"]);
+  const withExtra = runFinishRecordCheck({ base, staged: pageWith(`${FILLED}\n\n${extra}`), record: "2026-12-29-01" });
+  const extraProblems = finishRecordProblems(withExtra);
+  assert.equal(extraProblems.length, 1);
+  assert.match(extraProblems[0].detail, /不能新加记录/);
 });
 
 test("finish-kept：旧的 end 骨架没有这三种行，删掉或改写不报 finish-kept", () => {

@@ -23,6 +23,7 @@ import { basename, dirname, join } from "node:path";
 import {
   compactSchedule,
   completedIds,
+  isValidDate,
   lastNewLessonDate,
   partialLessonIds,
   readSchedule,
@@ -47,6 +48,7 @@ import {
 import { bookOf, planCheck, stagingName, subjectOf } from "./rules.mjs";
 import { jjCommit } from "./jj.mjs";
 import { refreshBoard } from "./board.mjs";
+import { findRecordInDir } from "./record-id.mjs";
 
 // ---- 暂存目录与 manifest ----
 
@@ -141,7 +143,7 @@ function uniqueStagingDir(closeDir, name) {
 /** slug 与科目 id 都会成为库内文件名，只能是 slug 形状。 */
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 
-export function stageInternal(vault, slug, workspace, { kind = "close", isNew = false, subject = null, allowPending = false } = {}) {
+export function stageInternal(vault, slug, workspace, { kind = "close", isNew = false, subject = null, allowPending = false, record = null } = {}) {
   recoverInternal(workspace);
   if (kind !== "close" && kind !== "plan") fail(`--kind 只能是 close 或 plan：${kind}`);
   if (!SLUG_RE.test(slug)) fail(`slug 只能是小写字母、数字和连字符：${slug}`);
@@ -150,11 +152,18 @@ export function stageInternal(vault, slug, workspace, { kind = "close", isNew = 
   if (isNew && (subject === null || !SLUG_RE.test(subject))) {
     fail("--new 需要 --subject <科目id>（小写字母、数字和连字符）");
   }
+  if (record !== null && kind !== "close") fail("--record 只能和 --kind close 一起用");
+  if (record !== null) {
+    if (typeof record !== "string" || !/^\d{4}-\d{2}-\d{2}-\d{2}$/.test(record) || !isValidDate(record.slice(0, 10))) {
+      fail("--record 要写成 YYYY-MM-DD-NN");
+    }
+  }
   const courseRel = `wiki/courses/${slug}.md`;
   const courseAbs = join(vault, courseRel);
   if (isNew ? existsSync(courseAbs) : !existsSync(courseAbs)) {
     fail(isNew ? `这门课已存在：${courseRel}` : `没有这门课：${courseRel}`);
   }
+  const courseText = isNew ? null : readFileSync(courseAbs, "utf8");
   const closeDir = join(workspace, ".close");
   if (!allowPending && existsSync(closeDir)) {
     // 只认本课自己的暂存名：<slug>-YYYYMMDD-HHMMSS[-n]；slug 前缀相同的别门课不算。
@@ -167,15 +176,22 @@ export function stageInternal(vault, slug, workspace, { kind = "close", isNew = 
       }
     }
   }
+  let recordRel = null;
+  if (record !== null) {
+    const found = findRecordInDir(vault, slug, record);
+    if (found === null) fail(`没有这条学习记录：${record}`);
+    if (!found.block.heading.includes("小结待写")) fail(`这条记录已经不是「小结待写」：${record}`);
+    recordRel = found.path;
+  }
   const staging = uniqueStagingDir(closeDir, stagingName(slug, new Date()));
   mkdirSync(staging, { recursive: true });
-  const courseText = isNew ? null : readFileSync(courseAbs, "utf8");
   const courseSubject = isNew ? subject : subjectOf(courseText);
   // 本课链着的书（课程页第一个 [[shelf/<书>]]）：课后读要写进它，两种暂存都带上。
   const book = courseText === null ? null : bookOf(courseText);
   const rels = isNew
     ? ["wiki/index.md", "wiki/log.md"]
     : [courseRel, "wiki/index.md", "wiki/log.md", `wiki/courses/${slug}/records/${localMonth()}.md`];
+  if (recordRel !== null && recordRel !== courseRel && !rels.includes(recordRel)) rels.push(recordRel);
   // 计划暂存还带上科目页（总控可以改资料登记/讲解偏好），存在才复制。
   if (kind === "plan" && courseSubject !== null) rels.push(`wiki/subjects/${courseSubject}.md`);
   // 书页存在才复制进暂存并记基线（同科目页）；库里还没有就只记 manifest.book。
@@ -208,6 +224,7 @@ export function stageInternal(vault, slug, workspace, { kind = "close", isNew = 
       book,
       // 新建课程标记：check 要求暂存里必须有课程页（见 rules.planCheck）。
       ...(isNew ? { isNew: true } : {}),
+      ...(record !== null ? { record } : {}),
       createdAt: new Date().toISOString(),
       base,
     });

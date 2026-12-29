@@ -121,7 +121,7 @@ export function sectionCards(doc: CanvasDoc, materialId: string, sectionId: stri
   return found.map((entry) => entry.node);
 }
 
-function maxCardTotal(cards: readonly CanvasDocNode[]): number {
+export function maxCardTotal(cards: readonly CanvasDocNode[]): number {
   let total = 0;
   for (const node of cards) {
     const data = lessonCardOf(node);

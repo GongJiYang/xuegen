@@ -1,6 +1,7 @@
 import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import {
   lessonCardOf,
+  maxCardTotal,
   sectionCards,
   sectionProgress,
   type SectionProgress,
@@ -38,16 +39,6 @@ export interface LessonCardMeta {
   lessonMissing: readonly string[];
   lessonNoBook: boolean;
   lessonNextTarget: { material: string; section: string } | null;
-}
-
-function maxCardTotal(cards: readonly CanvasDocNode[]): number {
-  let total = 0;
-  for (const node of cards) {
-    const data = lessonCardOf(node);
-    const value = data?.card.total ?? data?.card.n ?? 0;
-    if (value > total) total = value;
-  }
-  return total;
 }
 
 export function materialSectionProgress(

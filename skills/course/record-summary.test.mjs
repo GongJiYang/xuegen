@@ -220,6 +220,61 @@ test("CLI：坏 slug、坏 id、课程页不存在都中文报错且退出码非
   });
 });
 
+test("CLI --status：待写、已写、学了一半、没答题、不存在", async () => {
+  const text = page(
+    [
+      record("2026-11-07-01（下课：D1 · 小结待写）", ["完成：D1", "", "- 课次：D1（第 1 课）。14:05 点了学完了；小结和仍待验证由学根补写。"]),
+      record("2026-11-07-02（收课：D1 · 讲完）", ["完成：D1", ...SUMMARY]),
+      record("2026-11-07-03（下课：D2 · 小结待写）", ["- 课次：D2（第 2 课）。", "- 只学了一半：还没讲完 §5.2"]),
+      record("2026-11-07-04（收课：D3 · 讲完）", ["完成：D3", "- 作答：没有，还没验证", ...SUMMARY]),
+    ].join("\n\n"),
+  );
+  await withVault({ "wiki/courses/epp.md": text }, async (vault) => {
+    const status = async (id) => {
+      const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", id, "--status", "--json"]);
+      return JSON.parse(stdout);
+    };
+    assert.deepEqual(await status("2026-11-07-01"), {
+      exists: true,
+      pending: true,
+      done: true,
+      verified: true,
+      left: null,
+      summary: null,
+    });
+    const written = await status("2026-11-07-02");
+    assert.equal(written.exists, true);
+    assert.equal(written.pending, false);
+    assert.equal(written.done, true);
+    assert.equal(written.verified, true);
+    assert.equal(written.left, null);
+    assert.equal(written.summary.state, "done");
+    assert.deepEqual(await status("2026-11-07-03"), {
+      exists: true,
+      pending: true,
+      done: false,
+      verified: true,
+      left: "还没讲完 §5.2",
+      summary: null,
+    });
+    const unanswered = await status("2026-11-07-04");
+    assert.equal(unanswered.exists, true);
+    assert.equal(unanswered.pending, false);
+    assert.equal(unanswered.done, true);
+    assert.equal(unanswered.verified, false);
+    assert.equal(unanswered.left, null);
+    assert.equal(unanswered.summary.verified, false);
+    assert.deepEqual(await status("2026-11-09-01"), {
+      exists: false,
+      pending: false,
+      done: false,
+      verified: false,
+      left: null,
+      summary: null,
+    });
+  });
+});
+
 test("summaryOf：冒号写在加粗里也认；开头不是两种之一就当没有三句", () => {
   const block = (reached) => ({
     heading: "### 2026-11-07-01（收课：第3讲 · 开头）",

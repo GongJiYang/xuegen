@@ -302,9 +302,9 @@ describe("lessonMaterialMarkdown", () => {
     );
     const text = materialOf(doc, KEY, lesson);
     expect(text).toContain("讲了的小节：§5.1");
-    expect(text).toContain("还没讲的小节：§5.2、§5.3");
+    expect(text).toContain("还没讲完的小节：§5.2、§5.3");
     expect(text).toContain("没对上原书：§5.9");
-    expect(text).not.toContain("还没讲的小节：§5.9");
+    expect(text).not.toContain("还没讲完的小节：§5.9");
   });
 
   it("uses the card content now shown on the canvas and keeps doubt reviews after the card", () => {

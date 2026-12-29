@@ -1,6 +1,6 @@
 import { doneIdsInLines } from "../done-ids.mjs";
 import { newLessonIdsOf, readSchedule } from "../course-schedule.mjs";
-import { recordIdOf } from "../record-summary.mjs";
+import { isCloseHeading, recordIdOf } from "../record-summary.mjs";
 import {
   halfLearnedValue,
   hasFinishRecordLine,
@@ -109,6 +109,69 @@ export function checkFinishKept(manifest, staged, current) {
         });
       }
     }
+  }
+  return problems;
+}
+
+export function checkFinishRecord(manifest, staged, current) {
+  if (typeof manifest.record !== "string") return [];
+  const record = manifest.record;
+  const slug = manifest.slug;
+  const courseRel = `wiki/courses/${slug}.md`;
+  const archivePrefix = `wiki/courses/${slug}/records/`;
+  const isRecordFile = (path) => path === courseRel || (path.startsWith(archivePrefix) && path.endsWith(".md"));
+  const stagedTexts = new Map();
+  for (const item of staged) {
+    if (item.symlink || typeof item.text !== "string" || !isRecordFile(item.path)) continue;
+    stagedTexts.set(item.path, item.text);
+  }
+  const paths = new Set([courseRel, ...stagedTexts.keys()]);
+  for (const path of current.keys()) if (isRecordFile(path)) paths.add(path);
+  const collect = (useStaged) => {
+    const out = [];
+    for (const path of paths) {
+      const cur = current.get(path);
+      const text = useStaged
+        ? stagedTexts.has(path)
+          ? stagedTexts.get(path)
+          : typeof cur?.text === "string"
+            ? cur.text
+            : null
+        : typeof cur?.text === "string"
+          ? cur.text
+          : null;
+      if (text === null) continue;
+      for (const block of blocksIn(path, courseRel, text)) out.push({ path, block });
+    }
+    return out;
+  };
+  const baseCounts = new Map();
+  for (const { block } of collect(false)) {
+    const id = recordIdOf(block.heading);
+    if (id === null) continue;
+    baseCounts.set(id, (baseCounts.get(id) ?? 0) + 1);
+  }
+  const seen = new Map();
+  const problems = [];
+  let target = null;
+  for (const { path, block } of collect(true)) {
+    const id = recordIdOf(block.heading);
+    if (id === null) continue;
+    const count = (seen.get(id) ?? 0) + 1;
+    seen.set(id, count);
+    if (count > (baseCounts.get(id) ?? 0)) {
+      problems.push({ path, kind: "finish-record", detail: `补写记录时不能新加记录：${block.heading}` });
+    }
+    if (id === record) target = { path, block };
+  }
+  if (target === null) {
+    problems.push({ path: courseRel, kind: "finish-record", detail: `要补写的记录不见了：${record}` });
+  } else if (target.block.heading.includes("小结待写") || !isCloseHeading(target.block.heading)) {
+    problems.push({
+      path: target.path,
+      kind: "finish-record",
+      detail: `这条记录要改成（收课：…）、不再是「小结待写」：${record}`,
+    });
   }
   return problems;
 }

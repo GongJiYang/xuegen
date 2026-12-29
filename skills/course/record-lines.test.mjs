@@ -4,6 +4,7 @@ import {
   doneLine,
   halfLearnedLine,
   halfLearnedValue,
+  halfLearnedValueOf,
   hasFinishRecordLine,
   isUnansweredLine,
   lessonOfRecordBlock,
@@ -13,17 +14,19 @@ import {
 test("record-lines：三种固定行的写法与识别（行首可带 -、冒号全半角都认）", () => {
   assert.equal(doneLine("D10"), "完成：D10");
   assert.equal(unansweredLine(), "- 作答：没有，还没验证");
-  assert.equal(halfLearnedLine("§5.2、§5.3"), "- 只学了一半：还没讲 §5.2、§5.3");
+  assert.equal(halfLearnedLine("§5.2、§5.3"), "- 只学了一半：还没讲完 §5.2、§5.3");
   for (const line of ["作答：没有，还没验证", "- 作答：没有，还没验证", "- 作答: 没有，还没验证", "作答: 没有，还没验证"]) {
     assert.equal(isUnansweredLine(line), true, line);
   }
   assert.equal(isUnansweredLine("作答：已经验证"), false);
-  assert.equal(halfLearnedValue("- 只学了一半：还没讲 §5.2"), "还没讲 §5.2");
-  assert.equal(halfLearnedValue("只学了一半: 还没讲 §5.3"), "还没讲 §5.3");
+  assert.equal(halfLearnedValue("- 只学了一半：还没讲完 §5.2"), "还没讲完 §5.2");
+  assert.equal(halfLearnedValue("只学了一半: 还没讲完 §5.3"), "还没讲完 §5.3");
   assert.equal(halfLearnedValue("- 只学了一半："), null);
+  assert.equal(halfLearnedValueOf(["- 课次：D10", "- 只学了一半：还没讲完 §5.2"]), "还没讲完 §5.2");
+  assert.equal(halfLearnedValueOf(["- 课次：D10"]), null);
   assert.equal(hasFinishRecordLine(["完成：D10"]), true);
   assert.equal(hasFinishRecordLine(["- 作答：没有，还没验证"]), true);
-  assert.equal(hasFinishRecordLine(["- 只学了一半：还没讲 §5.2"]), true);
+  assert.equal(hasFinishRecordLine(["- 只学了一半：还没讲完 §5.2"]), true);
   assert.equal(hasFinishRecordLine(["- 课次：D10（第 10 课）。21:30 下课；完成判断、小结、仍待验证由学根补写。"]), false);
 });
 

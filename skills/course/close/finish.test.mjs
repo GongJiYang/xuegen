@@ -266,7 +266,7 @@ test("finish --left：只算学了一半不打勾，partialLessonIds 认得，ne
     const afterFirst = await readFile(fixture.page, "utf8");
     assert.match(
       afterFirst,
-      /### 2026-12-29-01（下课：D10 · 小结待写）\n\n- 课次：D10（第 10 课）。14:05 点了学完了；小结和仍待验证由学根补写。\n- 只学了一半：还没讲 §5\.2\n- 作答：没有，还没验证\n/,
+      /### 2026-12-29-01（下课：D10 · 小结待写）\n\n- 课次：D10（第 10 课）。14:05 点了学完了；小结和仍待验证由学根补写。\n- 只学了一半：还没讲完 §5\.2\n- 作答：没有，还没验证\n/,
     );
     assert.doesNotMatch(afterFirst, /完成：D10/);
     assert.equal(completedIds(afterFirst, { recordsDir }).has("D10"), false);
@@ -391,6 +391,300 @@ test("finish：W3-2、第4讲 这类课次编号与没有 [[shelf/…]] 的课�
       assert.deepEqual(result.next, { id: "D11", date: "2026-12-30" });
       const after = await readFile(fixture.page, "utf8");
       assert.ok(completedIds(after, { recordsDir: join(fixture.vault, "wiki", "courses", "epp", "records") }).has(id));
+    } finally {
+      await cleanup(fixture);
+    }
+  }
+});
+
+function replaceRecordBlock(text, id, replacement) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.startsWith(`### ${id}`));
+  if (start === -1) return null;
+  let end = start + 1;
+  while (end < lines.length && !/^#{2,3} /.test(lines[end])) end += 1;
+  while (end > start + 1 && lines[end - 1].trim() === "") end -= 1;
+  return [...lines.slice(0, start), ...replacement.split("\n"), ...lines.slice(end)].join("\n");
+}
+
+function recordBlockOf(text, id) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.startsWith(`### ${id}`));
+  if (start === -1) return null;
+  let end = start + 1;
+  while (end < lines.length && !/^#{2,3} /.test(lines[end])) end += 1;
+  while (end > start + 1 && lines[end - 1].trim() === "") end -= 1;
+  return lines.slice(start, end).join("\n");
+}
+
+function formalRecord(id, lessonId, extra = []) {
+  return [
+    `### ${id}（收课：${lessonId} · 第 10 课）`,
+    "",
+    `完成：${lessonId}`,
+    "",
+    "- 学到哪：讲完了 · 第 10 课讲完",
+    "- 还差什么：没有",
+    "- 下次从哪开始：先复习定义",
+    ...extra,
+  ].join("\n");
+}
+
+async function statusOf(fixture, id) {
+  const summaryScript = join(HERE, "..", "record-summary.mjs");
+  const { stdout } = await run(
+    process.execPath,
+    [summaryScript, "--vault", fixture.vault, "--slug", "epp", "--id", id, "--status", "--json"],
+    { encoding: "utf8", env: { ...process.env, XUEGEN_HOME: fixture.home } },
+  );
+  return JSON.parse(stdout);
+}
+
+test("stage --record：finish D10 后 brief 对准 D10 那条，下一节、原编号、不新增记录的归档判断", async () => {
+  const fixture = await makeVault({
+    record: "### 2026-12-28-01（收课：D10 · 开头）\n\n- 讲了开头。\n",
+  });
+  try {
+    const finished = await cliJson(fixture, [
+      "finish", fixture.vault, "epp", "--workspace", fixture.ws, "--lesson", "D10", "--today", "2026-12-29", "--time", "14:05",
+    ]);
+    const recordId = finished.record;
+    const staged = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", recordId, "--today", "2026-12-29",
+    ]);
+    const manifest = JSON.parse(await readFile(join(staged.staging, "manifest.json"), "utf8"));
+    assert.equal(manifest.record, recordId);
+    assert.equal(staged.brief.lesson.id, "D10");
+    assert.equal(staged.brief.lesson.done, true);
+    assert.equal(staged.brief.next.id, "D11");
+    assert.equal(staged.brief.recordId, recordId);
+    assert.deepEqual(staged.brief.records, { count: 2, archiveAfterThis: false });
+    assert.deepEqual(staged.brief.record, {
+      id: recordId,
+      heading: `### ${recordId}（下课：D10 · 小结待写）`,
+      done: true,
+      unanswered: false,
+      left: null,
+    });
+
+    await cli(fixture, ["abort", staged.staging]);
+    const normal = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-12-29",
+    ]);
+    assert.equal(normal.brief.lesson.id, "D11");
+    assert.equal(normal.brief.next.id, "D11");
+    assert.equal(normal.brief.recordId, "2026-12-29-02");
+    assert.equal("record" in normal.brief, false);
+    assert.deepEqual(normal.brief.records, { count: 2, archiveAfterThis: true });
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("stage --record：只学了一半 → record.done false、left 有内容", async () => {
+  const fixture = await makeVault();
+  try {
+    const finished = await cliJson(fixture, [
+      "finish", fixture.vault, "epp", "--workspace", fixture.ws, "--lesson", "D10", "--left", "§5.2", "--unanswered", "--today", "2026-12-29", "--time", "14:05",
+    ]);
+    const staged = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", finished.record, "--today", "2026-12-29",
+    ]);
+    assert.equal(staged.brief.lesson.id, "D10");
+    assert.equal(staged.brief.record.done, false);
+    assert.equal(staged.brief.record.unanswered, true);
+    assert.match(staged.brief.record.left, /§5\.2/);
+    assert.equal(staged.brief.next.id, "D10");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("stage --record：编号不存在、已补写、配 --kind plan、已有未提交暂存 → 报错且不留新目录", async () => {
+  const fixture = await makeVault({
+    record: "### 2026-12-29-01（下课：D10 · 小结待写）\n\n完成：D10\n\n- 课次：D10（第 10 课）。14:05 点了学完了；小结和仍待验证由学根补写。\n",
+  });
+  try {
+    const before = await treeSnapshot(fixture.vault);
+    const cases = [
+      [["stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", "2026-12-29-09"], /没有这条学习记录/],
+      [["stage", fixture.vault, "epp", "--workspace", fixture.ws, "--kind", "plan", "--record", "2026-12-29-01"], /--record 只能和 --kind close/],
+      [["stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", "2026-12-29-1"], /--record 要写成 YYYY-MM-DD-NN/],
+    ];
+    for (const [args, pattern] of cases) {
+      const failed = await cli(fixture, args, { expectFail: true });
+      assert.match(failed.stderr, pattern, args.join(" "));
+      assert.deepEqual(await treeSnapshot(fixture.vault), before);
+      assert.deepEqual(await closeEntries(fixture.ws), [], args.join(" "));
+    }
+
+    const pending = await cliJson(fixture, ["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
+    const blocked = await cli(fixture, ["stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", "2026-12-29-01"], { expectFail: true });
+    assert.match(blocked.stderr, /已有未提交的暂存/);
+    await cli(fixture, ["abort", pending.staging]);
+
+    await chmod(fixture.page, 0o644);
+    await writeFile(fixture.page, coursePage({ record: "### 2026-12-29-01（收课：D10 · 讲完）\n\n- 完成：D10\n" }));
+    const already = await cli(fixture, ["stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", "2026-12-29-01"], { expectFail: true });
+    assert.match(already.stderr, /已经不是「小结待写」/);
+    assert.deepEqual(await closeEntries(fixture.ws), []);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("check finish-record：整段替换通过、commit 后 --status 不再是待写；另加记录或骨架没动各报 finish-record", async () => {
+  const fixture = await makeVault();
+  try {
+    const finished = await cliJson(fixture, [
+      "finish", fixture.vault, "epp", "--workspace", fixture.ws, "--lesson", "D10", "--today", "2026-12-29", "--time", "14:05",
+    ]);
+    const recordId = finished.record;
+
+    const untouched = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", recordId, "--today", "2026-12-29",
+    ]);
+    const untouchedCheck = JSON.parse((await cli(fixture, ["check", untouched.staging, "--json"], { expectFail: true })).stdout);
+    const untouchedProblems = untouchedCheck.problems.filter((problem) => problem.kind === "finish-record");
+    assert.equal(untouchedProblems.length, 1);
+    assert.match(untouchedProblems[0].detail, /小结待写/);
+    await cli(fixture, ["abort", untouched.staging]);
+
+    const extra = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", recordId, "--today", "2026-12-29",
+    ]);
+    const extraPage = join(extra.staging, "wiki", "courses", "epp.md");
+    const extraOriginal = await readFile(extraPage, "utf8");
+    const extraText = replaceRecordBlock(extraOriginal, recordId, formalRecord(recordId, "D10"))
+      .replace(
+        "## Relationships",
+        "### 2026-12-29-09（收课：D11 · 新加的）\n\n- 学到哪：讲完了 · 多写一条\n- 还差什么：没有\n- 下次从哪开始：先复习\n\n## Relationships",
+      );
+    await writeFile(extraPage, extraText);
+    const extraCheck = JSON.parse((await cli(fixture, ["check", extra.staging, "--json"], { expectFail: true })).stdout);
+    const extraProblems = extraCheck.problems.filter((problem) => problem.kind === "finish-record");
+    assert.equal(extraProblems.length, 1);
+    assert.match(extraProblems[0].detail, /不能新加记录/);
+    await cli(fixture, ["abort", extra.staging]);
+
+    const valid = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", recordId, "--today", "2026-12-29",
+    ]);
+    const validPage = join(valid.staging, "wiki", "courses", "epp.md");
+    const validOriginal = await readFile(validPage, "utf8");
+    await writeFile(validPage, replaceRecordBlock(validOriginal, recordId, formalRecord(recordId, "D10")));
+    const checked = await cliJson(fixture, ["check", valid.staging]);
+    assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+    const committed = await cliJson(fixture, ["commit", valid.staging]);
+    assert.equal(committed.committed, true);
+    const status = await statusOf(fixture, recordId);
+    assert.equal(status.exists, true);
+    assert.equal(status.pending, false);
+    assert.equal(status.done, true);
+    assert.equal(status.left, null);
+    assert.equal(status.summary.state, "done");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("stage --record：同一天先学完 D10 再学完 D8，补写 D10 不误报、D8 骨架一个字不变", async () => {
+  const rows = [
+    { id: "D10", date: "2026-12-29", content: "第 10 课" },
+    { id: "D8", date: "2026-12-29", content: "第 8 课" },
+    { id: "D11", date: "2026-12-30", content: "第 11 课" },
+  ];
+  const fixture = await makeVault({ rows });
+  try {
+    const d10 = await cliJson(fixture, [
+      "finish", fixture.vault, "epp", "--workspace", fixture.ws, "--lesson", "D10", "--today", "2026-12-29", "--time", "14:05",
+    ]);
+    const d8 = await cliJson(fixture, [
+      "finish", fixture.vault, "epp", "--workspace", fixture.ws, "--lesson", "D8", "--today", "2026-12-29", "--time", "15:00",
+    ]);
+    const before = await readFile(fixture.page, "utf8");
+    const d8Before = recordBlockOf(before, d8.record);
+    assert.ok(d8Before.includes("小结待写"));
+    const staged = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", d10.record, "--today", "2026-12-29",
+    ]);
+    const stagedPage = join(staged.staging, "wiki", "courses", "epp.md");
+    const original = await readFile(stagedPage, "utf8");
+    assert.equal(recordBlockOf(original, d8.record), d8Before);
+    await writeFile(stagedPage, replaceRecordBlock(original, d10.record, formalRecord(d10.record, "D10")));
+    const checked = await cliJson(fixture, ["check", staged.staging]);
+    assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+    await cliJson(fixture, ["commit", staged.staging]);
+    const after = await readFile(fixture.page, "utf8");
+    assert.equal(recordBlockOf(after, d8.record), d8Before);
+    assert.match(after, new RegExp(`### ${d10.record}（收课：D10`));
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("stage --record：已被归档挪走的骨架也能找到，在归档文件里替换并通过 check", async () => {
+  const rows = [
+    { id: "D10", date: "2026-12-29", content: "第 10 课" },
+    { id: "D11", date: "2026-12-30", content: "第 11 课" },
+    { id: "D12", date: "2026-12-31", content: "第 12 课" },
+  ];
+  const fixture = await makeVault({ rows });
+  try {
+    for (const id of ["D10", "D11", "D12"]) {
+      await cliJson(fixture, [
+        "finish", fixture.vault, "epp", "--workspace", fixture.ws, "--lesson", id, "--today", "2026-12-29", "--time", "14:05",
+      ]);
+    }
+    const pageBefore = await readFile(fixture.page, "utf8");
+    const archivedBefore = await readFile(join(fixture.vault, "wiki", "courses", "epp", "records", "2026-12.md"), "utf8");
+    const recordId = "2026-12-29-01";
+    assert.ok(archivedBefore.includes(`### ${recordId}（下课：D10 · 小结待写）`));
+    assert.ok(!pageBefore.includes(`### ${recordId}`));
+    const staged = await cliJson(fixture, [
+      "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", recordId, "--today", "2026-12-29",
+    ]);
+    assert.equal(staged.brief.lesson.id, "D10");
+    const manifest = JSON.parse(await readFile(join(staged.staging, "manifest.json"), "utf8"));
+    assert.equal(manifest.record, recordId);
+    const archiveRel = "wiki/courses/epp/records/2026-12.md";
+    assert.ok(manifest.base[archiveRel], "归档文件进了基线");
+    const stagedArchive = join(staged.staging, archiveRel);
+    const archiveText = await readFile(stagedArchive, "utf8");
+    await writeFile(stagedArchive, replaceRecordBlock(archiveText, recordId, formalRecord(recordId, "D10")));
+    const checked = await cliJson(fixture, ["check", staged.staging]);
+    assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+    await cliJson(fixture, ["commit", staged.staging]);
+    const archiveAfter = await readFile(join(fixture.vault, archiveRel), "utf8");
+    assert.match(archiveAfter, new RegExp(`### ${recordId}（收课：D10`));
+    assert.equal(await readFile(fixture.page, "utf8"), pageBefore);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("stage --record：W3-2、第4讲 这类课次编号与没有 [[shelf/…]] 的课一样能用", async () => {
+  for (const id of ["W3-2", "第4讲"]) {
+    const rows = [
+      { id, date: "2026-12-29", content: `${id} 的内容` },
+      { id: "D11", date: "2026-12-30", content: "第 11 课" },
+    ];
+    const fixture = await makeVault({ rows });
+    try {
+      const finished = await cliJson(fixture, [
+        "finish", fixture.vault, "epp", "--workspace", fixture.ws, "--lesson", id, "--today", "2026-12-29", "--time", "14:05",
+      ]);
+      const staged = await cliJson(fixture, [
+        "stage", fixture.vault, "epp", "--workspace", fixture.ws, "--record", finished.record, "--today", "2026-12-29",
+      ]);
+      assert.equal(staged.brief.lesson.id, id);
+      assert.equal(staged.brief.recordId, finished.record);
+      assert.equal(staged.brief.next.id, "D11");
+      const stagedPage = join(staged.staging, "wiki", "courses", "epp.md");
+      const text = await readFile(stagedPage, "utf8");
+      await writeFile(stagedPage, replaceRecordBlock(text, finished.record, formalRecord(finished.record, id)));
+      const checked = await cliJson(fixture, ["check", staged.staging]);
+      assert.equal(checked.ok, true, JSON.stringify(checked.problems));
     } finally {
       await cleanup(fixture);
     }
