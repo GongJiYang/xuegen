@@ -14,11 +14,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
 import { localDate } from "../run-log-file.js";
+import { canvasLectureRawMarkdown } from "../lecture-raw.js";
 import {
   checkToday,
   courseCloseArgs,
   createCourseCloseExtension,
   type CloseAction,
+  type CourseCloseFinishOptions,
   type RunExecFile,
   type WriteLectureFile,
 } from "./course-close-tool.js";
@@ -722,6 +724,185 @@ describe("course_close — execute 把脚本输出交回模型", () => {
       expect(exec.calls).toHaveLength(0);
     } finally {
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+async function finishTool(
+  exec: RunExecFile,
+  home: string,
+  finish: CourseCloseFinishOptions,
+  writeFile?: WriteLectureFile,
+): Promise<CapturedTool> {
+  let captured: CapturedTool | null = null;
+  const factory = createCourseCloseExtension({
+    repo: "/repo",
+    home,
+    cwd: CWD,
+    finish,
+    ...(writeFile ? { writeFile } : {}),
+    execFile: exec,
+  });
+  await factory({
+    registerTool(definition: unknown) {
+      captured = definition as CapturedTool;
+    },
+    on() {
+      return () => {};
+    },
+  } as unknown as Parameters<typeof factory>[0]);
+  if (captured === null) throw new Error("course_close was not registered");
+  return captured;
+}
+
+describe("course_close — 后台补写模式", () => {
+  const FINISH: CourseCloseFinishOptions = {
+    slug: "discrete-math-epp",
+    record: "2026-12-29-01",
+    lectureText: "## 材料\n\n只讲了一件事。\n",
+  };
+
+  it("stage 加上 --record，并用课程自己的 slug 和点文件标记暂存", async () => {
+    const home = homeWithVault(VAULT);
+    const staging = mkdtempSync(join(tmpdir(), "xuegen-finish-stage-"));
+    try {
+      const exec = fakeExec({ stdout: JSON.stringify({ staging, brief: {} }) });
+      const writes: { path: string; text: string }[] = [];
+      const writeFile: WriteLectureFile = (path, text) => {
+        writes.push({ path, text });
+      };
+      const registered = await finishTool(exec, home, FINISH, writeFile);
+      const result = await registered.execute("1", { action: "stage" });
+      expect(result.isError).toBeUndefined();
+      expect(exec.calls[0]?.args.slice(1)).toEqual(
+        courseCloseArgs(
+          { action: "stage", slug: FINISH.slug, record: FINISH.record },
+          VAULT,
+          CWD,
+        ),
+      );
+      expect(writes).toEqual([{ path: join(staging, ".canvas-finish"), text: FINISH.record }]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(staging, { recursive: true, force: true });
+    }
+  });
+
+  it("stage 不允许写别的课", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: JSON.stringify({ staging: "/tmp/x", brief: {} }) });
+      const registered = await finishTool(exec, home, FINISH);
+      for (const slug of ["ctm", "epp"]) {
+        await expect(registered.execute("1", { action: "stage", slug })).rejects.toThrow(/只能写这门课/);
+      }
+      expect(exec.calls).toHaveLength(0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("undo、shift、brief 和别的 commit label 直接拒绝", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const registered = await finishTool(exec, home, FINISH);
+      for (const params of [
+        { action: "undo" as const, slug: FINISH.slug },
+        { action: "shift" as const, slug: FINISH.slug },
+        { action: "brief" as const, slug: FINISH.slug },
+      ]) {
+        await expect(registered.execute("1", params)).rejects.toThrow(/补写时不能用/);
+      }
+      for (const label of ["存档点", "偏好", "讲义"]) {
+        await expect(
+          registered.execute("2", { action: "commit", staging: "/s", label }),
+        ).rejects.toThrow(/补写时 commit 只能不带 label 或写「收课」/);
+      }
+      expect(exec.calls).toHaveLength(0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("commit 用材料拼的原文，路径用记录编号里的日期和末两位，不看后台对话", async () => {
+    const home = homeWithVault(VAULT);
+    const staging = mkdtempSync(join(tmpdir(), "xuegen-finish-raw-"));
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const writes: { path: string; text: string }[] = [];
+      const writeFile: WriteLectureFile = (path, text) => {
+        writes.push({ path, text });
+      };
+      const registered = await finishTool(exec, home, FINISH, writeFile);
+      const ctx = {
+        sessionManager: {
+          getBranch: () => [
+            { type: "message", message: { role: "user", content: "后台对话" } },
+            { type: "message", message: { role: "assistant", content: [{ type: "text", text: "学 D6。" }] } },
+          ],
+          getSessionId: () => "bg-session",
+        },
+      };
+      const result = await registered.execute(
+        "1",
+        { action: "commit", staging },
+        undefined,
+        undefined,
+        ctx as never,
+      );
+      expect(result.isError).toBeUndefined();
+      const expectedPath = join(
+        staging,
+        "wiki",
+        "courses",
+        FINISH.slug,
+        "lectures",
+        "raw",
+        "2026-12-29-01.md",
+      );
+      expect(writes).toEqual([
+        {
+          path: expectedPath,
+          text: canvasLectureRawMarkdown({
+            slug: FINISH.slug,
+            date: "2026-12-29",
+            id: "01",
+            body: FINISH.lectureText,
+          }),
+        },
+      ]);
+      expect(writes[0]?.text).toContain("只讲了一件事");
+      expect(writes[0]?.text).not.toContain("后台对话");
+      expect(writes[0]?.text).not.toContain("学 D6");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(staging, { recursive: true, force: true });
+    }
+  });
+
+  it("commit 带「收课」照样写原文；存档点、偏好、讲义不写", async () => {
+    const home = homeWithVault(VAULT);
+    const staging = mkdtempSync(join(tmpdir(), "xuegen-finish-raw2-"));
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const writes: { path: string; text: string }[] = [];
+      const writeFile: WriteLectureFile = (path, text) => {
+        writes.push({ path, text });
+      };
+      const registered = await finishTool(exec, home, FINISH, writeFile);
+      await registered.execute("1", { action: "commit", staging, label: "收课" });
+      expect(writes).toHaveLength(1);
+      writes.length = 0;
+      for (const label of ["存档点", "偏好", "讲义"]) {
+        await expect(
+          registered.execute("2", { action: "commit", staging, label }),
+        ).rejects.toThrow(/补写时/);
+      }
+      expect(writes).toHaveLength(0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(staging, { recursive: true, force: true });
     }
   });
 });

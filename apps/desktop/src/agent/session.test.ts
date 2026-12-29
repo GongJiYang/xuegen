@@ -5,7 +5,7 @@
  * session restored from a transcript file whose role is inferred.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -91,6 +91,55 @@ describe("createXuegenSession: role decides skills and system prompt", () => {
 function writeLearning(learning: unknown): void {
   writeFileSync(join(home, "desktop.json"), JSON.stringify({ learning }));
 }
+
+describe("createXuegenSession: background sessions", () => {
+  it("uses an in-memory course session with only the close tools, and writes no transcript", async () => {
+    const sessions = join(home, "sessions");
+    const bundle = await createXuegenSession({
+      background: { slug: "ctm", record: "2026-12-29-01", lectureText: "这一节的材料" },
+    });
+    session = bundle.session;
+    expect(bundle.role).toEqual({ kind: "course", slug: "ctm" });
+    expect(session.sessionFile).toBeUndefined();
+    expect(session.getAllTools().map((tool) => tool.name).sort()).toEqual([
+      "bash",
+      "book_pages",
+      "course_close",
+      "edit",
+      "find",
+      "grep",
+      "ls",
+      "powershell",
+      "read",
+      "write",
+    ]);
+    expect(loadedSkills(session)).toEqual(["course", "diagram", "lecture-notes", "teach", "wiki-save"]);
+    expect(session.systemPrompt).toContain("本会话是课程会话（课程 ctm）");
+    expect(existsSync(sessions) ? readdirSync(sessions) : []).toEqual([]);
+  });
+
+  it("keeps the foreground session and the session list unchanged while a background session runs and closes", async () => {
+    const foreground = await createXuegenSession({ continueRecent: false, role: { kind: "free" } });
+    const sessions = join(home, "sessions");
+    const before = existsSync(sessions) ? readdirSync(sessions).sort() : [];
+    const fileBefore = foreground.session.sessionFile;
+    const toolsBefore = foreground.session.getAllTools().map((tool) => tool.name).sort();
+    const background = await createXuegenSession({
+      background: { slug: "ctm", record: "2026-12-29-01", lectureText: "这一节的材料" },
+    });
+    expect(background.session.sessionFile).toBeUndefined();
+    expect(foreground.session.sessionFile).toBe(fileBefore);
+    expect(foreground.session.getAllTools().map((tool) => tool.name).sort()).toEqual(toolsBefore);
+    const afterOpen = existsSync(sessions) ? readdirSync(sessions).sort() : [];
+    expect(afterOpen).toEqual(before);
+    background.session.dispose();
+    expect(foreground.session.sessionFile).toBe(fileBefore);
+    expect(foreground.session.getAllTools().map((tool) => tool.name).sort()).toEqual(toolsBefore);
+    const afterClose = existsSync(sessions) ? readdirSync(sessions).sort() : [];
+    expect(afterClose).toEqual(before);
+    foreground.session.dispose();
+  });
+});
 
 describe("createXuegenSession: learning settings in the system prompt", () => {
   it("adds the changed settings for the role after the role sentence", async () => {

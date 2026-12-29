@@ -235,6 +235,7 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
     case "canvas-link-reply":
     case "canvas-review-reply":
     case "canvas-find-reply":
+    case "canvas-finish-reply":
     case "lesson-call-reply":
       // The answer panel consumes these in a later batch; they never enter chat.
       return state;

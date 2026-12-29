@@ -39,7 +39,10 @@ import { createSandboxRunner } from "./sandbox/runner.js";
 import { createAskUserExtension } from "./tools/ask-user-tool.js";
 import { createBookPagesExtension } from "./tools/book-pages-tool.js";
 import { createCalendarWriteExtension } from "./tools/calendar-write-tool.js";
-import { createCourseCloseExtension } from "./tools/course-close-tool.js";
+import {
+  createCourseCloseExtension,
+  type CourseCloseFinishOptions,
+} from "./tools/course-close-tool.js";
 import { createCoursePlanExtension } from "./tools/course-plan-tool.js";
 import { createCycleInfoExtension } from "./tools/cycle-info-tool.js";
 import { createLessonCardExtension } from "./tools/lesson-card-tool.js";
@@ -133,6 +136,7 @@ export interface CreateXuegenSessionOptions {
    * maps) and falls back to `free`.
    */
   role?: SessionRole;
+  background?: CourseCloseFinishOptions;
 }
 
 export interface XuegenSessionBundle {
@@ -169,17 +173,21 @@ export async function createXuegenSession(
   // before the resource loader decides which skills to load: `sessionFile` /
   // `continueRecent` carry no explicit role, so the opening marker is read from
   // that file's head. A brand-new session has no file yet and is `free`.
-  const sessionManager = options.sessionFile
-    ? isOwnSessionPath(home, options.sessionFile)
-      ? SessionManager.open(options.sessionFile)
-      : SessionManager.create(cwd)
-    : options.continueRecent === false
-      ? SessionManager.create(cwd)
-      : SessionManager.continueRecent(cwd);
+  const sessionManager = options.background
+    ? SessionManager.inMemory(cwd)
+    : options.sessionFile
+      ? isOwnSessionPath(home, options.sessionFile)
+        ? SessionManager.open(options.sessionFile)
+        : SessionManager.create(cwd)
+      : options.continueRecent === false
+        ? SessionManager.create(cwd)
+        : SessionManager.continueRecent(cwd);
 
   // The guard reads its role lazily, so assigning it now is enough.
-  const role = {
-    current: options.role ?? inferSessionRole(home, sessionManager.getSessionFile() ?? null),
+  const role: { current: SessionRole } = {
+    current: options.background
+      ? { kind: "course", slug: options.background.slug }
+      : (options.role ?? inferSessionRole(home, sessionManager.getSessionFile() ?? null)),
   };
   const facts = nodePathFacts();
   let sessionId = "";
@@ -204,6 +212,39 @@ export async function createXuegenSession(
     ...(sandbox !== undefined ? { sandbox } : {}),
   });
 
+  const extensionFactories = options.background
+    ? [
+        { name: "guard", factory: guard },
+        { name: "untrusted", factory: createUntrustedExtension(taint) },
+        {
+          name: "course-close",
+          factory: createCourseCloseExtension({
+            repo: repoRoot,
+            home,
+            cwd,
+            finish: options.background,
+          }),
+        },
+        { name: "book-pages", factory: createBookPagesExtension({ home }) },
+      ]
+    : [
+        { name: "guard", factory: guard },
+        { name: "untrusted", factory: createUntrustedExtension(taint) },
+        { name: "course-close", factory: createCourseCloseExtension({ repo: repoRoot, home, cwd }) },
+        { name: "course-plan", factory: createCoursePlanExtension({ repo: repoRoot, home, cwd }) },
+        { name: "cycle-open", factory: createCycleOpenExtension({ repo: repoRoot, home, cwd }) },
+        { name: "calendar-write", factory: createCalendarWriteExtension({ repo: repoRoot, home }) },
+        { name: "ask-user", factory: createAskUserExtension() },
+        { name: "lesson-card", factory: createLessonCardExtension() },
+        { name: "cycle-info", factory: createCycleInfoExtension({ repo: repoRoot, home }) },
+        { name: "shelf-info", factory: createShelfInfoExtension({ repo: repoRoot, home }) },
+        { name: "cards-info", factory: createCardsInfoExtension({ repo: repoRoot, home }) },
+        { name: "anki-push", factory: createAnkiPushExtension({ repo: repoRoot, home }) },
+        { name: "book-pages", factory: createBookPagesExtension({ home }) },
+        { name: "tool-search", factory: createToolSearchExtension() },
+        { name: "mcp", factory: createMcpExtension() },
+      ];
+
   const resourceLoader = new DefaultResourceLoader({
     cwd,
     agentDir: home,
@@ -221,27 +262,7 @@ export async function createXuegenSession(
     // show `<inline:tool-search>` / `<inline:mcp>` instead of opaque indices.
     // The guard runs first so its check precedes every other `tool_call`
     // handler.
-    extensionFactories: [
-      { name: "guard", factory: guard },
-      // Mark outside text (book / web / paper / raw files) as data before the
-      // model reads it (#194).
-      { name: "untrusted", factory: createUntrustedExtension(taint) },
-      // The close tool registers after the guard so `course_close` calls are
-      // already judged by the role rules; it runs the script itself, off bash.
-      { name: "course-close", factory: createCourseCloseExtension({ repo: repoRoot, home, cwd }) },
-      { name: "course-plan", factory: createCoursePlanExtension({ repo: repoRoot, home, cwd }) },
-      { name: "cycle-open", factory: createCycleOpenExtension({ repo: repoRoot, home, cwd }) },
-      { name: "calendar-write", factory: createCalendarWriteExtension({ repo: repoRoot, home }) },
-      { name: "ask-user", factory: createAskUserExtension() },
-      { name: "lesson-card", factory: createLessonCardExtension() },
-      { name: "cycle-info", factory: createCycleInfoExtension({ repo: repoRoot, home }) },
-      { name: "shelf-info", factory: createShelfInfoExtension({ repo: repoRoot, home }) },
-      { name: "cards-info", factory: createCardsInfoExtension({ repo: repoRoot, home }) },
-      { name: "anki-push", factory: createAnkiPushExtension({ repo: repoRoot, home }) },
-      { name: "book-pages", factory: createBookPagesExtension({ home }) },
-      { name: "tool-search", factory: createToolSearchExtension() },
-      { name: "mcp", factory: createMcpExtension() },
-    ],
+    extensionFactories,
   });
   await resourceLoader.reload();
 

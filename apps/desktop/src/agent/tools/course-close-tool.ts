@@ -17,28 +17,29 @@
  */
 
 import { execFile } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type {
   AgentToolResult,
   ExtensionFactory,
   ExtensionToolContext,
 } from "@earendil-works/pi-coding-agent";
-import { historyFromEntries } from "../history.js";
-import { lectureRawMarkdown } from "../lecture-raw.js";
 import { localDate } from "../run-log-file.js";
 import { readVaultRoot } from "../guard/facts.js";
+import {
+  checkFinishCall,
+  defaultWriteLectureFile,
+  finishStageParams,
+  saveCanvasLectureRaw,
+  saveLectureRaw,
+  writeFinishMarker,
+  type CourseCloseFinishOptions,
+  type WriteLectureFile,
+} from "./course-close-finish.js";
 import { runScript, type RunExecFile } from "./run-script.js";
 
 export type { RunExecFile } from "./run-script.js";
-
-/** Writes one file, creating its folder; injectable so tests need no disk. */
-export type WriteLectureFile = (path: string, text: string) => void;
-
-export function defaultWriteLectureFile(path: string, text: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, text, "utf8");
-}
+export type { CourseCloseFinishOptions, WriteLectureFile } from "./course-close-finish.js";
+export { defaultWriteLectureFile, saveLectureRaw } from "./course-close-finish.js";
 
 export interface CourseCloseToolOptions {
   /** Repository root, where `skills/` lives. */
@@ -52,6 +53,7 @@ export interface CourseCloseToolOptions {
   /** Injectable for tests: the lecture-raw write. Defaults to `node:fs`. */
   writeFile?: WriteLectureFile;
   now?: () => Date;
+  finish?: CourseCloseFinishOptions;
 }
 
 /** The actions the tool schema accepts, in the order the flow uses them. */
@@ -84,38 +86,10 @@ const COMMIT_LABELS: readonly CommitLabel[] = ["收课", "存档点", "偏好", 
 
 const SCRIPT = join("skills", "course", "course-close.mjs");
 
-const SLUG_RE = /^[a-z0-9-]+$/;
-
 export function checkToday(today: string | undefined, localToday: string): string | null {
   if (today === undefined || today === "") return null;
   if (today === localToday) return null;
   return `today 写成了 ${today}，本机今天是 ${localToday}。不要填 today，工具会用本机日期。`;
-}
-
-/**
- * Export the session transcript into the close staging directory (#414 1/4).
- *
- * It is written before the script's `commit`, so the raw text rides the same
- * check/lock/jj commit as the rest of the close. Any failure here is the
- * caller's to swallow: a missing transcript must never stop the close itself.
- */
-export function saveLectureRaw(
-  staging: string,
-  sessionManager: ExtensionToolContext["sessionManager"],
-  writeFile: WriteLectureFile = defaultWriteLectureFile,
-  now: Date = new Date(),
-): string {
-  const manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf8")) as { slug?: unknown };
-  const slug = manifest.slug;
-  if (typeof slug !== "string" || !SLUG_RE.test(slug)) {
-    throw new Error("manifest.json 里没有可用的 slug");
-  }
-  const sessionId = sessionManager.getSessionId();
-  const date = localDate(now);
-  const { messages } = historyFromEntries(sessionManager.getBranch(), "lecture");
-  const relative = join("wiki", "courses", slug, "lectures", "raw", `${date}-${sessionId.slice(0, 8)}.md`);
-  writeFile(join(staging, relative), lectureRawMarkdown({ messages, slug, date, sessionId }));
-  return relative;
 }
 
 /**
@@ -139,6 +113,7 @@ export function courseCloseArgs(
     pages?: string | undefined;
     date?: string | undefined;
     lesson?: string | undefined;
+    record?: string | undefined;
   },
   vault: string,
   cwd: string,
@@ -152,6 +127,7 @@ export function courseCloseArgs(
         params.slug,
         "--workspace",
         cwd,
+        ...(params.record ? ["--record", params.record] : []),
         ...(params.today ? ["--today", params.today] : []),
         "--json",
       ];
@@ -231,14 +207,18 @@ export function courseCloseArgs(
   }
 }
 
-/** Save the raw transcript, returning the note to append; never blocks the close. */
 function trySaveLectureRaw(
   staging: string,
   ctx: ExtensionToolContext | undefined,
   writeFile: WriteLectureFile,
+  finish: CourseCloseFinishOptions | undefined,
 ): string {
-  if (ctx === undefined) return "";
   try {
+    if (finish !== undefined) {
+      saveCanvasLectureRaw(staging, finish, writeFile);
+      return "";
+    }
+    if (ctx === undefined) return "";
     saveLectureRaw(staging, ctx.sessionManager, writeFile);
     return "";
   } catch (error) {
@@ -251,6 +231,7 @@ function trySaveLectureRaw(
  * role check on `course_close` calls is already in place.
  */
 export function createCourseCloseExtension(options: CourseCloseToolOptions): ExtensionFactory {
+  const finish = options.finish;
   // Read once: the option is a capability, not state that changes per call.
   const exec: RunExecFile = options.execFile ?? execFile;
   const write: WriteLectureFile = options.writeFile ?? defaultWriteLectureFile;
@@ -326,11 +307,13 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
           pages?: string | undefined;
           date?: string | undefined;
           lesson?: string | undefined;
+          record?: string | undefined;
         },
         _signal?: AbortSignal,
         _onUpdate?: unknown,
         ctx?: ExtensionToolContext,
       ): Promise<AgentToolResult<undefined>> {
+        if (finish !== undefined) checkFinishCall(params.action, params, finish);
         const vault = readVaultRoot(options.home);
         if (vault === null) {
           throw new Error("读不到库的位置（wiki.json 缺失或没有 root）；先选好库再收课。");
@@ -339,16 +322,19 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
           const wrongToday = checkToday(params.today, localDate(clock()));
           if (wrongToday !== null) throw new Error(wrongToday);
         }
-        const args = courseCloseArgs(params, vault, options.cwd);
+        const args = courseCloseArgs(finishStageParams(params, finish), vault, options.cwd);
         let lectureNote = "";
         if (
           params.action === "commit" &&
           params.staging !== undefined &&
           (params.label === undefined || params.label === "收课")
         ) {
-          lectureNote = trySaveLectureRaw(params.staging, ctx, write);
+          lectureNote = trySaveLectureRaw(params.staging, ctx, write, finish);
         }
         const { ok, stdout, stderr, message } = await runScript(exec, options.repo, SCRIPT, args);
+        if (ok && finish !== undefined && params.action === "stage") {
+          writeFinishMarker(stdout, finish, write);
+        }
         // A failed check exits 1 with the problems JSON on stdout; stderr only
         // fills in when the script failed before printing anything.
         const text = (stdout || stderr || message) + lectureNote;
