@@ -35,6 +35,14 @@ const TODAY = "2026-12-28";
 const NOW = "2026-12-28T09:00:00.000Z";
 const PATCH_NOW = "2026-12-28T09:05:00.000Z";
 
+class TestPointerEvent extends MouseEvent {
+  readonly pointerId: number;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 0;
+  }
+}
+
 const clientMock = vi.hoisted(() => ({
   data: vi.fn(),
   pathForFile: vi.fn(),
@@ -148,6 +156,8 @@ let recordStatusPending: boolean;
 let recordStatusExists: boolean;
 let writeMode: BackgroundMode;
 let stopMode: BackgroundMode;
+let finishDelay: Promise<void> | null;
+let resolveFinishDelay: (() => void) | null;
 let backgroundRequests: Array<Record<string, unknown>>;
 let heldReplies: Map<string, Record<string, unknown>>;
 let finishSnapshot: { outline: SubjectOutline; todayData: CourseToday[] } | null;
@@ -305,6 +315,8 @@ beforeEach(() => {
   recordStatusExists = true;
   writeMode = "auto";
   stopMode = "auto";
+  finishDelay = null;
+  resolveFinishDelay = null;
   backgroundRequests = [];
   heldReplies = new Map();
   finishSnapshot = null;
@@ -460,6 +472,13 @@ beforeEach(() => {
     if (kind === "subject.outline") return Promise.resolve({ ok: true, data: outline });
     if (kind === "course.today") return Promise.resolve({ ok: true, data: todayData });
     if (kind === "course.finish") {
+      if (finishDelay !== null) {
+        const waiting = finishDelay;
+        return waiting.then(() => {
+          finishDelay = null;
+          return clientMock.data(request);
+        });
+      }
       if (finishFailure !== null) {
         return Promise.resolve({ ok: false, code: "script-failed", error: finishFailure });
       }
@@ -530,6 +549,7 @@ beforeEach(() => {
     const state = action === "write" ? "written" : action === "stop" ? "idle" : "writing";
     queueMicrotask(() => replyBackground(requestId, { state }));
   });
+  vi.stubGlobal("PointerEvent", TestPointerEvent);
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(340);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(80);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
@@ -541,6 +561,7 @@ afterEach(() => {
   resetTeachStore();
   resetFinishStore();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   setTodayOverride(null);
   window.localStorage.clear();
 });
@@ -1336,7 +1357,7 @@ describe("直接点小节讲：学完了时算进哪一节", () => {
     }
   });
 
-  it("选的那节正好都讲完：写 ✓ D12 学完了", async () => {
+  it("选的那节正好都讲完：写 ✓ D12 学完了，视野移到收起来的卡", async () => {
     setupD12();
     docs.set(
       "a",
@@ -1348,7 +1369,8 @@ describe("直接点小节讲：学完了时算进哪一节", () => {
     assignSectionsImpl = () => [{ material: "m1", section: "s2", label: "§5.5" }];
     sectionLessonsImpl = () =>
       Promise.resolve({ ok: true, data: { learned: false, exact: null, options: [option("D12")] } });
-    renderPage();
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage();
     const group = await screen.findByRole("group", { name: courseLineStrings.label });
     await waitFor(() => expect(group.textContent).toContain("不在课次里"));
     const doneFinish = within(group).getByRole("button", { name: courseLineStrings.finish });
@@ -1360,6 +1382,12 @@ describe("直接点小节讲：学完了时算进哪一节", () => {
       expect(lineGroup().textContent).toContain("✓ D12 学完了");
     });
     expect(finishRequests[0]).not.toHaveProperty("partial");
+    await waitFor(() => expect(container.querySelector('.bear-node[data-kind="fold"]')).not.toBeNull());
+    await waitFor(() => {
+      const view = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { y: number; scale: number };
+      expect(view.y).not.toBe(0);
+      expect(view.scale).toBe(1);
+    });
   });
 
   it("不算进课次：那一行变回原来的，不写课程页", async () => {
@@ -1700,4 +1728,116 @@ describe("学完收成一张卡：fold", () => {
     });
     expect(patchCalls).toHaveLength(2);
   }, 15000);
+});
+
+describe("学完以后视野和回到提示", () => {
+  const KEY = "math/D10";
+  const FOLD_ID = "fold-1";
+  const FINISH_AT = "2026-12-28T09:00:00.000Z";
+
+  function placedCard(id: string, n: number, x: number, y: number): CanvasDocNode {
+    return {
+      ...cardNode(id, KEY, n),
+      x,
+      y,
+    };
+  }
+
+  function storedView(): { x: number; y: number; scale: number } {
+    return JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as {
+      x: number;
+      y: number;
+      scale: number;
+    };
+  }
+
+  function panCanvas(dx: number, dy: number): void {
+    const canvas = document.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 77, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 77, clientX: 100 + dx, clientY: 100 + dy });
+    fireEvent.pointerUp(canvas, { pointerId: 77, clientX: 100 + dx, clientY: 100 + dy });
+  }
+
+  it("学完后视野移到收起来的卡且不改缩放；用户拖过就不移；撤销后移到最后一张讲解卡", async () => {
+    const doc = makeDoc(KEY, { [KEY]: entryOf("math", "D10") }, [
+      placedCard("c1", 1, 0, 0),
+      placedCard("c2", 2, 0, 120),
+    ]);
+    docs.set("a", doc);
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1.25 }));
+    const { container } = renderPage();
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await clickFinish();
+    const foldNode = await waitFor(() => {
+      const node = container.querySelector<HTMLElement>('.bear-node[data-kind="fold"]');
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    await waitFor(() => {
+      const view = storedView();
+      expect(view.x).not.toBe(0);
+      expect(view.scale).toBe(1.25);
+      expect(container.querySelector('[data-node-slot="fold-1"]')?.hasAttribute("data-selected") || foldNode.hasAttribute("data-selected")).toBe(true);
+    });
+    expect(foldNode.textContent).toContain("D10 学的");
+    const viewOnFold = storedView();
+
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.undo }));
+    await waitFor(() => {
+      expect(container.querySelector('.bear-node[data-kind="fold"]')).toBeNull();
+      expect(container.querySelector('[data-node-slot="c2"] .bear-node[data-selected]')).not.toBeNull();
+    });
+    await waitFor(() => expect(storedView().y).not.toBe(viewOnFold.y));
+    expect(storedView().scale).toBe(1.25);
+  });
+
+  it("等学完的同时用户自己拖过画布，fold 出来后视野不动", async () => {
+    const doc = makeDoc(KEY, { [KEY]: entryOf("math", "D10") }, [placedCard("c1", 1, 0, 0)]);
+    docs.set("a", doc);
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    renderPage();
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    finishDelay = new Promise<void>((resolve) => {
+      resolveFinishDelay = resolve;
+    });
+    await clickFinish();
+    await waitFor(() => expect(resolveFinishDelay).not.toBeNull());
+    panCanvas(60, 40);
+    await waitFor(() => expect(storedView()).toEqual({ x: 60, y: 40, scale: 1 }));
+    act(() => {
+      resolveFinishDelay?.();
+      resolveFinishDelay = null;
+    });
+    await waitFor(() => expect(document.querySelector('.bear-node[data-kind="fold"]')).not.toBeNull());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(storedView()).toEqual({ x: 60, y: 40, scale: 1 });
+  });
+
+  it("收起来的卡不显示回到提示，这一节学完后清掉", async () => {
+    const cards = [placedCard("c1", 1, 0, 0), placedCard("c2", 2, 900, 300)];
+    const fold = buildFoldNode({
+      id: FOLD_ID,
+      lesson: KEY,
+      topic: "D10 主题",
+      open: false,
+      at: FINISH_AT,
+      x: 0,
+      y: -200,
+    });
+    const entry = entryOf("math", "D10", {
+      finish: { record: "2026-12-28-01", at: FINISH_AT, undoable: true },
+    });
+    docs.set("a", makeDoc(KEY, { [KEY]: entry }, [...cards, fold]));
+    window.localStorage.setItem("xuegen.canvas.learning.a", "c2");
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage();
+    await screen.findByText("D10 主题");
+    expect(screen.queryByRole("button", { name: /回到 / })).toBeNull();
+    await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.learning.a")).toBeNull());
+    fireEvent.click(within(container.querySelector('.bear-node[data-kind="fold"]') as HTMLElement).getByRole("button", { name: "展开 2 张" }));
+    await waitFor(() => expect(container.querySelector('[data-node-slot="c2"]')).not.toBeNull());
+    expect(screen.queryByRole("button", { name: /回到 / })).toBeNull();
+  });
 });

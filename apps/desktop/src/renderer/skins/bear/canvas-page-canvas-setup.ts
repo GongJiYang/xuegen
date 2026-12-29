@@ -130,6 +130,7 @@ export function useCanvasPageCanvasSetup({
   const learning = useCanvasPageLearning({
     canvasId,
     doc,
+    folded,
     sizes,
     displayView,
     viewportRef,
@@ -178,6 +179,8 @@ export function useCanvasPageCanvasSetup({
     doc,
     onStopLesson: lesson.onStopLesson,
     showToast,
+    getView: live.get,
+    revealNode,
   });
   useCanvasPageCardHeight({ doc: folded, sizes, apply, far });
 
