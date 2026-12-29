@@ -192,6 +192,30 @@ describe("startLesson patch shape", () => {
     expect(patches[0]?.lessons?.["orbits/D9"]?.teach?.cards).toEqual(["c1", "c2"]);
   });
 
+  it("keeps finish when the lesson entry is rewritten", async () => {
+    const doc = docWithLearning();
+    const entry = doc.xuegen.lessons!["orbits/D9"]!;
+    const finish = {
+      record: "2026-12-20-01",
+      at: "2026-12-20T09:00:00.000Z",
+      undoable: true,
+      error: "学根中途关掉了",
+    };
+    doc.xuegen.lessons!["orbits/D9"] = {
+      ...entry,
+      courseTitle: "旧课名",
+      sections: [],
+      missing: ["§5.2", "§5.3"],
+      finish,
+    };
+    const patches: CanvasPatch[] = [];
+    await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      depsOf(doc, patches),
+    );
+    expect(patches[0]?.lessons?.["orbits/D9"]?.finish).toEqual(finish);
+  });
+
   it("only patches learning when the lesson entry is unchanged", async () => {
     const patches: CanvasPatch[] = [];
     const result = await startLesson(

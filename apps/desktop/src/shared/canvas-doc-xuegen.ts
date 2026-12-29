@@ -1,7 +1,7 @@
 import {
   CANVAS_XUEGEN_KEYS,
-  isCanvasLessons,
   isLessonKey,
+  parseCanvasLessons,
   isRecord,
   type CanvasDocRest,
   type CanvasDocXuegen,
@@ -28,7 +28,8 @@ export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocR
     xuegen.plugins = rawXuegen.plugins as Record<string, boolean>;
   }
   if (rawXuegen.home === true) xuegen.home = true;
-  if (isCanvasLessons(rawXuegen.lessons)) xuegen.lessons = rawXuegen.lessons;
+  const lessons = parseCanvasLessons(rawXuegen.lessons);
+  if (lessons !== null) xuegen.lessons = lessons;
   if (
     typeof rawXuegen.learning === "string" &&
     isLessonKey(rawXuegen.learning) &&

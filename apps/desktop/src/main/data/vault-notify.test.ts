@@ -14,6 +14,8 @@ describe("writesVault", () => {
       "calendar.write",
       "cycle.accept",
       "course.afterDone",
+      "course.finish",
+      "course.unfinish",
       "shelf.done",
       "plan.draftAccept",
       "plan.undo",
@@ -31,6 +33,7 @@ describe("writesVault", () => {
       "shelf.list",
       "subject.outline",
       "wiki.read",
+      "course.recordStatus",
       "skills.list",
       "anki.status",
     ] as const) {

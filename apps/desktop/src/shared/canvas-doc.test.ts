@@ -851,6 +851,50 @@ describe("lessons / learning", () => {
     expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
   });
 
+  it("round-trips lesson finish and drops only a broken finish", () => {
+    const finish = {
+      record: "2026-12-22-01",
+      at: "2026-12-22T10:00:00.000Z",
+      undoable: true,
+      error: "学根中途关掉了",
+    };
+    const doc = docWith();
+    doc.xuegen.lessons = { "orbits/D9": lessonEntry({ finish }) };
+    const text = serializeCanvasDoc(doc);
+    expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
+
+    const broken: unknown[] = [
+      "bad",
+      { record: "2026-12-22-01", at: "2026-12-22T10:00:00.000Z", undoable: true, extra: 1 },
+      { record: "bad", at: "2026-12-22T10:00:00.000Z", undoable: true },
+      { record: "2026-12-22-01", at: "not-a-date", undoable: true },
+      { record: "2026-12-22-01", at: "2026-12-22T10:00:00.000Z", undoable: "yes" },
+      { record: "2026-12-22-01", at: "2026-12-22T10:00:00.000Z", undoable: true, error: 7 },
+    ];
+    for (const bad of broken) {
+      const raw = JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "T",
+          subject: null,
+          created: "c",
+          updated: "u",
+          lessons: { "orbits/D9": lessonEntry({ finish: bad }) },
+        },
+      });
+      const parsed = parseCanvasDoc(raw);
+      expect(parsed.ok, JSON.stringify(bad)).toBe(true);
+      if (!parsed.ok) continue;
+      const entry = parsed.doc.xuegen.lessons?.["orbits/D9"];
+      expect(entry, JSON.stringify(bad)).toBeDefined();
+      expect(entry).not.toHaveProperty("finish");
+      expect(entry?.topic).toBe("Ch5 §5.2：轨道");
+      expect(serializeCanvasDoc(parsed.doc)).not.toContain('"finish"');
+    }
+  });
+
   it("keeps old lesson entries without courseTitle/teach byte for byte and round-trips teach", () => {
     const oldText = JSON.stringify(
       {

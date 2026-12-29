@@ -34,6 +34,7 @@ export type {
   CanvasEdgePatch,
   CanvasEdgeXuegen,
   CanvasLessonEntry,
+  CanvasLessonFinish,
   CanvasLessonSection,
   CanvasLearningRef,
   CanvasListItem,

@@ -12,6 +12,7 @@ import { isSessionTrashRequest } from "./session-trash.js";
 import { isKeysRequest } from "./model-sources.js";
 import { isCanvasRequest } from "./canvas-guard.js";
 import { isMaterialRequest } from "./material.js";
+import { isCourseEndRequest } from "./course-end-guard.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null; }
 
@@ -287,13 +288,11 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "course.resume":
       return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug);
     case "course.end":
-      return (
-        typeof value.slug === "string" &&
-        /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
-        typeof value.today === "string" &&
-        isIsoDate(value.today) && (value.lesson === undefined || (typeof value.lesson === "string" && value.lesson.trim().length > 0 && value.lesson.length <= 100 && !/[\r\n]/.test(value.lesson)))
-      );
-    case "course.record": return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug) && typeof value.id === "string" && /^\d{4}-\d{2}-\d{2}-\d{2}$/.test(value.id) && isIsoDate(value.id.slice(0, 10));
+    case "course.record":
+    case "course.finish":
+    case "course.unfinish":
+    case "course.recordStatus":
+      return isCourseEndRequest(value);
     case "course.compactPreview":
     case "course.compactApply":
       return (
