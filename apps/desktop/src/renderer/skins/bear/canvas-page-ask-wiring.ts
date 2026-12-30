@@ -42,7 +42,7 @@ export function useCanvasPageAskWiring({
   recordLearned,
   displayView,
   visibleInsets,
-  applyPatch,
+  store,
   showToast,
   clearToast,
   setFocusTextarea,
@@ -68,7 +68,7 @@ export function useCanvasPageAskWiring({
   recordLearned: (id: string) => void;
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
-  applyPatch: CanvasDocStore["apply"];
+  store: CanvasDocStore;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
   setFocusTextarea: (id: string | null) => void;
@@ -80,6 +80,9 @@ export function useCanvasPageAskWiring({
   revealNode: (nodeId: string) => boolean;
   viewOnly?: boolean | undefined;
 }): CanvasPageAskWiring {
+  const applyPatch = store.apply;
+  const applyStep = store.applyStep;
+  const undoStep = store.undoStep;
   const find = useCanvasPageFind({
     canvasId,
     doc,
@@ -114,7 +117,8 @@ export function useCanvasPageAskWiring({
   });
   const createNoteFromQuote = useCanvasPageQuoteNote({
     doc,
-    apply: applyPatch,
+    applyStep,
+    undoStep,
     markMoving: stackActions.markMoving,
     showToast,
     clearToast,
@@ -143,7 +147,8 @@ export function useCanvasPageAskWiring({
     setSelected,
     setSelectedLink,
     apply: applyPatch,
-    dispatch,
+    applyStep,
+    undoStep,
     showToast,
     clearToast,
     reload,

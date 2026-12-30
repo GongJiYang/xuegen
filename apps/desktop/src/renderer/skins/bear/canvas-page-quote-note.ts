@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 import { CANVAS_TEXT_LIMIT, type CanvasDoc, type CanvasDocNode, type CanvasNodePatch, type CanvasPatch } from "@shared/canvas-doc.js";
 import { placeAnswerCard, type AnswerPlacementMove } from "@shared/canvas-answer-placement.js";
 import { clip } from "@shared/clip.js";
@@ -16,7 +16,8 @@ function movePatch(moves: readonly AnswerPlacementMove[]): CanvasNodePatch[] {
 
 export function useCanvasPageQuoteNote({
   doc,
-  apply,
+  applyStep,
+  undoStep,
   markMoving,
   showToast,
   clearToast,
@@ -24,17 +25,14 @@ export function useCanvasPageQuoteNote({
   setFocusTextarea,
 }: {
   doc: CanvasDoc;
-  apply: CanvasDocStore["apply"];
+  applyStep: CanvasDocStore["applyStep"];
+  undoStep: CanvasDocStore["undoStep"];
   markMoving: (ids: readonly string[]) => void;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
   setSelected: (id: string | null) => void;
   setFocusTextarea: (id: string | null) => void;
 }): (text: string, nodeId: string) => void {
-  const docRef = useRef(doc);
-  useEffect(() => {
-    docRef.current = doc;
-  }, [doc]);
   return useCallback(
     (text: string, nodeId: string): void => {
       const placement = placeAnswerCard({ nodes: doc.nodes, askedId: nodeId, height: 80 });
@@ -57,31 +55,17 @@ export function useCanvasPageQuoteNote({
           : { setNodes: movePatch(placement.moves) }),
       };
       if (placement.moves.length > 0) markMoving(placement.moves.map((move) => move.id));
-      apply(patch);
+      const stepId = applyStep(patch, "note");
       setSelected(noteId);
       setFocusTextarea(noteId);
-      const originals = placement.moves.flatMap((move) => {
-        const node = doc.nodes.find((entry) => entry.id === move.id);
-        if (node === undefined) return [];
-        return [{ id: move.id, from: { x: node.x, y: node.y }, to: { x: move.x ?? node.x, y: move.y ?? node.y } }];
-      });
       showToast(canvasStrings.noteAdded, () => {
-        const current = docRef.current;
-        const restore = originals.flatMap((entry) => {
-          const node = current.nodes.find((item) => item.id === entry.id);
-          if (node === undefined) return [];
-          if (node.x !== entry.to.x || node.y !== entry.to.y) return [];
-          return [{ id: entry.id, x: entry.from.x, y: entry.from.y }];
-        });
-        const next: CanvasPatch = {
-          removeNodes: [noteId],
-          ...(restore.length === 0 ? {} : { setNodes: restore }),
-        };
-        markMoving(restore.map((entry) => entry.id));
-        apply(next);
+        if (stepId !== null) {
+          const result = undoStep(stepId);
+          if (result !== null) markMoving(result.movedIds);
+        }
         clearToast();
       });
     },
-    [doc, apply, markMoving, showToast, clearToast, setSelected, setFocusTextarea],
+    [doc, applyStep, undoStep, markMoving, showToast, clearToast, setSelected, setFocusTextarea],
   );
 }

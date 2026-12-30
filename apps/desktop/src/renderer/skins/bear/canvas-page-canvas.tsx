@@ -109,7 +109,7 @@ export function CanvasPageCanvas({
       recordLearned: learning.recordLearned,
       displayView,
       visibleInsets,
-      applyPatch: store.apply,
+      store,
       showToast,
       clearToast,
       setFocusTextarea,

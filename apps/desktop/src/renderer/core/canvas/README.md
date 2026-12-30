@@ -9,6 +9,8 @@
 | `canvas-study.ts` | 画布学习栏纯函数：只取 `xuegen.lesson` 等于在学课次的卡，按讲的顺序出术语（中英文合并去重、库里有的带英文定义、带第一次出现的卡 id）、这节课（按 `lessons[键].sections` 列讲课计划、讲过带卡 id 没讲为空、没对上原书的块、没有书按主题一块）和检查理解（每张带 `想一想` 的卡题目第一行、最近批改结果 还没答 / 对 / 再想想 与 n / m）。 |
 | `study-strings.ts` | 画布学习栏新增文案：空时的说明、没对上原书的那句、检查理解三种状态。 |
 | `study-store.ts` | 画布学习栏开合记在 localStorage 的 `xuegen.canvas.study.hidden`，默认收起，和旧上课的 `xuegen.pin.hidden` 分开。 |
+| `undo-step.ts` | 撤回重做纯函数：`diffStep` 只看补丁碰到的节点和连线算改动列表（移动、颜色、文字、形状、连线、删节点带线和讲课进度、加笔记），宽高 / 浮上 / 展开收起 / 标题 / 插件不算；`revertStep` 按当前文档算撤回补丁，当前值不等于后值就跳过，新建笔记已有 `xuegen.teach` 或有出去的 `flow` 线整步不做，放回收起卡要看那一课次还有 `finish`；`removeNodePatch` / `restoreNodePatch` 带着讲课进度删卡放回并与新进度合并；重做由撤回补丁前后再 `diffStep` 得到。 |
+| `undo-store.ts` | 画布撤回重做步骤的内存 store：按画布记 undo / redo 各最多 100 步，换画布回来还在，不写 localStorage 和文件；记新一步清空 redo；同一条笔记连着改字合成一步，改回原样不留空步；`sealSteps` 封住合并，撤回重做也封；每一步有 id，可按 id 取中间一步；留了测试用清空函数。 |
 | `use-canvas-doc.ts` | 单张画布：加载状态（idle / loading / ready / missing / error）、本地立即应用补丁（读回来之前的改动先攒着，读回来叠加上去再写回）、一次一个按顺序发送、文字补丁 500ms 防抖、失败停在队首可重试、换 id / 卸载 / pagehide 立刻 flush、旧画布回应按 ticket 丢弃、两次读交错回来只认后发的那次；`reload()` 强制重读（放资料 / 拆目录成功后用）。 |
 | `doc-view.ts` | 翻译层纯函数：`docToState` 把文档转成 `CanvasState`；`actionToPatch` 把 `CanvasAction` 转成 `CanvasPatch`（含测量尺寸写回）；`restorePatch` 算出删除后撤销用的补丁；随机 `note:` / `edge:` id。 |
 | `material-view.ts` | 资料卡纯函数：从节点读资料字段、按格式 / 页数 / 网址判断「书 / 论文 / 网页 / 文章」、节数与页数小字（单节 / `needs-model` / `no-text` 不写节数，网页写「网页」，PDF 只写页数）、三层小节分组、PDF 页码小字、占位卡标题。 |

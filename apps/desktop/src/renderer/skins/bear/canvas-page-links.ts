@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { CanvasDoc, CanvasDocEdge } from "@shared/canvas-doc.js";
-import type { CanvasAction } from "../../core/lesson-canvas/state.js";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { reveal } from "../../core/lesson-canvas/viewport.js";
@@ -70,7 +69,8 @@ export function useCanvasPageLinks({
   setSelected,
   setSelectedLink,
   apply,
-  dispatch,
+  applyStep,
+  undoStep,
   showToast,
   clearToast,
   reload,
@@ -86,7 +86,8 @@ export function useCanvasPageLinks({
   setSelected: (id: string | null) => void;
   setSelectedLink: (id: string | null) => void;
   apply: CanvasDocStore["apply"];
-  dispatch: (action: CanvasAction) => void;
+  applyStep: CanvasDocStore["applyStep"];
+  undoStep: CanvasDocStore["undoStep"];
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
   reload: () => void;
@@ -129,6 +130,8 @@ export function useCanvasPageLinks({
   const sizesRef = useRef(sizes);
   const insetsRef = useRef(visibleInsets);
   const applyRef = useRef(apply);
+  const applyStepRef = useRef(applyStep);
+  const undoStepRef = useRef(undoStep);
   const showToastRef = useRef(showToast);
   const clearToastRef = useRef(clearToast);
   useEffect(() => {
@@ -136,22 +139,23 @@ export function useCanvasPageLinks({
     sizesRef.current = sizes;
     insetsRef.current = visibleInsets;
     applyRef.current = apply;
+    applyStepRef.current = applyStep;
+    undoStepRef.current = undoStep;
     showToastRef.current = showToast;
     clearToastRef.current = clearToast;
-  }, [doc, sizes, visibleInsets, apply, showToast, clearToast]);
+  }, [doc, sizes, visibleInsets, apply, applyStep, undoStep, showToast, clearToast]);
   const removeLink = useCallback(
     (id: string): void => {
       const edge = docRef.current.edges.find((entry) => entry.id === id);
       if (edge === undefined || edge.xuegen.by !== "ai") return;
-      const restore = JSON.parse(JSON.stringify(edge)) as CanvasDocEdge;
-      dispatch({ type: "unlink", id });
+      const stepId = applyStepRef.current({ removeEdges: [id] }, "link");
       selectLink(null);
       showToastRef.current(canvasStrings.linkRemoved, () => {
-        applyRef.current({ addEdges: [restore] });
+        if (stepId !== null) undoStepRef.current(stepId);
         clearToastRef.current();
       });
     },
-    [dispatch, selectLink],
+    [selectLink],
   );
   const revealLinkNode = useCallback(
     (id: string): void => {

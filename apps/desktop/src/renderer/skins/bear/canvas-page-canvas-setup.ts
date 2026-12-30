@@ -92,6 +92,8 @@ export function useCanvasPageCanvasSetup({
   });
   const reload = store.reload;
   const apply = store.apply;
+  const applyStep = store.applyStep;
+  const undoStep = store.undoStep;
   const latestRef = useRef({ doc, sizes, far, apply, live, setView, setSelected });
   useEffect(() => {
     latestRef.current = { doc, sizes, far, apply, live, setView, setSelected };
@@ -211,7 +213,8 @@ export function useCanvasPageCanvasSetup({
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
     doc: folded,
-    apply,
+    applyStep,
+    undoStep,
     sizes,
     setSelected,
     setFocusTextarea,
@@ -221,7 +224,8 @@ export function useCanvasPageCanvasSetup({
   });
   const stackActions = useCanvasPageStackActions({
     doc: folded,
-    apply,
+    applyStep,
+    undoStep,
     sizes,
     showToast,
     clearToast,

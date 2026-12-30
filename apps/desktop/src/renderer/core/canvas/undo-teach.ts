@@ -1,0 +1,170 @@
+import type {
+  CanvasDoc,
+  CanvasDocEdge,
+  CanvasDocNode,
+  CanvasLessonEntry,
+  CanvasPatch,
+} from "@shared/canvas-doc.js";
+import { cloneValue } from "@shared/canvas-doc-types.js";
+import { lessonCardOf } from "@shared/canvas-lesson-content.js";
+import {
+  isLessonTarget,
+  teachStateFrom,
+  type TeachSectionState,
+  type TeachState,
+} from "@shared/canvas-teach.js";
+
+export interface StoredTeachLesson {
+  kind: "lesson";
+  key: string;
+  entry: CanvasLessonEntry;
+  previousTeach: TeachSectionState | undefined;
+  changed: boolean;
+}
+
+export interface StoredTeachMaterial {
+  kind: "material";
+  materialId: string;
+  section: string;
+  previousTeach: TeachState;
+  state: TeachSectionState | undefined;
+  changed: boolean;
+}
+
+export type StoredTeach = StoredTeachLesson | StoredTeachMaterial;
+
+export interface StoredNode {
+  node: CanvasDocNode;
+  edges: CanvasDocEdge[];
+  teach: StoredTeach | null;
+}
+
+export function mergeTeachCard(
+  current: TeachSectionState,
+  previous: TeachSectionState | undefined,
+  id: string,
+): TeachSectionState {
+  const cards = [...current.cards];
+  if (!cards.includes(id)) {
+    const position = previous?.cards.indexOf(id) ?? -1;
+    const at = position < 0 ? cards.length : Math.min(position, cards.length);
+    cards.splice(at, 0, id);
+  }
+  return {
+    ...current,
+    cards,
+    status: cards.length > 0 && cards.length >= current.plan.length ? "done" : "teaching",
+  };
+}
+
+function withoutCard(previous: TeachSectionState, id: string): TeachSectionState {
+  const rest: TeachSectionState = { ...previous };
+  delete rest.ready;
+  const cards = previous.cards.filter((cardId) => cardId !== id);
+  return {
+    ...rest,
+    status: cards.length > 0 && cards.length >= previous.plan.length ? "done" : "teaching",
+    cards,
+  };
+}
+
+export function captureStoredTeach(doc: CanvasDoc, id: string): StoredTeach | null {
+  const node = doc.nodes.find((item) => item.id === id);
+  if (node === undefined) return null;
+  const lesson = lessonCardOf(node);
+  if (lesson !== null && isLessonTarget(lesson.source.material, lesson.source.section, lesson.source.section)) {
+    const key = lesson.source.section;
+    const entry = doc.xuegen.lessons?.[key];
+    if (entry !== undefined) {
+      const previousTeach = entry.teach;
+      const changed =
+        previousTeach !== undefined &&
+        JSON.stringify(previousTeach) !== JSON.stringify(withoutCard(previousTeach, id));
+      return {
+        kind: "lesson",
+        key,
+        entry: cloneValue(entry),
+        previousTeach: previousTeach === undefined ? undefined : cloneValue(previousTeach),
+        changed,
+      };
+    }
+  }
+  const material =
+    lesson === null ? undefined : doc.nodes.find((item) => item.id === lesson.source.material);
+  if (lesson !== null && material !== undefined) {
+    const previousTeach = teachStateFrom(material.xuegen.teach);
+    const state = previousTeach[lesson.source.section];
+    const nextTeach: TeachState = { ...previousTeach };
+    if (state !== undefined) nextTeach[lesson.source.section] = withoutCard(state, id);
+    const changed = JSON.stringify(previousTeach) !== JSON.stringify(nextTeach);
+    return {
+      kind: "material",
+      materialId: material.id,
+      section: lesson.source.section,
+      previousTeach: cloneValue(previousTeach),
+      state: state === undefined ? undefined : cloneValue(state),
+      changed,
+    };
+  }
+  return null;
+}
+
+export function removeNodePatch(doc: CanvasDoc, id: string): CanvasPatch {
+  const stored = captureStoredTeach(doc, id);
+  if (stored === null) return { removeNodes: [id] };
+  if (stored.kind === "lesson") {
+    if (!stored.changed || stored.previousTeach === undefined) return { removeNodes: [id] };
+    return {
+      removeNodes: [id],
+      lessons: { [stored.key]: { ...stored.entry, teach: withoutCard(stored.previousTeach, id) } },
+    };
+  }
+  if (!stored.changed || stored.state === undefined) return { removeNodes: [id] };
+  const nextTeach: TeachState = {
+    ...stored.previousTeach,
+    [stored.section]: withoutCard(stored.state, id),
+  };
+  return {
+    removeNodes: [id],
+    setNodes: [{ id: stored.materialId, xuegen: { teach: nextTeach } }],
+  };
+}
+
+export function restoreNodePatch(doc: CanvasDoc, stored: StoredNode): CanvasPatch {
+  const id = stored.node.id;
+  const base: CanvasPatch = {
+    addNodes: [cloneValue(stored.node)],
+    ...(stored.edges.length === 0 ? {} : { addEdges: cloneValue(stored.edges) }),
+  };
+  const teach = stored.teach;
+  if (teach === null) return base;
+  if (teach.kind === "lesson") {
+    const latestEntry = doc.xuegen.lessons?.[teach.key];
+    const latestTeach = latestEntry?.teach ?? teach.previousTeach;
+    const nextEntry =
+      latestEntry === undefined || latestTeach === undefined
+        ? undefined
+        : { ...latestEntry, teach: mergeTeachCard(latestTeach, teach.previousTeach, id) };
+    if (nextEntry !== undefined) return { ...base, lessons: { [teach.key]: nextEntry } };
+    if (teach.changed && teach.previousTeach !== undefined) {
+      return { ...base, lessons: { [teach.key]: { ...teach.entry, teach: teach.previousTeach } } };
+    }
+    return base;
+  }
+  const latestMaterial = doc.nodes.find((item) => item.id === teach.materialId);
+  const latestTeach =
+    latestMaterial === undefined ? teach.previousTeach : teachStateFrom(latestMaterial.xuegen.teach);
+  const latestState = latestTeach[teach.section];
+  const nextState =
+    latestState === undefined
+      ? teach.state === undefined
+        ? undefined
+        : mergeTeachCard(teach.state, teach.state, id)
+      : mergeTeachCard(latestState, teach.state, id);
+  const nextTeach = nextState === undefined ? latestTeach : { ...latestTeach, [teach.section]: nextState };
+  if (!teach.changed && latestMaterial === undefined) return base;
+  return {
+    ...base,
+    setNodes: [{ id: teach.materialId, xuegen: { teach: nextTeach } }],
+  };
+}
