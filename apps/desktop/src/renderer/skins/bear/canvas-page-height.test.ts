@@ -8,6 +8,7 @@ import {
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
+import { buildFoldNode } from "@shared/canvas-fold.js";
 import { useCanvasPageCardHeight } from "./canvas-page-height.js";
 
 const NOW = "2026-12-22T09:00:00.000Z";
@@ -200,5 +201,51 @@ describe("useCanvasPageCardHeight", () => {
     expect(apply).not.toHaveBeenCalled();
     rerender({ sizes: new Map([["c1", size(200)]]) });
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("fold grows, pushes cards below and keeps its own position; shrinking does not move others", () => {
+    const fold = buildFoldNode({
+      id: "f1",
+      lesson: "math/D10",
+      topic: "D10 主题",
+      open: false,
+      at: NOW,
+      x: 0,
+      y: 0,
+    });
+    const doc = makeDoc([fold, answer("a1", 0, 200, 100)]);
+    const apply = vi.fn<(patch: CanvasPatch) => void>();
+    const { rerender } = renderHook(
+      ({ current, sizes }: { current: CanvasDoc; sizes: ReadonlyMap<string, CanvasSize> }) =>
+        useCanvasPageCardHeight({ doc: current, sizes, apply, far: false }),
+      {
+        initialProps: {
+          current: doc,
+          sizes: new Map([
+            ["f1", { w: 480, h: 400 }],
+            ["a1", size(100)],
+          ]),
+        },
+      },
+    );
+    expect(apply).toHaveBeenCalledTimes(1);
+    const grown = apply.mock.calls[0]?.[0] as CanvasPatch;
+    expect(grown.setNodes).toEqual(
+      expect.arrayContaining([
+        { id: "f1", height: 400 },
+        { id: "a1", y: 452 },
+      ]),
+    );
+    expect((grown.setNodes ?? []).some((patch) => patch.id === "f1" && patch.y !== undefined)).toBe(false);
+    const grownDoc = makeDoc([{ ...fold, height: 400 }, answer("a1", 0, 452, 100)]);
+    rerender({
+      current: grownDoc,
+      sizes: new Map([
+        ["f1", { w: 480, h: 200 }],
+        ["a1", size(100)],
+      ]),
+    });
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(apply.mock.calls[1]?.[0]).toEqual({ setNodes: [{ id: "f1", height: 200 }] });
   });
 });

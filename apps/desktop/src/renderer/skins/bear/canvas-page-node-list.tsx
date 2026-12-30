@@ -257,8 +257,8 @@ export function CanvasPageNodeList({
             conceptMaterialFile={concepts.materials.get(entry.id)?.file ?? null}
             conceptMaterialKind={concepts.materials.get(entry.id)?.kind ?? null}
             conceptSessionFile={concepts.sessions.get(entry.id) ?? null}
-            foldInfo={fold?.foldInfos?.get(entry.id)}
-            onToggleFold={fold?.onToggleFold}
+            foldInfo={fold?.foldInfos?.get(entry.id)} foldVisible={fold?.visibleIds?.has(entry.id)}
+            onToggleFold={fold?.onToggleFold} onRetryFold={fold?.onRetryFold} onCheckFold={fold?.onCheckFold}
             viewOnly={viewOnly}
             sectionConcepts={concepts.sectionConcepts.get(entry.id)}
             onShowConcept={onShowConcept}

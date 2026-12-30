@@ -6372,7 +6372,56 @@
 [data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-foot {
   display: flex;
   align-items: center;
+  gap: 16px;
   margin: 0 40px 16px;
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-state {
+  margin: 0 40px 12px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2r);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-failed {
+  margin: 0 40px 12px;
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-failed .bear-fold-state {
+  margin: 0 0 8px;
+  color: var(--warn-text);
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0 40px 12px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2r);
+  color: var(--ink);
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-summary dt {
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-summary dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-record {
+  max-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 40px 12px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2r);
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-record img {
+  max-width: 100%;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-state,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-failed,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-written,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-record,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-foot {
+  visibility: hidden;
 }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="card"] {
   overflow: hidden;

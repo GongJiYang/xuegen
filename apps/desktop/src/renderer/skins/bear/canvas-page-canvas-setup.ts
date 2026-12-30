@@ -12,6 +12,10 @@ import { useCanvasPageActions } from "./canvas-page-actions.js";
 import { useCanvasPageToast } from "./canvas-page-parts.js";
 import { useCanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
+import { useVaultReload } from "../../core/board/reload-registry.js";
+import { invalidateFoldRecords } from "../../core/canvas/use-fold-record.js";
+import { createFinishDeps } from "../../core/canvas/finish-deps.js";
+import { checkFinish, retryFinish } from "../../core/canvas/finish-store.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
 import { useCanvasPageReviews } from "./canvas-page-reviews.js";
@@ -22,7 +26,7 @@ import { useCanvasPageFinish } from "./canvas-page-finish.js";
 import { pageLayoutSizes, useCanvasPageCardHeight, useCanvasPageLayoutDoc } from "./canvas-page-height.js";
 import { useCanvasSizing } from "./canvas-view-hooks.js";
 import { viewportSize } from "./canvas-view-parts.js";
-import { foldCardInfosOf } from "../../core/canvas/fold-view.js";
+import { foldCardInfosOf, visibleFoldIdsOf, type FoldBinding } from "../../core/canvas/fold-view.js";
 
 export function useCanvasPageCanvasSetup({
   canvasId,
@@ -48,6 +52,7 @@ export function useCanvasPageCanvasSetup({
   const far = displayView.scale <= 0.4;
   const [everFar, setEverFar] = useState(far);
   if (far && !everFar) setEverFar(true);
+  useVaultReload(invalidateFoldRecords, "all");
   const folded = useMemo(() => foldedDoc(doc), [doc]);
   const foldInfos = useMemo(() => foldCardInfosOf(doc), [doc]);
   const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
@@ -138,6 +143,10 @@ export function useCanvasPageCanvasSetup({
     visibleInsets,
     revealNode,
   });
+  const foldVisibleIds = useMemo(
+    () => visibleFoldIdsOf(folded.nodes, sizes, displayView, learning.viewport, visibleInsets),
+    [folded, sizes, displayView, learning.viewport, visibleInsets],
+  );
   const reviews = useCanvasPageReviews({
     canvasId,
     doc,
@@ -182,6 +191,17 @@ export function useCanvasPageCanvasSetup({
     getView: live.get,
     revealNode,
   });
+  const foldDeps = useMemo(() => createFinishDeps(showToast), [showToast]);
+  const retryFold = useCallback(
+    (key: string): Promise<void> => retryFinish(canvasId, key, foldDeps),
+    [canvasId, foldDeps],
+  );
+  const checkFold = useCallback(
+    (key: string): void => {
+      void checkFinish(canvasId, key, foldDeps);
+    },
+    [canvasId, foldDeps],
+  );
   useCanvasPageCardHeight({ doc: folded, sizes, apply, far });
 
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
@@ -227,6 +247,17 @@ export function useCanvasPageCanvasSetup({
     [revealNode],
   );
 
+  const fold = useMemo<FoldBinding>(
+    () => ({
+      foldInfos,
+      onToggleFold: toggleFold,
+      visibleIds: foldVisibleIds,
+      onRetryFold: retryFold,
+      onCheckFold: checkFold,
+    }),
+    [foldInfos, toggleFold, foldVisibleIds, retryFold, checkFold],
+  );
+
   return {
     live, displayView, viewportRef, attachViewport, attachWorld, setView,
     far, sizes, paragraphTops, measure,
@@ -236,6 +267,6 @@ export function useCanvasPageCanvasSetup({
     visibleInsets, nodes, edges, links, state, positions, reload,
     zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
-    foldInfos, toggleFold, revealNode,
+    fold, revealNode,
   };
 }

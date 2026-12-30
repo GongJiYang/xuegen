@@ -70,7 +70,10 @@ export interface CanvasPageCardProps {
   conceptMaterialKind?: MaterialKind | null | undefined;
   conceptSessionFile?: string | null | undefined;
   foldInfo?: FoldCardInfo | undefined;
+  foldVisible?: boolean | undefined;
   onToggleFold?: ((id: string, open: boolean) => void) | undefined;
+  onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
+  onCheckFold?: ((key: string) => void) | undefined;
   viewOnly?: boolean | undefined;
   sectionConcepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
@@ -142,7 +145,10 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   conceptMaterialKind,
   conceptSessionFile,
   foldInfo,
+  foldVisible,
   onToggleFold,
+  onRetryFold,
+  onCheckFold,
   viewOnly = false,
   sectionConcepts,
   onShowConcept,
@@ -172,13 +178,17 @@ export const CanvasPageCard = memo(function CanvasPageCard({
       {note === null ? (
         fold && foldInfo !== undefined ? (
           <CanvasFoldNode
+            canvasId={canvasId}
             node={node}
             info={foldInfo}
             selected={selected}
             color={color}
+            visible={foldVisible}
             far={far}
             viewOnly={viewOnly}
             onToggle={(open) => onToggleFold?.(node.id, open)}
+            onRetryFold={onRetryFold}
+            onCheckFold={onCheckFold}
           />
         ) : materialOf(node) !== null ? (
           <MaterialNode

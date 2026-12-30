@@ -168,6 +168,7 @@ export const canvasStrings = {
   foldWriting: "学习记录写好后，这里会写学到哪、还差什么。",
   foldWriteFailed: (reason: string): string => `学习记录没写成：${reason}`,
   foldRecordReadFailed: "学习记录没读出来",
+  foldRetry: "再试一次",
   foldRecordShow: "看学习记录",
   foldRecordHide: "收起学习记录",
   foldSummaryLabels: { reached: "学到哪", left: "还差什么", next: "下次从哪开始" },

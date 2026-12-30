@@ -90,6 +90,7 @@ export function useCanvasPageCardHeight({
   const materialRef = useRef(new Set<string>());
   const sentAnswerHeightsRef = useRef(new Map<string, number>());
   const conceptStatesRef = useRef(new Map<string, ConceptState>());
+  const foldSentHeightsRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     if (far) return;
@@ -98,6 +99,7 @@ export function useCanvasPageCardHeight({
     const seen = seenRef.current;
     const sentAnswerHeights = sentAnswerHeightsRef.current;
     const conceptStates = conceptStatesRef.current;
+    const foldSentHeights = foldSentHeightsRef.current;
     const present = new Set<string>();
     const expandConcept = (node: CanvasDocNode, height: number, state: ConceptState): void => {
       const moves = pushMovesForHeightChanges(doc.nodes, new Map([[node.id, height]]));
@@ -117,7 +119,8 @@ export function useCanvasPageCardHeight({
         node.xuegen.kind !== "card" &&
         node.xuegen.kind !== "answer" &&
         node.xuegen.kind !== "material" &&
-        node.xuegen.kind !== "concept"
+        node.xuegen.kind !== "concept" &&
+        node.xuegen.kind !== "fold"
       ) {
         continue;
       }
@@ -160,6 +163,14 @@ export function useCanvasPageCardHeight({
         if (state.open && state.pending && height > CONCEPT_HEIGHT + HEIGHT_TOLERANCE) {
           expandConcept(node, height, state);
         }
+        continue;
+      }
+      if (node.xuegen.kind === "fold") {
+        if (foldSentHeights.get(node.id) === height) continue;
+        foldSentHeights.set(node.id, height);
+        if (Math.abs(height - node.height) < HEIGHT_TOLERANCE) continue;
+        patches.set(node.id, { ...(patches.get(node.id) ?? { id: node.id }), height });
+        heightChanges.set(node.id, height);
         continue;
       }
       if (node.xuegen.kind === "material") {
@@ -223,6 +234,9 @@ export function useCanvasPageCardHeight({
     }
     for (const id of [...conceptStates.keys()]) {
       if (!present.has(id)) conceptStates.delete(id);
+    }
+    for (const id of [...foldSentHeights.keys()]) {
+      if (!present.has(id)) foldSentHeights.delete(id);
     }
     if (heightChanges.size > 0) {
       const moves = pushMovesForHeightChanges(doc.nodes, heightChanges);

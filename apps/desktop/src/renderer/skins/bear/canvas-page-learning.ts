@@ -33,6 +33,7 @@ export function useCanvasPageLearning({
   revealNode: (id: string) => boolean;
 }): {
   learningId: string | null;
+  viewport: CanvasSize;
   recordLearned: (id: string) => void;
   back: CanvasPageBack | null;
   onBack: () => void;
@@ -112,5 +113,5 @@ export function useCanvasPageLearning({
     setDismissed(activeLearningId);
   }, [activeLearningId]);
 
-  return { learningId: activeLearningId, recordLearned, back, onBack, onDismissBack };
+  return { learningId: activeLearningId, viewport, recordLearned, back, onBack, onDismissBack };
 }

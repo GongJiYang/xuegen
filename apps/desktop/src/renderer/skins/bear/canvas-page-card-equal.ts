@@ -43,7 +43,9 @@ export function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: Canva
   if (left.link !== right.link || left.linkFresh !== right.linkFresh) return false;
   if (left.onSelectLink !== right.onSelectLink) return false;
   if (left.conceptTone !== right.conceptTone) return false;
-  if (left.foldInfo !== right.foldInfo || left.onToggleFold !== right.onToggleFold) return false;
+  if (left.foldInfo !== right.foldInfo || left.foldVisible !== right.foldVisible) return false;
+  if (left.onToggleFold !== right.onToggleFold || left.onRetryFold !== right.onRetryFold) return false;
+  if (left.onCheckFold !== right.onCheckFold) return false;
   if (
     left.conceptMaterialFile !== right.conceptMaterialFile ||
     left.conceptMaterialKind !== right.conceptMaterialKind ||
