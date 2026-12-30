@@ -17,8 +17,7 @@ import {
   shortTopic,
   type CourseTodayMap,
 } from "../board/course-today.js";
-import { lessonIdOfSession } from "../board/lesson-sessions.js";
-import { splitLessonTitle } from "../board/session-lesson.js";
+import { courseRowLesson } from "../board/lesson-session-file.js";
 import {
   todayRowsByFolder,
   type CanvasHomeInput,
@@ -218,11 +217,9 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       }
       rowMeta.set(row.file, { date: group.date, kind: row.kind, slug: row.slug });
       const isCourseRow = row.kind === "course" && row.slug !== null;
-      const parsedTitle = isCourseRow ? splitLessonTitle(row.title, row.tag) : null;
-      const mappedLesson = isCourseRow
-        ? lessonIdOfSession(input.courseLessonSessions, row.slug ?? "", row.file, group.date)
-        : null;
-      const lessonForFile = mappedLesson ?? parsedTitle?.id ?? null;
+      const rowLesson = courseRowLesson(row, group.date, input.courseLessonSessions);
+      const parsedTitle = rowLesson.parsed;
+      const lessonForFile = rowLesson.id;
       const mappedContent =
         isCourseRow && row.slug !== null && lessonForFile !== null
           ? lessonContentOf(input.courseToday, row.slug, lessonForFile)

@@ -14,11 +14,14 @@ export interface StudyRouteInput {
   courseFile?: string | null | undefined;
   courseLessonSessions?: Record<string, CourseLessonSessions> | undefined;
   canvasLearning?: CanvasLearningRef | null | undefined;
+  canvasFinished?: readonly string[] | null | undefined;
+  lessonFile?: string | null | undefined;
   today: string;
 }
 
 export type StudyRoute =
   | { kind: "old"; lessonId: string | null; opened: boolean }
+  | { kind: "done"; lessonId: string; place: { at: "canvas"; subjectId: string } | { at: "session"; file: string } | null }
   | { kind: "open"; subjectId: string; loading: boolean }
   | { kind: "canvas"; subjectId: string; lessonId: string; studying: boolean };
 
@@ -27,6 +30,7 @@ export const studyRouteStrings = {
   again: "接着学 →",
   open: "打开画布 →",
   finishOld: "接着上完 →",
+  see: "看这节 →",
   lessonGroupNote: "在画布上讲",
   subjectContinue: (lessonId: string): string => `学 ${lessonId} →`,
   subjectContinueAgain: (lessonId: string): string => `接着学 ${lessonId} →`,
@@ -56,7 +60,13 @@ export function studyRouteOf(input: StudyRouteInput): StudyRoute {
   }
   if (lessonId === null) return { kind: "open", subjectId: subject.id, loading: false };
   if (lessonDoneOf(input.courseToday, input.slug, lessonId) === true) {
-    return { kind: "old", lessonId, opened: false };
+    const place =
+      input.canvasFinished?.includes(`${input.slug}/${lessonId}`) === true
+        ? { at: "canvas" as const, subjectId: subject.id }
+        : input.lessonFile !== undefined && input.lessonFile !== null
+          ? { at: "session" as const, file: input.lessonFile }
+          : null;
+    return { kind: "done", lessonId, place };
   }
   const studying =
     input.canvasLearning?.course === input.slug && input.canvasLearning.lesson === lessonId;

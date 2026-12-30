@@ -112,7 +112,7 @@ describe("studyRouteOf", () => {
     ).toEqual({ kind: "open", subjectId: "discrete-math", loading: false });
   });
 
-  it("学完的课次走旧上课，不标记已打开", () => {
+  it("学完的课次走 done：两处都没有落点为 null", () => {
     expect(
       studyRouteOf(
         input({
@@ -120,7 +120,61 @@ describe("studyRouteOf", () => {
           courseToday: { math: course("math", { doneLessons: ["D9"] }) },
         }),
       ),
-    ).toEqual({ kind: "old", lessonId: "D9", opened: false });
+    ).toEqual({ kind: "done", lessonId: "D9", place: null });
+  });
+
+  it("学完的课次：画布上学的去画布，旧对话里上的去那次对话，两处都有画布优先", () => {
+    const done = { math: course("math", { doneLessons: ["D9"] }) };
+    expect(
+      studyRouteOf(
+        input({
+          lesson: "D9",
+          courseToday: done,
+          canvasFinished: ["math/D9"],
+        }),
+      ),
+    ).toEqual({
+      kind: "done",
+      lessonId: "D9",
+      place: { at: "canvas", subjectId: "discrete-math" },
+    });
+    expect(
+      studyRouteOf(
+        input({
+          lesson: "D9",
+          courseToday: done,
+          lessonFile: "/sessions/d9.jsonl",
+        }),
+      ),
+    ).toEqual({
+      kind: "done",
+      lessonId: "D9",
+      place: { at: "session", file: "/sessions/d9.jsonl" },
+    });
+    expect(
+      studyRouteOf(
+        input({
+          lesson: "D9",
+          courseToday: done,
+          canvasFinished: ["math/D9"],
+          lessonFile: "/sessions/d9.jsonl",
+        }),
+      ),
+    ).toEqual({
+      kind: "done",
+      lessonId: "D9",
+      place: { at: "canvas", subjectId: "discrete-math" },
+    });
+    expect(
+      studyRouteOf(
+        input({
+          lesson: "D9",
+          courseToday: done,
+          canvasFinished: ["math/D8"],
+          lessonFile: null,
+        }),
+      ),
+    ).toEqual({ kind: "done", lessonId: "D9", place: null });
   });
 
   it("今天已经在旧的上课里开过、还没学完的课次走旧上课并标记已打开；画布也在学同一节时去画布", () => {
@@ -173,7 +227,7 @@ describe("studyRouteOf", () => {
           canvasLearning: { course: "math", lesson: "D9", topic: "主题 D9" },
         }),
       ),
-    ).toEqual({ kind: "old", lessonId: "D9", opened: false });
+    ).toEqual({ kind: "done", lessonId: "D9", place: null });
   });
 
   it("一科两门课、L03 / 第 3 讲这类课次编号都认", () => {
