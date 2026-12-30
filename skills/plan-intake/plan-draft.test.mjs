@@ -347,6 +347,8 @@ test("draftReport：截止太近、now 撞主攻日都报出来，周六低强�
     { today: "2026-11-06", cycle },
   );
   assert.ok(now.problems.some((problem) => problem === "周二是主攻日（编程范式），会和主项抢时间"), now.problems.join("\n"));
+  assert.deepEqual(now.dayProblems, ["周二是主攻日（编程范式），会和主项抢时间"]);
+  assert.deepEqual(tight.dayProblems, []);
 
   const sat = draftReport(
     { ...baseDraft({ place: "now", routeCycle: null, lessons, days: ["sat"] }) },
@@ -504,10 +506,135 @@ test("accept now：退出码 1、route 不变、草稿还在", async () => {
   assert.equal(existsSync(join(vault, "wiki", "plans", ".drafts", "now-draft.json")), true);
 });
 
+test("accept --place route：草稿 place: now 有 routeCycle → 按路线写库并删草稿", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft({
+    title: "操作系统导论",
+    source: { type: "book", ref: "raw/library/os/os.pdf", shelf: null },
+    subject: { id: "operating-systems", name: "操作系统", new: true, layer: "B 计算系统", why: "书名、目录" },
+    place: "now",
+    routeCycle: "C2",
+    lessons: [{ id: "D1", title: "一", from: 1, to: 20 }],
+  });
+  await writeDraft(vault, "os-plan", draft);
+
+  const out = await jsonP(["accept", vault, "os-plan", "--place", "route", "--today", "2026-11-06"]);
+  assert.equal(out.ok, true);
+  assert.equal(out.place, "route");
+  assert.equal(out.subject, "操作系统");
+  const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+  assert.match(text, /\| 操作系统 \| C2 \| 操作系统导论· raw\/library\/os\/os\.pdf \| 书里的习题 \| 约 1 次课 \|/);
+  assert.equal(existsSync(join(vault, "wiki", "plans", ".drafts", "os-plan.json")), false);
+});
+
+test("accept --place=route：草稿 place: shelf 有 routeCycle → 按路线写库并删草稿", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft({
+    title: "概率论入门",
+    source: { type: "book", ref: "raw/library/probability/prob.pdf", shelf: null },
+    subject: { id: "probability", name: "概率论", new: true, layer: "A 数学与理论基础", why: "书名、目录" },
+    place: "shelf",
+    routeCycle: "C3",
+    lessons: [{ id: "D1", title: "一", from: 1, to: 20 }],
+  });
+  await writeDraft(vault, "prob-plan", draft);
+
+  const out = await jsonP(["accept", vault, "prob-plan", "--place=route", "--today", "2026-11-06"]);
+  assert.equal(out.ok, true);
+  assert.equal(out.place, "route");
+  const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+  assert.match(text, /\| 概率论 \| C3 \| 概率论入门· raw\/library\/probability\/prob\.pdf \| 书里的习题 \| 约 1 次课 \|/);
+  assert.equal(existsSync(join(vault, "wiki", "plans", ".drafts", "prob-plan.json")), false);
+});
+
+test("accept --place route：routeCycle 是 null 退出码 1，route 和草稿都不动", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft({
+    title: "线性代数入门",
+    place: "now",
+    routeCycle: null,
+    lessons: [{ id: "D1", title: "一", from: 1, to: 20 }],
+  });
+  const file = await writeDraft(vault, "linalg-plan", draft);
+  const before = await readFile(file, "utf8");
+
+  const result = await p(["accept", vault, "linalg-plan", "--place", "route", "--today", "2026-11-06"], { expectFail: true });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /这份草稿没有写路线里的周期，不能按路线记/);
+  assert.equal(await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8"), ROUTE);
+  assert.equal(await readFile(file, "utf8"), before);
+});
+
+test("accept --place now：退出码 2，route 和草稿都不动", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const file = await writeDraft(vault, "route-plan", baseDraft({ lessons: [{ id: "D1", title: "一", from: 1, to: 20 }] }));
+  const before = await readFile(file, "utf8");
+
+  const result = await p(["accept", vault, "route-plan", "--place", "now", "--today", "2026-11-06"], { expectFail: true });
+  assert.equal(result.code, 2);
+  assert.equal(await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8"), ROUTE);
+  assert.equal(await readFile(file, "utf8"), before);
+});
+
+test("drop 带 --place：退出码 2，草稿还在", async () => {
+  const vault = await makeVault();
+  const file = await writeDraft(vault, "keep-plan", baseDraft());
+  const before = await readFile(file, "utf8");
+
+  const result = await p(["drop", vault, "keep-plan", "--place", "route"], { expectFail: true });
+  assert.equal(result.code, 2);
+  assert.equal(await readFile(file, "utf8"), before);
+});
+
 // ---- 9：CLI drop ----
 
 test("drop：不存在的 slug 输出 dropped false、退出码 0", async () => {
   const vault = await makeVault();
   const out = await jsonP(["drop", vault, "no-such-draft"]);
   assert.deepEqual(out, { ok: true, slug: "no-such-draft", dropped: false });
+});
+
+test("list：草稿省掉可空字段时补齐，界面拿到的形状不缺", async () => {
+  const vault = await makeVault();
+  for (const [slug, id, name] of [["networks-now", "networks", "计算机网络"], ["algebra-now", "algebra", "线性代数"]]) {
+    await writeDraft(vault, slug, {
+      title: name,
+      source: { type: "book", ref: `raw/books/${id}.pdf`, shelf: null },
+      subject: { id, name },
+      place: "now",
+      days: ["sat"],
+      lessons: [{ title: "一", from: 1, to: 20 }],
+    });
+  }
+  const drafts = await jsonP(["list", vault, "--today", "2026-11-06"]);
+  assert.equal(drafts.length, 2);
+  for (const draft of drafts) {
+    assert.deepEqual(draft.gaps, []);
+    assert.equal(draft.routeCycle, null);
+    assert.equal(draft.deadline, null);
+    assert.equal(draft.practice, null);
+    assert.equal(draft.subject.new, false);
+    assert.equal(draft.subject.layer, null);
+    assert.equal(draft.subject.why, "");
+    assert.deepEqual(draft.report.problems, []);
+  }
+});
+
+test("list：gaps 不是字符串数组时这份草稿报错，别的草稿照常列出", async () => {
+  const vault = await makeVault();
+  await writeDraft(vault, "a-bad", baseDraft({ gaps: "不学：第 8 章" }));
+  await writeDraft(vault, "b-bad", baseDraft({ gaps: [{ chapter: 8 }] }));
+  await writeDraft(vault, "c-good", baseDraft({ gaps: ["不学：第 8 章（用户不要）"] }));
+  const drafts = await jsonP(["list", vault, "--today", "2026-11-06"]);
+  assert.match(drafts[0].error, /gaps 必须是字符串数组/);
+  assert.match(drafts[1].error, /gaps 必须是字符串数组/);
+  assert.deepEqual(drafts[2].gaps, ["不学：第 8 章（用户不要）"]);
 });

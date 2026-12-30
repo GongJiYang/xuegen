@@ -38,3 +38,4 @@
 | 组装处（App / use-*-planbook 拼 props）要有接线测试，不只测组件 | 只有文字 | 11-13 `panelProps.month` 写死 null，本月空白 |
 | 代码不写注释，逻辑写进 PR 伪代码 | `scripts/lint-comments.mjs`（桌面端 `npm run lint` 里跑，只查新写和改动的行）+ PR 模板 `.github/pull_request_template.md` 的伪代码 | 12-10 用户定：由用户对着伪代码核验、亲自合并 |
 | 点了发异步的按钮要防连点 | 只有文字（`use-course-sessions` 的 `opening` 锁是样例） | 开课连点、书房 done 连点、阅读队列连点 |
+| 技能里让 AI 直接写的库内目录，守卫和沙盒清单都要有 | `guard/skill-writes.test.ts` | 12-30 草稿目录漏了，课程草稿卡出不来 |

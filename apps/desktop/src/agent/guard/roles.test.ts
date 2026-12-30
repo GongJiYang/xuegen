@@ -105,6 +105,14 @@ const rows: Row[] = [
   { what: "wiki/index.md 登记", tool: "edit", path: "wiki/index.md", expected: ["allow", "allow", "allow"] },
   // ---- 意图页（周期） ----
   { what: "周期页（总控新建周期）", tool: "write", path: "wiki/cycles/c2.md", expected: ["allow", "deny", "deny"] },
+  { what: "课程草稿（总控写草稿卡）", tool: "write", path: "wiki/plans/.drafts/sipser-toc.json", expected: ["allow", "deny", "deny"] },
+  { what: "路线草稿（总控写草稿卡）", tool: "write", path: "wiki/plans/.routes/route.json", expected: ["allow", "deny", "deny"] },
+  { what: "课程草稿改稿（edit）", tool: "edit", path: "wiki/plans/.drafts/x.json", expected: ["allow", "deny", "deny"] },
+  { what: "路线草稿改稿（edit）", tool: "edit", path: "wiki/plans/.routes/x.json", expected: ["allow", "deny", "deny"] },
+  { what: "wiki/plans 本身不放开", tool: "write", path: "wiki/plans/x.json", expected: ["deny", "deny", "deny"] },
+  { what: "wiki/plans/.other 不是草稿目录", tool: "write", path: "wiki/plans/.other/x.json", expected: ["deny", "deny", "deny"] },
+  { what: "wiki/plans/.drafts-x 不是草稿目录", tool: "write", path: "wiki/plans/.drafts-x/x.json", expected: ["deny", "deny", "deny"] },
+  { what: "wiki/plans 本身 edit 也不放开", tool: "edit", path: "wiki/plans/x.json", expected: ["deny", "deny", "deny"] },
   // ---- 原料：raw/ 只读、剪藏只许新增 ----
   { what: "raw/ 新增教材（write 也不写：raw 是用户放进来的外界材料，AI 只读）", tool: "write", path: "raw/books/epp.pdf", expected: all("deny") },
   { what: "raw/ 新增论文（raw 只读：write/edit 一律拒，新增走用户同意的 bash 复制）", tool: "write", path: "raw/papers/x.pdf", expected: all("deny") },
@@ -404,6 +412,53 @@ describe("decide — write/edit 缺 path", () => {
   it("denies instead of guessing a location", () => {
     const decision = decide(roles.control ?? { kind: "free" }, "write", {}, roots, canon, nothing);
     expect(decision.allow).toBe(false);  });
+});
+
+describe("decide — 课草稿目录只给总控（#680）", () => {
+  const everyRole: SessionRole[] = [
+    { kind: "control" },
+    { kind: "course", slug: "discrete-math-epp" },
+    { kind: "free" },
+    { kind: "domain", subject: "programming-paradigms" },
+    { kind: "book", slug: "epp" },
+  ];
+
+  it("总控写和改两个草稿目录都放行，其它角色都拒绝", () => {
+    for (const tool of ["write", "edit"]) {
+      for (const path of ["wiki/plans/.drafts/x.json", "wiki/plans/.routes/x.json"]) {
+        for (const role of everyRole) {
+          const decision = decide(role, tool, { path }, roots, canon, nothing);
+          const expected = role.kind === "control";
+          expect(decision.allow, `${roleLabelOf(role)} ${tool} ${path}: ${decision.reason}`).toBe(expected);
+        }
+      }
+    }
+  });
+
+  it("领域和书的会话也拒绝草稿目录", () => {
+    for (const role of [
+      { kind: "domain", subject: "programming-paradigms" } as SessionRole,
+      { kind: "book", slug: "epp" } as SessionRole,
+    ]) {
+      for (const tool of ["write", "edit"]) {
+        for (const path of ["wiki/plans/.drafts/x.json", "wiki/plans/.routes/x.json"]) {
+          const decision = decide(role, tool, { path }, roots, canon, nothing);
+          expect(decision.allow, `${roleLabelOf(role)} ${tool} ${path}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("wiki/plans、.other 和 .drafts-x 全部拒绝", () => {
+    for (const tool of ["write", "edit"]) {
+      for (const path of ["wiki/plans/x.json", "wiki/plans/.other/x.json", "wiki/plans/.drafts-x/x.json"]) {
+        for (const role of everyRole) {
+          const decision = decide(role, tool, { path }, roots, canon, nothing);
+          expect(decision.allow, `${roleLabelOf(role)} ${tool} ${path}`).toBe(false);
+        }
+      }
+    }
+  });
 });
 
 describe("decide — bash", () => {

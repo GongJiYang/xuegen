@@ -347,6 +347,7 @@ function writeAllowed(role: SessionRole, target: string, roots: Roots, rules: Ru
       // write/edit——只经 course_plan 事务（整理批 1）。
       return (
         withinAny(target, rules.cycles) ||
+        withinAny(target, rules.planDrafts) ||
         withinAny(target, rules.subjects) ||
         isAnyFile(target, rules.subjectBoard) ||
         isAnyFile(target, rules.profile)

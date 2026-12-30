@@ -384,6 +384,39 @@ describe("sandboxConfigFor — 读了外来资料的一轮只读（#194 2/2）",
   });
 });
 
+describe("sandboxConfigFor — 课草稿目录只给总控（#680）", () => {
+  const domainRole: SessionRole = { kind: "domain", subject: "programming-paradigms" };
+  const everyRole: readonly { name: string; role: SessionRole }[] = [
+    ...ROLES,
+    { name: "domain", role: domainRole },
+  ];
+
+  it("总控的沙盒能写两个草稿目录", () => {
+    const config = sandboxConfigFor(controlRole, roots, canon);
+    expect(sandboxAllowsWrite(config, `${V}/wiki/plans/.drafts/x.json`)).toBe(true);
+    expect(sandboxAllowsWrite(config, `${V}/wiki/plans/.routes/x.json`)).toBe(true);
+    expect(sandboxAllowsWrite(config, `${V}/wiki/plans/x.json`)).toBe(false);
+    expect(sandboxAllowsWrite(config, `${V}/wiki/plans/.other/x.json`)).toBe(false);
+    expect(sandboxAllowsWrite(config, `${V}/wiki/plans/.drafts-x/x.json`)).toBe(false);
+  });
+
+  it("其它角色的沙盒不能写两个草稿目录", () => {
+    for (const { name, role } of everyRole.filter((entry) => entry.name !== "control")) {
+      const config = sandboxConfigFor(role, roots, canon);
+      for (const path of [`${V}/wiki/plans/.drafts/x.json`, `${V}/wiki/plans/.routes/x.json`]) {
+        expect(sandboxAllowsWrite(config, path), `${name}: ${path}`).toBe(false);
+      }
+    }
+  });
+
+  it("readOnly 时总控也不能写两个草稿目录", () => {
+    const config = sandboxConfigFor(controlRole, roots, canon, { readOnly: true });
+    for (const path of [`${V}/wiki/plans/.drafts/x.json`, `${V}/wiki/plans/.routes/x.json`]) {
+      expect(sandboxAllowsWrite(config, path)).toBe(false);
+    }
+  });
+});
+
 describe("sandboxConfigFor — 画布只由学根自己写", () => {
   it("所有角色的 denyWrite 都含 wiki/canvases，bash 写不了", () => {
     const rules = rulePaths(roots, canon);

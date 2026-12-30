@@ -59,6 +59,7 @@ export interface RulePaths {
   cycles: string[];
   /** `wiki/courses`: one plan page per course. */
   courses: string[];
+  planDrafts: string[];
   /** 课程看板 `wiki/_generated/courses.md`。 */
   coursesBoard: string[];
   log: string[];
@@ -97,6 +98,7 @@ export function rulePaths(roots: Roots, canon: CanonFn): RulePaths {
     subjectBoard: all(["wiki/subjects.md"]),
     cycles: all(["wiki/cycles"]),
     courses: all(["wiki/courses"]),
+    planDrafts: all(["wiki/plans/.drafts", "wiki/plans/.routes"]),
     coursesBoard: all(["wiki/_generated/courses.md"]),
     log: all(["wiki/log.md"]),
     index: all(["wiki/index.md"]),

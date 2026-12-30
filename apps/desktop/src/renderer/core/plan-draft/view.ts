@@ -26,7 +26,7 @@ export interface PlanDraftCardView {
   lessonCount: number;
   lessonRows: PlanLessonRow[];
   schedule: (place: PlanDraftPlace) => string;
-  problems: string[];
+  problems: (place: PlanDraftPlace) => string[];
 }
 
 /** `["tue","thu"]` → 「周二、周四」；认不出的原样留着。 */
@@ -49,7 +49,7 @@ function brokenView(slug: string, error: string): PlanDraftCardView {
     lessonCount: 0,
     lessonRows: [],
     schedule: () => "",
-    problems: [],
+    problems: () => [],
   };
 }
 
@@ -95,6 +95,9 @@ export function planDraftCardView(draft: PlanDraft): PlanDraftCardView {
       pages: s.lessonPages(lesson.from, lesson.to),
     })),
     schedule,
-    problems: draft.report.problems,
+    problems: (place) =>
+      place === "now"
+        ? draft.report.problems
+        : draft.report.problems.filter((problem) => !(draft.report.dayProblems ?? []).includes(problem)),
   };
 }

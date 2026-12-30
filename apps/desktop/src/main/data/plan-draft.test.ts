@@ -16,10 +16,10 @@ describe("planDraftArgs", () => {
     ]);
   });
 
-  it("plan.draftAccept passes the slug and today", () => {
+  it("plan.draftAccept passes the slug, --place route, and today", () => {
     expect(
       planDraftArgs(vault, { kind: "plan.draftAccept", slug: "mom", today: "2026-11-30" }),
-    ).toEqual(["accept", vault, "mom", "--today", "2026-11-30", "--json"]);
+    ).toEqual(["accept", vault, "mom", "--place", "route", "--today", "2026-11-30", "--json"]);
   });
 
   it("plan.draftDrop deletes the draft", () => {

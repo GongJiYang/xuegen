@@ -44,6 +44,7 @@ const emptyRules: RulePaths = {
   subjectBoard: [],
   cycles: [],
   courses: [],
+  planDrafts: [],
   coursesBoard: [],
   log: [],
   index: [],

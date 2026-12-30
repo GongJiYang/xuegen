@@ -112,7 +112,7 @@ const CASES: Case[] = [
     name: "plan.draftAccept",
     request: { kind: "plan.draftAccept", slug: "demo", today: TODAY },
     script: "plan-intake/plan-draft.mjs",
-    args: ["accept", VAULT, "demo", "--today", TODAY, "--json"],
+    args: ["accept", VAULT, "demo", "--place", "route", "--today", TODAY, "--json"],
   },
   {
     name: "plan.draftDrop",

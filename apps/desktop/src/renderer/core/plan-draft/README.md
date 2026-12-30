@@ -7,5 +7,5 @@
 - `strings.ts`：这张卡的全部文案（`core/strings.ts` 已到上限，所以单放一份）。
 - `view.ts`：`planDraftCardView`（草稿 → 卡）；三种去处 `route` / `now` / `shelf`，读坏的草稿只出标题与错误。
 - `panel.ts`：给皮肤的 `planDrafts` 字段（`ControlFeedView` 里可选）。
-- `use-plan-drafts.ts`：把草稿列表翻成卡、记住哪张在忙或刚失败；按路线且草稿本来就是路线时
-  直接 `plan.draftAccept`，其余去处代发一句 `⟦xuegen:plan-accept⟧` 交给学根接着做。
+- `use-plan-drafts.ts`：把草稿列表翻成卡、记住哪张在忙或刚失败；选「按路线」就直接
+  `plan.draftAccept`（不管草稿原来放在哪），其余去处代发一句 `⟦xuegen:plan-accept⟧` 交给学根接着做。

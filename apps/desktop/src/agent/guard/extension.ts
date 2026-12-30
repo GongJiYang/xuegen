@@ -31,7 +31,7 @@ import { appendAudit } from "./audit.js";
 import { existsOnDisk, nodePathFacts } from "./facts.js";
 import { canonicalParts, expandTilde, type CanonicalPath, type PathFacts } from "./path.js";
 import { decide, roleLabel, type Decision, type Roots } from "./roles.js";
-import { TAINT_WRITE_TOOLS, taintReason, type Taint } from "./taint.js";
+import { TAINT_WRITE_TOOLS, isPlanDraftWrite, taintReason, type Taint } from "./taint.js";
 import { isToolSearch, isWebTool, webAllowed, webDeniedReason } from "./web-tools.js";
 
 /** What the extension needs from the session it guards. */
@@ -202,7 +202,11 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
       };
 
       const marked = options.taint?.marked ?? null;
-      if (marked !== null && TAINT_WRITE_TOOLS.has(event.toolName)) {
+      if (
+        marked !== null &&
+        TAINT_WRITE_TOOLS.has(event.toolName) &&
+        !isPlanDraftWrite(role, event.toolName, event.input as Record<string, unknown>, options.roots, canon)
+      ) {
         const reason = taintReason(marked);
         appendAudit(auditFile, {
           time: new Date().toISOString(),

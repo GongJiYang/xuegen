@@ -122,6 +122,37 @@ describe("Bear 课程草稿卡：有问题", () => {
   });
 });
 
+describe("Bear 课程草稿卡：上课日撞主攻日", () => {
+  const DAY = "周二是主攻日（离散），会和主项抢时间";
+  const pick = async (title: string): Promise<void> => {
+    const radio = screen.getAllByRole("radio").find((item) => item.textContent?.includes(title));
+    if (radio === undefined) throw new Error(`no radio ${title}`);
+    await userEvent.click(radio);
+  };
+
+  it("只拦「现在就学」：换成按路线或书房就能点，换回来又拦", async () => {
+    const panel = show({ ...SIPser, place: "now", report: { ...SIPser.report, problems: [DAY], dayProblems: [DAY] } });
+    expect(screen.getByText(DAY)).toBeTruthy();
+    expect(screen.getByRole("button", { name: s.acceptNow }).hasAttribute("disabled")).toBe(true);
+    await pick(s.placeShelf);
+    expect(screen.queryByText(DAY)).toBeNull();
+    expect(screen.getByRole("button", { name: s.acceptShelf }).hasAttribute("disabled")).toBe(false);
+    await pick(s.placeNow);
+    expect(screen.getByRole("button", { name: s.acceptNow }).hasAttribute("disabled")).toBe(true);
+    await pick(s.placeRoute("C3"));
+    await userEvent.click(screen.getByRole("button", { name: s.acceptRoute }));
+    expect(panel.onAccept).toHaveBeenCalledWith("sisper", "route");
+  });
+
+  it("还有别的问题时，换去处照样拦，只留那一条", async () => {
+    show({ ...SIPser, place: "now", report: { ...SIPser.report, problems: ["第 4 章没有页码", DAY], dayProblems: [DAY] } });
+    await pick(s.placeShelf);
+    expect(screen.getByText("第 4 章没有页码")).toBeTruthy();
+    expect(screen.queryByText(DAY)).toBeNull();
+    expect(screen.getByRole("button", { name: s.acceptShelf }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
 describe("Bear 课程草稿卡：读坏的卡", () => {
   it("只有错误和「不要了」", () => {
     show({ slug: "broken", error: "JSON 解析失败" });
