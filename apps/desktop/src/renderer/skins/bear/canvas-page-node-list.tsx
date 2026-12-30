@@ -258,7 +258,7 @@ export function CanvasPageNodeList({
             conceptMaterialKind={concepts.materials.get(entry.id)?.kind ?? null}
             conceptSessionFile={concepts.sessions.get(entry.id) ?? null}
             foldInfo={fold?.foldInfos?.get(entry.id)} foldVisible={fold?.visibleIds?.has(entry.id)}
-            onToggleFold={fold?.onToggleFold} onRetryFold={fold?.onRetryFold} onCheckFold={fold?.onCheckFold} onFoldNotify={fold?.onNotify} onMakeCards={fold?.onMakeCards} agentReady={fold?.agentReady}
+            onToggleFold={fold?.onToggleFold} onRetryFold={fold?.onRetryFold} onCheckFold={fold?.onCheckFold} onFoldNotify={fold?.onNotify} onMakeCards={entry.doc.xuegen.kind === "fold" ? fold?.onMakeCards : undefined} agentReady={entry.doc.xuegen.kind === "fold" ? fold?.agentReady : undefined}
             viewOnly={viewOnly}
             sectionConcepts={concepts.sectionConcepts.get(entry.id)}
             onShowConcept={onShowConcept}
