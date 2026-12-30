@@ -60,7 +60,7 @@ const ANY_SESSION_WRITE: readonly (keyof RulePaths)[] = [
  * 与 roles.ts writeAllowed 对应，改一处要改两处。
  */
 const ROLE_WRITE: Record<SessionRole["kind"], readonly (keyof RulePaths)[]> = {
-  control: ["cycles", "subjects", "subjectBoard", "profile"],
+  control: ["cycles", "planDrafts", "subjects", "subjectBoard", "profile"],
   course: ["subjects"],
   domain: [],
   free: ["knowledge"],

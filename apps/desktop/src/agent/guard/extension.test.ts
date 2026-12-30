@@ -774,6 +774,139 @@ describe("createGuardExtension — 读了外来资料的一轮只读（#194 2/2�
     const noSandbox = harness(options({ taint: tainted() }));
     expect(noSandbox.result({ ...failedBash(), isError: false })).toBeUndefined();
   });
+
+  it("tainted 时总控写两个草稿目录照常放行、记审计并改写路径", () => {
+    for (const path of ["wiki/plans/.drafts/x.json", "wiki/plans/.routes/x.json"]) {
+      const guard = harness(options({ taint: tainted() }), { kind: "control" });
+      const event: ToolCallEvent = {
+        type: "tool_call",
+        toolCallId: `draft-${path}`,
+        toolName: "write",
+        input: { path, content: "{}" },
+      };
+      expect(guard.call(event)).toBeUndefined();
+      expect(event.input.path).toBe(`/vault/${path}`);
+      const entry = guard.audit().at(-1);
+      expect(entry?.allow).toBe(true);
+      expect(entry?.tool).toBe("write");
+      expect(entry?.target).toBe(`/vault/${path}`);
+    }
+  });
+
+  it.each(["wiki/shelf/x.md", "wiki/plans/x.json", "wiki/plans/.drafts/../../courses/x.md"])(
+    "tainted 时总控写 %s 照旧被拦",
+    (path) => {
+      const guard = harness(options({ taint: tainted() }), { kind: "control" });
+      const event: ToolCallEvent = {
+        type: "tool_call",
+        toolCallId: `blocked-${path}`,
+        toolName: "write",
+        input: { path, content: "x" },
+      };
+      const verdict = guard.call(event) as { block?: boolean; reason?: string } | undefined;
+      expect(verdict?.block).toBe(true);
+      expect(verdict?.reason).toBe(taintReason(marked));
+      expect(guard.audit().at(-1)?.allow).toBe(false);
+    },
+  );
+
+  it("tainted 时经草稿目录里指向 wiki/courses 的符号链接写照旧被拦", () => {
+    const facts: PathFacts = {
+      realpath(path) {
+        if (path === "/vault/wiki/plans/.drafts/link/x.json") return "/vault/wiki/courses/x.json";
+        const error = new Error(`ENOENT: ${path}`) as NodeJS.ErrnoException;
+        error.code = "ENOENT";
+        throw error;
+      },
+      caseInsensitive: () => true,
+    };
+    const guard = harness(options({ taint: tainted(), facts }), { kind: "control" });
+    const event: ToolCallEvent = {
+      type: "tool_call",
+      toolCallId: "draft-link",
+      toolName: "write",
+      input: { path: "wiki/plans/.drafts/link/x.json", content: "x" },
+    };
+    const verdict = guard.call(event) as { block?: boolean; reason?: string } | undefined;
+    expect(verdict?.block).toBe(true);
+    expect(verdict?.reason).toBe(taintReason(marked));
+  });
+
+  it("tainted 时课程和自由会话写草稿目录照样被拦", () => {
+    for (const role of [
+      { kind: "course", slug: "ctm" },
+      { kind: "free" },
+    ] satisfies SessionRole[]) {
+      const guard = harness(options({ taint: tainted() }), role);
+      for (const path of ["wiki/plans/.drafts/x.json", "wiki/plans/.routes/x.json"]) {
+        const event: ToolCallEvent = {
+          type: "tool_call",
+          toolCallId: `denied-${role.kind}-${path}`,
+          toolName: "write",
+          input: { path, content: "x" },
+        };
+        const verdict = guard.call(event) as { block?: boolean; reason?: string } | undefined;
+        expect(verdict?.block, `${role.kind}: ${path}`).toBe(true);
+        expect(verdict?.reason, `${role.kind}: ${path}`).toBe(taintReason(marked));
+      }
+    }
+  });
+
+  it("tainted 时写完草稿，同一轮 course_plan 和写别处照旧被拦", () => {
+    const taint = tainted();
+    const guard = harness(options({ taint }), { kind: "control" });
+    const draft: ToolCallEvent = {
+      type: "tool_call",
+      toolCallId: "draft-allow",
+      toolName: "write",
+      input: { path: "wiki/plans/.drafts/x.json", content: "{}" },
+    };
+    expect(guard.call(draft)).toBeUndefined();
+    const plan: ToolCallEvent = {
+      type: "tool_call",
+      toolCallId: "plan-denied",
+      toolName: "course_plan",
+      input: { action: "stage", slug: "ctm" },
+    };
+    const planVerdict = guard.call(plan) as { block?: boolean; reason?: string } | undefined;
+    expect(planVerdict?.block).toBe(true);
+    expect(planVerdict?.reason).toBe(taintReason(marked));
+    expect(taint.marked).toBe(marked);
+    const shelf: ToolCallEvent = {
+      type: "tool_call",
+      toolCallId: "shelf-denied",
+      toolName: "write",
+      input: { path: "wiki/shelf/x.md", content: "x" },
+    };
+    const shelfVerdict = guard.call(shelf) as { block?: boolean; reason?: string } | undefined;
+    expect(shelfVerdict?.block).toBe(true);
+    expect(shelfVerdict?.reason).toBe(taintReason(marked));
+    expect(guard.audit().at(-1)?.allow).toBe(false);
+  });
+
+  it("tainted 时 canon 抛错当作放行条件不成立，照旧按外来资料拦", () => {
+    const guard = harness(
+      options({
+        taint: tainted(),
+        facts: {
+          realpath() {
+            throw new Error("boom");
+          },
+          caseInsensitive: () => false,
+        },
+      }),
+      { kind: "control" },
+    );
+    const event: ToolCallEvent = {
+      type: "tool_call",
+      toolCallId: "draft-canon-error",
+      toolName: "write",
+      input: { path: "wiki/plans/.drafts/x.json", content: "{}" },
+    };
+    const verdict = guard.call(event) as { block?: boolean; reason?: string } | undefined;
+    expect(verdict?.block).toBe(true);
+    expect(verdict?.reason).toBe(taintReason(marked));
+  });
 });
 
 describe("createGuardExtension — 联网工具只给总控、问答与自由会话（#323 #381）", () => {

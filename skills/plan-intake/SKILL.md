@@ -37,7 +37,7 @@ description: 给一本书、一门课（课表、视频课链接）或一份大�
 
 ## 第 3 步：写草稿、出卡
 
-1. 写 `wiki/plans/.drafts/<slug>.json`（slug 用 kebab-case，如 `sipser-toc`），字段见 `plan-draft.mjs` 文件头。只用写文件工具写这一个文件。
+1. 写 `wiki/plans/.drafts/<slug>.json`（slug 用 kebab-case，如 `sipser-toc`），字段见 `plan-draft.mjs` 文件头。只用写文件工具写这一个文件。草稿写不进去就停下，把原因告诉用户；不要跳过草稿卡直接建课。
 2. `node "$D" show "<库根>" <slug> --json`：看 `report.problems`。
    - 「没有目录」→ 补 `toc` 或 `lessons` 再跑。
    - 「截止前只有 N 周」→ 不删课、不略读，回复里给两个选择：加上课日 / 推迟截止；用户明说某几章不学，才写进 `gaps`。

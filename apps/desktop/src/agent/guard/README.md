@@ -12,8 +12,9 @@
   - 读：**递归工具（`grep` / `find`）多一条祖先拒绝**。它们会走遍 path 下的整个子树，所以搜索根落在某个凭据目录（或 `<home>`）的祖先里时也拒（`grep ~`、`find /`、`grep ~/.config`、`grep ~/Library`），原因写明这个目录里含凭据目录 X、请缩小搜索范围。`read` 与不递归的 `ls`（Pi 的 `ls` 只列一层，没有递归参数）不受此限，`ls ~` 放行。
   - 写：先过硬性拒绝（`.git`、`.jj`、程序目录、`<home>`、`wiki/prompts/**` 与库根 `AGENTS.md`、库根本身、`raw/`）；然后剪藏目录只许新增（`write` 到不存在的路径放行，覆盖与 `edit` 一律拒绝）；最后按角色清单。
   - **库优先于「临时目录 / 工作区可写」**（11-09 真机验收返修）：目标在库内（`within(target, roots.vault)`）时只按库的规则判，工作区与临时目录的放行只适用于库外；工作区落在库里时同理。库可能整个放在临时目录下（测试库、备份、`~/.xuegen` 之外的自选位置），若先看 `rules.tmp`，库里的每一条规则都会被一句「临时目录可写」盖掉。判定函数在 `vault-paths.ts`：`isInVault` / `isOutsideVaultScratch`；`roles.ts` 与 `bash.ts` 共用同一对谓词，不各写一份。
-  - 角色清单：总控写意图页（`profile.md`、`subjects*`、`cycles/`），课程页与看板只经 `course_plan` 计划事务（整理批 1）；课程写本科目页（讲解偏好），课程页与概念页只经 `course_close` 收课写入（阶段 3，见「专用工具」）；自由写 `knowledge/`。所有角色都能写工作区、`/private/tmp`、`log.md`、`index.md`、书房、闪卡、来源登记（含论文页）、分析与实体页（这些出自任何会话都能跑的工作流）。
+  - 角色清单：总控写意图页（`profile.md`、`subjects*`、`cycles/`）与两个草稿目录（`wiki/plans/.drafts`、`wiki/plans/.routes`，`wiki/plans` 本身不放开），课程页与看板只经 `course_plan` 计划事务（整理批 1）；课程写本科目页（讲解偏好），课程页与概念页只经 `course_close` 收课写入（阶段 3，见「专用工具」）；自由写 `knowledge/`。所有角色都能写工作区、`/private/tmp`、`log.md`、`index.md`、书房、闪卡、来源登记（含论文页）、分析与实体页（这些出自任何会话都能跑的工作流）。
   - 日历笔记 `wiki/calendar/**` 任何角色都不直接写（只经 `calendar.mjs`，原子写入且正文为空时删文件）。
+  - `skill-writes.test.ts` 的表里带角色名单的条目，表示技能文字写了要写、但只有这些会话能写。
   - 画布 `wiki/canvases/**` 任何角色用 write / edit 直接写都拒，理由「画布只由学根自己写，请别手写文件。」；bash 侧由沙盒 `denyWrite` 的 `canvases` 挡住；读取不受限。
   - bash：只拦能在命令文本上确定的三类——命令里出现凭据路径、递归删除（`rm -r` / `-rf` / `-fr` / `-Rf` / `--recursive`）的目标不在工作区或 `/private/tmp`（同样库优先：目标在库内时即使也在临时目录里也拒）、非 `course-state.mjs` 的 `chmod`/`chflags` 课程页。其余放行并审计；放行后命令改写进阶段 4a 的系统沙盒（`../sandbox/`）执行——写受保护位置、读凭据、连外网由操作系统拦下。
 - `session-role.ts`：纯函数 `roleFromHints` + `inferSessionRole`。从会话文件开头的 `⟦xuegen:open|slug|…⟧` 标记、`desktop.json` 的记忆映射、旧式开课文本推出角色，推不出按 `free`。
@@ -36,7 +37,7 @@
 
 `untrusted.ts` 把 `book_pages`、`mcp__fetch__*` / `mcp__arxiv__*` / 其它 `mcp__*`、`raw/` 与 `clippings/` 下的 `read` 与 `grep`，以及碰外来资料的 bash 结果当外来资料。bash 按 `|` / `;` / `&&` / `||` / 换行分段，每段取程序名（跳过 `env X=Y` / `sudo` / `command` 前缀）：网络命令（`curl` / `wget` / `ssh` / `git clone` 等，或命令里有 `http://` / `https://`）、读文档格式的程序（`pdftotext` / `mutool` / `unzip` / `tar` 等）、命令里带 `raw/` 或 `clippings/` 路径（每段都只是 `ls` / `stat` / `find` 等列目录或看元数据时除外）、解释器碰 `raw/` / `clippings/` / `.pdf` / `.epub` / `.docx` / `http` 都算（规则在 `outside-command.ts`）。读到时就把它写进这一轮的 `taint.marked`（`session.ts` 里一份 `createTaint()`，untrusted 与 guard 共用）；`agent_start` 时清空，所以只影响读到资料的那一轮。判断用改写前的原命令（guard 按 toolCallId 记在 `taint.commands`），因为沙盒参数里本来就有 `raw/` 路径（#595）。
 
-tainted 时 guard 拒 `taint.ts` 的 `TAINT_WRITE_TOOLS`（`write`、`edit`、`course_close`、`course_plan`、`cycle_open`、`calendar_write`），原因让模型先用 `ask_user` 问用户，用户确认后下一轮再写。后台补写会话不装 `book_pages`，但读了 `raw/` / `clippings/` 等外来资料后 `course_close` 同样被拒；后台没有人可问，canvas-finish 给用户的原因显示为「写的时候读了外来资料，按安全规则没有写库」。
+tainted 时 guard 拒 `taint.ts` 的 `TAINT_WRITE_TOOLS`（`write`、`edit`、`course_close`、`course_plan`、`cycle_open`、`calendar_write`），原因让模型先用 `ask_user` 问用户，用户确认后下一轮再写。例外是总控用 `write` / `edit` 写 `wiki/plans/.drafts`、`wiki/plans/.routes` 两个草稿目录：角色是 `control`、工具是 `write` / `edit`、`path` 非空且规范化后在 `planDrafts` 里四条都满足才跳过这一道拦截，之后照常走 `decide`、审计与路径改写（`taint.ts` 的 `isPlanDraftWrite`）；`taint.marked` 不清空，写完草稿同一轮的 `course_plan` 和写别处照旧被拒，bash 仍是只读沙盒。后台补写会话不装 `book_pages`，但读了 `raw/` / `clippings/` 等外来资料后 `course_close` 同样被拒；后台没有人可问，canvas-finish 给用户的原因显示为「写的时候读了外来资料，按安全规则没有写库」。
 
 bash 不拦：`wrap` 收到 `{ readOnly: true }`，沙盒只留工作区与临时目录可写、库内一律只读；失败的 bash 结果在沙盒说明之后（没接沙盒时直接在文字末尾）再接一段 `taintReason`，模型才知道「Operation not permitted」是这一轮只读造成的、该先问用户。
 
