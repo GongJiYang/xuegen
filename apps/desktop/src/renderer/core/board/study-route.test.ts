@@ -59,7 +59,7 @@ describe("studyRouteOf", () => {
     });
   });
 
-  it("没给课次时用 currentLessonOf 算，算不出走旧上课", () => {
+  it("没给课次时用 currentLessonOf 算，算不出打开画布", () => {
     expect(studyRouteOf(input())).toEqual({
       kind: "canvas",
       subjectId: "discrete-math",
@@ -68,28 +68,51 @@ describe("studyRouteOf", () => {
     });
     expect(
       studyRouteOf(input({ courseToday: { math: course("math", { defaultLesson: null }) } })),
-    ).toEqual({ kind: "old", lessonId: null });
+    ).toEqual({ kind: "open", subjectId: "discrete-math", loading: false });
   });
 
-  it("没有对应的科目就走旧上课", () => {
+  it("没有对应的科目就走旧上课，不标记已打开", () => {
     expect(studyRouteOf(input({ lesson: "D9", domains: null }))).toEqual({
       kind: "old",
       lessonId: "D9",
+      opened: false,
     });
     expect(
       studyRouteOf(input({ lesson: "D9", domains: { domains: [{ id: "other", title: "别的科" }] } })),
-    ).toEqual({ kind: "old", lessonId: "D9" });
+    ).toEqual({ kind: "old", lessonId: "D9", opened: false });
   });
 
-  it("停用、没有排期、学完的课次都走旧上课", () => {
+  it("课程数据还没读出来时打开画布并标记加载中", () => {
+    expect(studyRouteOf(input({ lesson: "D9", courseToday: null }))).toEqual({
+      kind: "open",
+      subjectId: "discrete-math",
+      loading: true,
+    });
+    expect(studyRouteOf(input({ lesson: "D9", courseToday: undefined }))).toEqual({
+      kind: "open",
+      subjectId: "discrete-math",
+      loading: true,
+    });
+  });
+
+  it("停用的课走旧上课", () => {
     expect(
       studyRouteOf(input({ lesson: "D9", courseToday: { math: course("math", { archived: true }) } })),
-    ).toEqual({ kind: "old", lessonId: "D9" });
+    ).toEqual({ kind: "old", lessonId: "D9", opened: false });
+  });
+
+  it("没有排期或课程数据里没有这门课时打开画布", () => {
     expect(
       studyRouteOf(
         input({ lesson: "D9", courseToday: { math: course("math", { hasSchedule: false }) } }),
       ),
-    ).toEqual({ kind: "old", lessonId: "D9" });
+    ).toEqual({ kind: "open", subjectId: "discrete-math", loading: false });
+    expect(
+      studyRouteOf(input({ lesson: "D9", courseToday: { other: course("other") } })),
+    ).toEqual({ kind: "open", subjectId: "discrete-math", loading: false });
+  });
+
+  it("学完的课次走旧上课，不标记已打开", () => {
     expect(
       studyRouteOf(
         input({
@@ -97,16 +120,17 @@ describe("studyRouteOf", () => {
           courseToday: { math: course("math", { doneLessons: ["D9"] }) },
         }),
       ),
-    ).toEqual({ kind: "old", lessonId: "D9" });
+    ).toEqual({ kind: "old", lessonId: "D9", opened: false });
   });
 
-  it("今天已经在旧的上课里开过、还没学完的课次走旧上课；画布也在学同一节时去画布", () => {
+  it("今天已经在旧的上课里开过、还没学完的课次走旧上课并标记已打开；画布也在学同一节时去画布", () => {
     const opened = {
       math: { day: TODAY, lessons: { D8: "/sessions/d8.jsonl" } },
     };
     expect(studyRouteOf(input({ lesson: "D8", courseLessonSessions: opened }))).toEqual({
       kind: "old",
       lessonId: "D8",
+      opened: true,
     });
     expect(
       studyRouteOf(
@@ -149,7 +173,7 @@ describe("studyRouteOf", () => {
           canvasLearning: { course: "math", lesson: "D9", topic: "主题 D9" },
         }),
       ),
-    ).toEqual({ kind: "old", lessonId: "D9" });
+    ).toEqual({ kind: "old", lessonId: "D9", opened: false });
   });
 
   it("一科两门课、L03 / 第 3 讲这类课次编号都认", () => {

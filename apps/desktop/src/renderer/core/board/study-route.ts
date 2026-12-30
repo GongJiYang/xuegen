@@ -18,12 +18,15 @@ export interface StudyRouteInput {
 }
 
 export type StudyRoute =
-  | { kind: "old"; lessonId: string | null }
+  | { kind: "old"; lessonId: string | null; opened: boolean }
+  | { kind: "open"; subjectId: string; loading: boolean }
   | { kind: "canvas"; subjectId: string; lessonId: string; studying: boolean };
 
 export const studyRouteStrings = {
   study: "学这节 →",
   again: "接着学 →",
+  open: "打开画布 →",
+  finishOld: "接着上完 →",
   lessonGroupNote: "在画布上讲",
   subjectContinue: (lessonId: string): string => `学 ${lessonId} →`,
   subjectContinueAgain: (lessonId: string): string => `接着学 ${lessonId} →`,
@@ -39,20 +42,26 @@ export function studyRouteOf(input: StudyRouteInput): StudyRoute {
     courseToday: input.courseToday,
   });
   const lessonId = input.lesson ?? current?.id ?? null;
-  if (lessonId === null) return { kind: "old", lessonId: null };
   const subject = subjectFor(input.slug, input.courseName, input.domains ?? null);
-  if (subject === null) return { kind: "old", lessonId };
-  const course = input.courseToday?.[input.slug];
-  if (course === undefined || course.archived || !course.hasSchedule) {
-    return { kind: "old", lessonId };
+  if (subject === null) return { kind: "old", lessonId, opened: false };
+  if (input.courseToday === null || input.courseToday === undefined) {
+    return { kind: "open", subjectId: subject.id, loading: true };
   }
+  const course = input.courseToday[input.slug];
+  if (course !== undefined && course.archived) {
+    return { kind: "old", lessonId, opened: false };
+  }
+  if (course === undefined || !course.hasSchedule) {
+    return { kind: "open", subjectId: subject.id, loading: false };
+  }
+  if (lessonId === null) return { kind: "open", subjectId: subject.id, loading: false };
   if (lessonDoneOf(input.courseToday, input.slug, lessonId) === true) {
-    return { kind: "old", lessonId };
+    return { kind: "old", lessonId, opened: false };
   }
   const studying =
     input.canvasLearning?.course === input.slug && input.canvasLearning.lesson === lessonId;
   const openedToday =
     sessions !== undefined && lessonSessionOf(sessions, input.slug, input.today, lessonId) !== null;
-  if (openedToday && !studying) return { kind: "old", lessonId };
+  if (openedToday && !studying) return { kind: "old", lessonId, opened: true };
   return { kind: "canvas", subjectId: subject.id, lessonId, studying };
 }
