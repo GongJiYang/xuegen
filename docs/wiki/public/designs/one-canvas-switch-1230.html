@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>只留一种画布：切换时的四处补充</title>
+<style>:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-4:#e8e8e7;--gray-6:#e6e6e4;--rule:#d9d9d6;--gray-8:#bcbcb8;--soft:#63635f;--ink:#1f2124;--card:#fff;--pane:#fff;--shell:#ebebe8;--accent-3:#e9f4fe;--accent-9:#1aa3ff;--accent-11:#0a65a0;--done:#2f7a50;--danger:#b3261e;--s1:#2a78d6;--s2:#1baf7a;--s3:#eda100;--shadow-2:0 8px 24px rgb(0 0 0/.12);--shadow-3:0 16px 40px -12px rgb(0 0 0/.35);color-scheme:light}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-4:#2a2a29;--gray-6:#2e2e2c;--rule:#3e3e3b;--gray-8:#62625f;--soft:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--pane:#1e1f20;--shell:#131314;--accent-3:#0f2a3d;--accent-11:#6cc3ff;--done:#6cc092;--danger:#f2766b;--s1:#3987e5;--s2:#199e70;--s3:#c98500;--shadow-2:0 8px 24px rgb(0 0 0/.45);--shadow-3:0 16px 40px -12px rgb(0 0 0/.7);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1472px;padding:24px 16px 48px;background:var(--gray-1);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:32px 0 8px}p{margin:0 0 12px}.lead,li{max-width:64em}li{margin-bottom:8px}ul,ol{padding-left:20px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}button:focus-visible,#cv:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}button:disabled{cursor:default}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;max-width:1160px}td,th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--gray-6)}
+.sb{flex:none;width:260px;padding:16px 8px;font-size:13px;overflow:hidden}.sb.nar{width:76px;padding:16px 18px}
+.sb small{display:flex;justify-content:space-between;padding:16px 8px 4px;font-size:13px;line-height:20px;color:var(--soft)}
+.sb button,.sb .r{display:flex;gap:8px;align-items:center;width:100%;height:32px;padding:0 8px;border-radius:8px;text-align:left;overflow:hidden}.sb button:hover{background:var(--gray-4)}.sb .on{background:var(--gray-4)}
+.sb .k{padding-left:32px;font-size:12px;height:28px}.sb .t{flex:1;overflow:hidden;text-overflow:ellipsis}.sb .d{color:var(--soft)}.sb .g{color:var(--accent-11);font-weight:500}.sb i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}.sb.nar button{width:40px;justify-content:center;margin-bottom:8px;background:var(--gray-4);font-weight:600}.sb.nar .on{outline:1px solid var(--gray-8)}
+.gh,.pri,.sec{flex:none;height:28px;padding:0 10px;border-radius:8px;font-size:13px;line-height:20px}.gh{color:var(--soft)}.gh:hover,.sec:hover{background:var(--gray-3);color:var(--ink)}.sec{border:1px solid var(--rule);background:var(--card)}.pri{background:var(--accent-11);color:var(--card);font-weight:600}.pri:hover{filter:brightness(1.1)}.pri:disabled{background:var(--gray-3);color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;max-width:1160px}.two figure{margin:0}.two figcaption{color:var(--soft);margin-bottom:4px}.two .sb{width:260px;border-radius:16px;background:var(--shell);padding:8px}.tc{padding:12px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--card);max-width:480px}.tc div{display:flex;align-items:center;gap:12px;padding:6px 0}.tc span{flex:1}
+.opt{margin-bottom:8px}.opt b{font-weight:600}.tag{margin-left:8px;color:var(--accent-11);font-weight:500}
+.two figcaption{min-height:20px;margin-bottom:8px}.two .sb{overflow:visible}
+.pane{padding:16px 20px;border:1px solid var(--rule);border-radius:12px;background:var(--pane)}
+.ln1{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--gray-6)}.ln1:last-child{border:0}.ln1 .t{flex:1;min-width:0}.ln1 .d,.d{color:var(--soft)}
+.note{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;background:var(--gray-3);font-size:13px}.note .t{flex:1}
+.lk{color:var(--accent-11);font-size:13px;font-weight:500}.lk:hover{text-decoration:underline}
+.say{max-width:42em;margin-top:8px}#sw{position:absolute;right:24px;top:24px}
+.card{margin-top:12px;padding:12px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--card)}.card p{margin:4px 0 0}
+.kids[hidden],.old[hidden]{display:none}.chev{display:inline-block;width:12px}
+</style></head><body>
+<button class="sec" id="sw" type="button">深色</button>
+<h1>只留一种画布：切换时的四处补充</h1>
+<p class="lead">总稿 12-28 已批准。做第 4 步「切换」时，有四处总稿没画到，这里补上。每处标了推荐的做法。例子里的课次和日期是示意。</p>
+
+<h2>① 「以前的上课对话」点开是什么样</h2>
+<div class="two">
+<figure><figcaption>A 就地展开<span class="tag">推荐</span></figcaption>
+<div class="sb"><button><span class="t"><span class="chev">⌄</span> 离散数学</span><i title="今天有课"></i></button>
+<button class="k d" id="oldh" aria-expanded="true"><span class="chev">⌄</span>以前的上课对话 9</button>
+<div class="kids" id="kids"><button class="k">D9 <span class="d">12-18</span><span class="t">数学归纳法</span></button><button class="k">D8 <span class="d">12-16</span><span class="t">显式通项、求和记号</span></button><button class="k">D7 <span class="d">12-14</span><span class="t">分情况证明、反证与逆否</span></button><div id="rest" hidden><button class="k">D6 <span class="d">12-11</span><span class="t">直接证明</span></button><button class="k">D5 <span class="d">12-09</span><span class="t">嵌套量词</span></button><button class="k">D4 <span class="d">12-07</span><span class="t">谓词与量词</span></button><button class="k">D3 <span class="d">12-04</span><span class="t">逻辑等价</span></button><button class="k">D2 <span class="d">12-02</span><span class="t">命题逻辑</span></button><button class="k"><span class="d">12-01</span><span class="t">离散数学</span></button></div><button class="k d" id="more">更早 6 个</button></div>
+<button><span class="t"><span class="chev">›</span> 数据结构与算法</span></button></div>
+<p class="say">平时收着，只占一行。点开先列最近 3 个，再点「更早」看全部。认不出课号的只写日期和课名，也排在这里，不再进「其他」。可以点着试。</p></figure>
+<figure><figcaption>B 在右边打开一页列表</figcaption>
+<div class="pane"><b>离散数学 · 以前的上课对话</b>
+<div class="ln1"><span>D9</span><span class="d">12-18</span><span class="t">数学归纳法</span></div>
+<div class="ln1"><span>D8</span><span class="d">12-16</span><span class="t">显式通项、求和记号</span></div>
+<div class="ln1"><span>D7</span><span class="d">12-14</span><span class="t">分情况证明、反证与逆否</span></div></div>
+<p class="say">标题能写全，但要多一个页面，看完还要再返回。</p></figure></div>
+
+<h2>② 学完的课，按钮去哪</h2>
+<p class="lead">总控今日卡、计划本里，今天学完的课现在写「回到这节课 →」，点了回到旧对话。</p>
+<div class="two">
+<figure><figcaption>A 改成「看这节 →」<span class="tag">推荐</span></figcaption>
+<div class="pane"><div class="ln1"><span class="t"><b>离散 D10</b> · 强归纳与良序原理 <span class="d">✓ 学完了</span></span><button class="sec" type="button">看这节 →</button></div></div>
+<p class="say">在画布上学的：打开画布，停在「D10 学的」那张卡。在旧对话里上的：打开那次对话。两处都没有：不显示按钮。</p></figure>
+<figure><figcaption>B 学完就不放按钮</figcaption>
+<div class="pane"><div class="ln1"><span class="t"><b>离散 D10</b> · 强归纳与良序原理 <span class="d">✓ 学完了</span></span></div></div>
+<p class="say">更干净，但想回看得自己去画布上找。</p></figure></div>
+
+<h2>③ 没有排期的课，按钮写什么</h2>
+<p class="lead">有的课还没排出一节一节的课次。现在也能点「开课」，进旧对话。切换后没有「这节」可学。</p>
+<div class="two">
+<figure><figcaption>A 写「打开画布 →」<span class="tag">推荐</span></figcaption>
+<div class="pane"><div class="ln1"><span class="t"><b>编程语言与编程范式</b> <span class="d">还没有排期</span></span><button class="sec" type="button">打开画布 →</button></div></div>
+<p class="say">打开这科的画布，顶上没有「下一节」那一行。想学哪里，在课本里点那一小节的「讲这节」。要排课，照旧去总控说。</p></figure>
+<figure><figcaption>B 写「去排课 →」</figcaption>
+<div class="pane"><div class="ln1"><span class="t"><b>编程语言与编程范式</b> <span class="d">还没有排期</span></span><button class="sec" type="button">去排课 →</button></div></div>
+<p class="say">打开总控，把「给这门课排课」填进输入框，由你发送。适合想先排好再学的时候，但只想翻翻书就多绕一步。</p></figure></div>
+
+<h2>④ 旧对话打开以后</h2>
+<div class="two">
+<figure><figcaption>A 一律按对话看<span class="tag">推荐</span></figcaption>
+<div class="pane"><div class="note"><span class="t">这是 12-16 的「离散数学」对话，只留着看。</span><button class="lk" type="button">去画布 →</button></div>
+<div class="card"><b>§5.1 显式通项</b><p class="d">讲解卡照原样排在对话里，往下滚着看。</p></div></div>
+<p class="say">顶上的「开今天的课 →」换成「去画布 →」。设定里的「上课视图」一起去掉，不用再选对话式还是画布。旧的上课画布上手写过的笔记还存着，但在对话里看不到。</p></figure>
+<figure><figcaption>B 用旧的上课画布打开</figcaption>
+<div class="pane"><div class="note"><span class="t">这是 12-16 的「离散数学」对话，只留着看。</span><button class="lk" type="button">去画布 →</button></div>
+<div class="two" style="gap:12px;grid-template-columns:1fr 1fr"><div class="card"><b>§5.1 显式通项</b><p class="d">讲解卡</p></div><div class="card"><b>笔记</b><p class="d">贴在卡旁边</p></div></div></div>
+<p class="say">有讲解卡的旧课仍显示成画布，笔记看得到。代价是又有两种画布，第 5 步也删不掉那部分旧代码。</p></figure></div>
+<div class="two" style="margin-top:24px"><figure><figcaption>两种都一样：正上到一半的旧课</figcaption>
+<div class="pane"><div class="ln1"><span class="t"><b>离散 D10</b> · 强归纳与良序原理 <span class="d">在旧对话里上了一半</span></span><button class="sec" type="button">接着上完 →</button></div></div>
+<p class="say">总稿已定：在旧对话里照旧上完、照旧「下课」。只有这种课还看得到「下课」。</p></figure></div>
+<script>
+const q=i=>document.getElementById(i);
+q('sw').onclick=()=>{const d=document.documentElement.toggleAttribute('data-dark');q('sw').textContent=d?'浅色':'深色'};
+q('oldh').onclick=()=>{const k=q('kids');k.hidden=!k.hidden;q('oldh').setAttribute('aria-expanded',!k.hidden);q('oldh').firstChild.textContent=k.hidden?'›':'⌄'};
+q('more').onclick=()=>{const r=q('rest');r.hidden=!r.hidden;q('more').textContent=r.hidden?'更早 6 个':'收起'};
+</script></body></html>
