@@ -210,7 +210,7 @@ test("feedback：加一行写在结尾截图之前，正文其余逐字节不变
   }
 });
 
-test("feedback：已有反馈行替换；内容没变返回 changed:false 不提交、不留暂存", async () => {
+jjTest("feedback：已有反馈行替换；内容没变返回 changed:false 不提交、不留暂存", async () => {
   const id = "2026-12-29-01";
   const initial = formalRecord(id, ["- 反馈：量 偏少 · 难度 轻松"]);
   const fixture = await makeVault({ record: initial });
