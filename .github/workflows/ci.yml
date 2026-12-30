@@ -7,12 +7,20 @@ on:
 jobs:
   root:
     runs-on: ubuntu-latest
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - name: 装 jj（库的提交和撤销测试要用）
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jj.tgz" https://github.com/jj-vcs/jj/releases/download/v0.48.0/jj-v0.48.0-x86_64-unknown-linux-musl.tar.gz
+          echo "8b9f6a597d9c06a6e12cc4462438ce0b19c8bf493344423f8d66a099601ffd2e  $RUNNER_TEMP/jj.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/jj" && tar -xzf "$RUNNER_TEMP/jj.tgz" -C "$RUNNER_TEMP/jj" ./jj
+          echo "$RUNNER_TEMP/jj" >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm test
       - run: npm run lint:skills
@@ -31,6 +39,13 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
+      - name: 装 jj（库的提交和撤销测试要用）
+        working-directory: .
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jj.tgz" https://github.com/jj-vcs/jj/releases/download/v0.48.0/jj-v0.48.0-x86_64-unknown-linux-musl.tar.gz
+          echo "8b9f6a597d9c06a6e12cc4462438ce0b19c8bf493344423f8d66a099601ffd2e  $RUNNER_TEMP/jj.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/jj" && tar -xzf "$RUNNER_TEMP/jj.tgz" -C "$RUNNER_TEMP/jj" ./jj
+          echo "$RUNNER_TEMP/jj" >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint

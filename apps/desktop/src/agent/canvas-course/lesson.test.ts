@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyCanvasDoc, type CanvasDoc, type CanvasPatch } from "../../shared/canvas-doc.js";
 import type { ShelfOverview } from "../../shared/shelf-overview.js";
 import type { SubjectOutline } from "../../shared/subject-outline.js";
+import { materialOf } from "../canvas/nodes.js";
 import { startLesson, type LessonDeps } from "./lesson.js";
 
 const NOW = "2026-12-22T10:00:00.000Z";
@@ -163,6 +164,7 @@ function depsOf(doc: CanvasDoc, patches: CanvasPatch[]): LessonDeps {
     removeCanvas: () => undefined,
     readConceptPage: () => "",
     findShelfFile: () => null,
+    readShelfPageOffset: () => undefined,
     newId: (prefix) => `${prefix}1`,
     loadOutline: async () => outline(),
   };
@@ -190,6 +192,48 @@ describe("startLesson patch shape", () => {
     expect(patches[0]?.lessons?.["orbits/D9"]?.teach?.cards).toEqual(["c1", "c2"]);
   });
 
+  it("keeps finish when the lesson entry is rewritten", async () => {
+    const doc = docWithLearning();
+    const entry = doc.xuegen.lessons!["orbits/D9"]!;
+    const finish = {
+      record: "2026-12-20-01",
+      at: "2026-12-20T09:00:00.000Z",
+      undoable: true,
+      error: "学根中途关掉了",
+    };
+    doc.xuegen.lessons!["orbits/D9"] = {
+      ...entry,
+      courseTitle: "旧课名",
+      sections: [],
+      missing: ["§5.2", "§5.3"],
+      finish,
+    };
+    const patches: CanvasPatch[] = [];
+    await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      depsOf(doc, patches),
+    );
+    expect(patches[0]?.lessons?.["orbits/D9"]?.finish).toEqual(finish);
+  });
+
+  it("clears a partial finish when the lesson starts again", async () => {
+    const doc = docWithLearning();
+    const entry = doc.xuegen.lessons!["orbits/D9"]!;
+    const finish = {
+      record: "2026-12-20-01",
+      at: "2026-12-20T09:00:00.000Z",
+      undoable: true,
+      partial: true as const,
+    };
+    doc.xuegen.lessons!["orbits/D9"] = { ...entry, finish };
+    const patches: CanvasPatch[] = [];
+    await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      depsOf(doc, patches),
+    );
+    expect(patches[0]?.lessons?.["orbits/D9"]?.finish).toBeUndefined();
+  });
+
   it("only patches learning when the lesson entry is unchanged", async () => {
     const patches: CanvasPatch[] = [];
     const result = await startLesson(
@@ -209,5 +253,71 @@ describe("startLesson patch shape", () => {
       depsOf(doc, patches),
     );
     expect(patches).toEqual([]);
+  });
+
+  it("skips non-body sections when starting a lesson", async () => {
+    const doc = docWithLearning();
+    const materialNode = doc.nodes.find((node) => node.xuegen.kind === "material");
+    const material = materialNode === undefined ? null : materialOf(materialNode);
+    if (material !== null) {
+      material.sections = [
+        { id: "s0", level: 1, title: "Preface", from: 41, to: 50 },
+        ...material.sections,
+      ];
+    }
+    const data = outline();
+    const course = data.courses[0]!;
+    course.overview = {
+      ...course.overview!,
+      sections: [
+        {
+          index: 0,
+          title: "Preface",
+          from: 1,
+          to: 10,
+          lessons: [
+            {
+              course: "orbits",
+              id: "D9",
+              date: "2026-12-20",
+              plannedDate: "2026-12-20",
+              done: false,
+              skim: false,
+            },
+          ],
+          afterReads: [],
+          blocks: { total: 0, read: 0, first: null, last: null, today: null },
+        },
+        ...course.overview!.sections,
+      ],
+      toc: [
+        { label: "Preface", title: "", from: 1, to: 10, sections: [] },
+        ...course.overview!.toc,
+      ],
+    };
+    const patches: CanvasPatch[] = [];
+    const deps = depsOf(doc, patches);
+    deps.loadOutline = async () => data;
+    const result = await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      deps,
+    );
+    expect(result.sections.map((item) => item.label)).toEqual(["§5.2", "§5.3"]);
+    expect(result.missing).toEqual([]);
+  });
+  it("starts the lesson and clears free in the same patch", async () => {
+    const doc = docWithLearning();
+    doc.xuegen.free = {
+      material: "m1",
+      section: "s3",
+      label: "§5.3 Moons",
+      at: "2026-12-22T09:00:00.000Z",
+    };
+    const patches: CanvasPatch[] = [];
+    await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      depsOf(doc, patches),
+    );
+    expect(patches).toEqual([{ learning: "orbits/D9", free: null }]);
   });
 });

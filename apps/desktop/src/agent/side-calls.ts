@@ -291,3 +291,4 @@ export { canvasGradeCall } from "./canvas-grade/call.js";
 export { canvasLinkCall } from "./canvas-link/call.js";
 export { canvasReviewCall } from "./canvas-review/call.js";
 export { canvasFindCall } from "./canvas-find/call.js";
+export { canvasFinishCall } from "./canvas-finish/call.js";

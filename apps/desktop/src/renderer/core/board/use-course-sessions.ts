@@ -158,6 +158,8 @@ export function useCourseSessions(
       };
       // A remembered session from an earlier day is stale: 改计划 / 周核实 open a fresh one too.
       // No remembered file is not stale — the open session then belongs to this run.
+      const marker = splitActionMarker(text);
+      const cardsRequest = marker.action === "cards" && marker.slug !== null;
       const remembered = settings.courseSessions[slug];
       const stale =
         remembered !== undefined &&
@@ -194,7 +196,7 @@ export function useCourseSessions(
             // transcript of the session we just left (batch-no-resend-2).
             const alreadyInSession = known !== null && alreadyAsked(controller.openedHistory(), text);
             const write = { slug, opened, known, startedOn, lessonId, day: lessonDay };
-            if ((opened !== null && opened !== known) || startedOn) {
+            if (!cardsRequest && ((opened !== null && opened !== known) || startedOn)) {
               update((current) => startSessionPatch(current, write) ?? {});
             }
             if (card) {

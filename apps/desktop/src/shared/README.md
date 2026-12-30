@@ -23,6 +23,7 @@
 - `canvas-concept.ts`：概念卡节点类型与守卫（`kind: "concept"`、`type: "file"`、`file` / `xuegen.path` 只在 `wiki/knowledge/concepts/` 下的 `.md`，宽 480、收起高 260），`isCardKind()` / `isCardNode()` 统一认得 `card` / `answer` / `concept`，以及 `parsePagesLabel()`、`conceptBodyFromMarkdown()`（#571）。
 - `canvas-course.ts`：`canvas.fromCourse` / `canvas.fromCoursePreview` / `canvas.openSubject` / `canvas.startLesson` 请求、结果类型与守卫；`lesson-sections.ts`：`sectionsForLesson()` 与 `overlappingSources()`，按书的目录和课次分段页码找出一节课覆盖的书里小节，科目页和画布「学这节」共用（#571、#623）。
 - `canvas-home.ts`：`pickSubjectHomeCanvas()` 从画布列表（或 agent 的 `CanvasEntry`）里选一科的科目画布：只看 `home: true` 且 `subject` 对的，坏文件不参与，取 `created` 最早、再按 id；agent 的 `canvas.openSubject` 和界面共用这一处规则（#623）。
+- `book-pages.ts`：`toPdfRange()` / `toPrintedRange()` / `pagesLabel()`，书内页码与 PDF 页码按 `page_offset` 换算并写给人看的页码；`section-body.ts`：`isBodySection()` 只看标题判断是不是正文小节；`section-number.ts`：`labelNumber()` / `extractSectionNumber()`，从目录标签和资料小节标题取小节号（#623）。
 - `learning-flow/flow.ts`：学习流程数据（`flow.json`）的类型、`parseFlow()` 校验与 `LEARNING_FLOW`（#570）；文档站的技能地图和学习框架页读同一份数据。
 
 `data-protocol.ts`：数据通道（`DATA_CHANNEL`）的请求/响应类型；`isDataRequest()` 守卫拆在 `data-guards.ts`（文件行数上限），由这里 re-export。请求按 `kind` 判别（`courses.list`、`reading.*`、`cards.*`、`anki.status`、`calendar.*`、`skills.*`、`check.*`、`prefs.*`、`course.stop/resume`），响应是 `{ok:true,data} | {ok:false,error,code}`。含学习周期的 cycle.day / cycle.month（CycleDay、CycleMonth）。

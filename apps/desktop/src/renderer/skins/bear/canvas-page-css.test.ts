@@ -103,6 +103,16 @@ describe("canvas page visual rules", () => {
     expect(decl(def, "overflow")).toBe("hidden");
   });
 
+
+  it("aligns the fold card head, title and foot on the lesson card's 40px side margins", () => {
+    const prefix = '[data-skin="bear"] .bear-node[data-kind="fold"]';
+    expect(decl(`${prefix} .bear-node-head`, "padding")).toBe("18px 40px 4px");
+    expect(decl(`${prefix} .bear-node-title`, "margin")).toBe("4px 40px 10px");
+    expect(decl(`${prefix} .bear-node-title`, "font-size")).toBe("var(--fs-4)");
+    expect(decl(`${prefix} .bear-node-title`, "line-height")).toBe("var(--lh-4)");
+    expect(decl(`${prefix} .bear-fold-foot`, "margin")).toBe("0 40px 16px");
+  });
+
   it("lets pill notes fill their slot and keeps their near text left aligned on one line", () => {
     const pill = '[data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"]';
     expect(ruleBody(pill)).not.toContain("width:");

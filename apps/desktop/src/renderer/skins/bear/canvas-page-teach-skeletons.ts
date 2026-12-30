@@ -41,7 +41,7 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
   for (const entry of getAllTeachRequests()) {
     const state = entry.state;
     if (!state.skeleton) continue;
-    if (!state.pendingNext && state.error === null) continue;
+    if (!state.pendingNext && state.error === null && !state.placeholder) continue;
     const parts = teachKeyParts(entry.key);
     if (parts === null || parts.canvasId !== canvasId) continue;
     if (isLessonTarget(parts.materialId, parts.sectionId, parts.sectionId)) {
@@ -75,7 +75,7 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
     if (cardArrived(cards, state)) continue;
     const n = cards.length + 1;
     const placement = teachPlacementForSection(doc, materialNode, parts.sectionId, n);
-    const range = sectionRange(section, material.format);
+    const range = sectionRange(section, material.format, material.pageOffset);
     const kind = materialKindOf(material);
     out.push({
       key: entry.key,

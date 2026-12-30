@@ -228,6 +228,7 @@ let todayData: CourseToday[];
 let lessonSections: Record<string, CanvasLessonSection[]>;
 let lessonTopics: Record<string, string>;
 let startLessonImpl: ((request: Record<string, unknown>) => Promise<unknown>) | null;
+let sectionLessonsImpl: ((request: Record<string, unknown>) => Promise<unknown>) | null;
 
 function setupCourse(ids: string[] = ["D9", "D10"], current = "D9"): void {
   const lessons = ids.map((id, index) =>
@@ -309,6 +310,7 @@ beforeEach(() => {
   lessonSections = {};
   lessonTopics = {};
   startLessonImpl = null;
+  sectionLessonsImpl = null;
   window.localStorage.clear();
   setupCourse();
   clientMock.data.mockReset();
@@ -334,6 +336,10 @@ beforeEach(() => {
     if (kind === "canvas.startLesson") {
       const impl = startLessonImpl ?? startLessonDefault;
       return impl(request);
+    }
+    if (kind === "canvas.sectionLessons") {
+      if (sectionLessonsImpl !== null) return sectionLessonsImpl(request);
+      return Promise.resolve({ ok: true, data: { exact: null, options: [] } });
     }
     if (kind === "subject.outline") return Promise.resolve({ ok: true, data: outline });
     if (kind === "course.today") return Promise.resolve({ ok: true, data: todayData });
@@ -1184,6 +1190,139 @@ describe("CanvasPage 学这节在画布上讲", () => {
     });
   });
 
+  function sectionRow(container: HTMLElement, title: string): HTMLElement {
+    return Array.from(container.querySelectorAll<HTMLElement>(".bear-mat-sec")).find(
+      (item) => item.querySelector(".bear-mat-sec-title")?.textContent === title,
+    )!;
+  }
+
+  it("不在课次的小节正好对上某节：先出占位卡，走 startLesson 再带课次键讲", async () => {
+    const key = "math/D10";
+    lessonSections[key] = [{ material: "m1", section: "s2", label: "§5.2" }];
+    lessonTopics[key] = "D10 主题";
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    let resolveLessons!: (value: unknown) => void;
+    sectionLessonsImpl = () =>
+      new Promise((resolve) => {
+        resolveLessons = resolve;
+      });
+    const { container } = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    fireEvent.click(sectionRow(container, "§5.2").querySelector(".bear-mat-act--hover")!);
+    await waitFor(() => expect(sectionLessonsImpl).not.toBeNull());
+    expect(container.querySelector("[data-teach-slot]")).not.toBeNull();
+    act(() => {
+      resolveLessons({ ok: true, data: { learned: false, exact: { course: "math", lesson: "D10" }, options: [] } });
+    });
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startCalls()[0]).toMatchObject({ course: "math", lesson: "D10" });
+    await waitFor(() =>
+      expect(teachCalls().find((call) => call.action === "next")).toMatchObject({
+        materialId: "m1",
+        sectionId: "s2",
+        lesson: "math/D10",
+      }),
+    );
+    await waitFor(() => expect(docs.get("a")?.xuegen.learning).toBe("math/D10"));
+    expect(docs.get("a")?.xuegen.free).toBeUndefined();
+  });
+
+  it("重看已经学过的小节：照讲，不设 free", async () => {
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    sectionLessonsImpl = () => Promise.resolve({ ok: true, data: { learned: true, exact: null, options: [] } });
+    const { container } = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    fireEvent.click(sectionRow(container, "§5.2").querySelector(".bear-mat-act--hover")!);
+    await waitFor(() =>
+      expect(teachCalls().find((call) => call.action === "next" && call.sectionId === "s2")).toBeDefined(),
+    );
+    expect(startCalls()).toHaveLength(0);
+    expect(docs.get("a")?.xuegen.free).toBeUndefined();
+    expect(teachCalls().find((call) => call.action === "next")).not.toHaveProperty("lesson");
+  });
+
+  it("对不上时照讲，并把 free 设成这一小节；点别的小节换成新的", async () => {
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    const { container } = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    fireEvent.click(sectionRow(container, "§5.1").querySelector(".bear-mat-act--hover")!);
+    await waitFor(() =>
+      expect(docs.get("a")?.xuegen.free).toMatchObject({
+        material: "m1",
+        section: "s1",
+        label: "§5.1",
+      }),
+    );
+    expect(teachCalls().find((call) => call.action === "next")).not.toHaveProperty("lesson");
+    fireEvent.click(sectionRow(container, "§5.2").querySelector(".bear-mat-act--hover")!);
+    await waitFor(() =>
+      expect(docs.get("a")?.xuegen.free).toMatchObject({
+        material: "m1",
+        section: "s2",
+        label: "§5.2",
+      }),
+    );
+    expect(teachCalls().find((call) => call.action === "next" && call.sectionId === "s2")).not.toHaveProperty("lesson");
+  });
+
+  it("sectionLessons 请求失败或超过 3 秒：照讲并设 free", async () => {
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    sectionLessonsImpl = () => Promise.resolve({ ok: false, code: "script-failed", error: "读不到" });
+    const failed = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    fireEvent.click(sectionRow(failed.container, "§5.1").querySelector(".bear-mat-act--hover")!);
+    await waitFor(() => expect(docs.get("a")?.xuegen.free?.section).toBe("s1"));
+    await waitFor(() =>
+      expect(teachCalls().find((call) => call.action === "next" && call.sectionId === "s1")).toBeDefined(),
+    );
+    failed.unmount();
+    cleanup();
+    resetTeachStore();
+    docs = new Map();
+    setupCourse();
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    sectionLessonsImpl = () => new Promise(() => undefined);
+    const slow = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    fireEvent.click(sectionRow(slow.container, "§5.2").querySelector(".bear-mat-act--hover")!);
+    await waitFor(
+      () => expect(teachCalls().find((call) => call.action === "next" && call.sectionId === "s2")).toBeDefined(),
+      { timeout: 4500 },
+    );
+    expect(docs.get("a")?.xuegen.free?.section).toBe("s2");
+  }, 8000);
+
+  it("没有科目或关了课程进度插件：不问 sectionLessons，也不设 free", async () => {
+    docs.set("a", courseDoc({ subject: null, nodes: [materialNode()] }));
+    const own = renderPage("a");
+    await screen.findByText("§5.2");
+    fireEvent.click(sectionRow(own.container, "§5.2").querySelector(".bear-mat-act--hover")!);
+    await waitFor(() =>
+      expect(teachCalls().find((call) => call.action === "next" && call.sectionId === "s2")).toBeDefined(),
+    );
+    expect(
+      clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.sectionLessons"),
+    ).toBe(false);
+    expect(docs.get("a")?.xuegen.free).toBeUndefined();
+    own.unmount();
+    cleanup();
+    resetTeachStore();
+    docs = new Map();
+    clientMock.data.mockClear();
+    setupCourse();
+    docs.set("a", courseDoc({ plugins: { course: false }, nodes: [materialNode()] }));
+    const off = renderPage("a");
+    await screen.findByText("§5.2");
+    fireEvent.click(sectionRow(off.container, "§5.2").querySelector(".bear-mat-act--hover")!);
+    await waitFor(() =>
+      expect(teachCalls().find((call) => call.action === "next" && call.sectionId === "s2")).toBeDefined(),
+    );
+    expect(
+      clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.sectionLessons"),
+    ).toBe(false);
+    expect(docs.get("a")?.xuegen.free).toBeUndefined();
+  });
+
   it("直接点课本里不在课次的小节讲这节，请求不带 lesson，卡头照旧，顶上张数不变", async () => {
     const key = "math/D9";
     docs.set(
@@ -1207,6 +1346,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
       (item) => item.querySelector(".bear-mat-sec-title")?.textContent === "§5.2",
     )!;
     fireEvent.click(row.querySelector(".bear-mat-act--hover")!);
+    await waitFor(() => expect(teachCalls().find((call) => call.action === "next")).toBeDefined());
     const request = teachCalls().find((call) => call.action === "next")!;
     expect(request.sectionId).toBe("s2");
     expect(request).not.toHaveProperty("lesson");

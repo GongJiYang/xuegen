@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { ShellProps } from "../contract.js";
 import { sidebarView } from "../../core/nav/sidebar-view.js";
 import { buildFolders, subjectFor } from "../../core/nav/folders.js";
@@ -54,6 +54,15 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const { keysFocus, keysFocusTarget, keysFocusHandled, openKeys, markKeysFocusHandled } = useKeysFocus(props.onOpenTool);
   const [studyRequest, setStudyRequest] = useState<StudyTabRequest | null>(null);
   const customApi = useCustomFolders();
+  const latestRef = useRef({ onCourseRequest: props.sessions.onCourseRequest, setPage });
+  useEffect(() => {
+    latestRef.current = { onCourseRequest: props.sessions.onCourseRequest, setPage };
+  }, [props.sessions.onCourseRequest, setPage]);
+  const hasCourseRequest = props.sessions.onCourseRequest !== undefined;
+  const onMakeCards = useCallback((slug: string, text: string): void => {
+    latestRef.current.onCourseRequest?.(slug, text);
+    latestRef.current.setPage("session");
+  }, []);
   const trash = useTrash(props.sessions.current ?? null);
   const pending = usePendingAsks();
   const busyFiles = useBusySessions();
@@ -265,6 +274,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                   <CanvasPage {...canvas.page}
                     sessionGroups={props.sessions.groups} onOpenSession={openSession}
                     onStudyCourse={onStudyLesson} agentReady={props.panels.today.agentReady}
+                    onMakeCards={hasCourseRequest ? onMakeCards : undefined}
                     onCanvasChanged={canvases.reload}
                     hideTitle={canvasSubjectId !== null} />
                 ) : view.todayActive ? (

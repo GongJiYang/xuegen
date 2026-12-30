@@ -139,6 +139,18 @@ describe("lessonActions", () => {
     expect(lessonActions("ctm", messages, "D6").map((action) => action.label)).toEqual([endStrings.end]);
   });
 
+  it("offers no buttons in a canvas cards session", () => {
+    const cards = withActionMarker(strings.cards.draftPrompt, "cards", { slug: "ctm", title: "离散数学" });
+    const messages: ChatMessage[] = [user(cards), ...answered];
+    expect(lessonActions("ctm", messages)).toEqual([]);
+    expect(lessonActions("ctm", messages, "D6", false)).toEqual([]);
+  });
+
+  it("keeps the buttons in an old course session with a cards marker that has no course", () => {
+    const messages: ChatMessage[] = [user(withActionMarker(strings.cards.draftPrompt, "cards")), ...answered];
+    expect(lessonActions("ctm", messages).map((action) => action.label)).toEqual([endStrings.end]);
+  });
+
   it("stays on the 下课 button when the last user message was not a close", () => {
     const messages: ChatMessage[] = [
       user(END),

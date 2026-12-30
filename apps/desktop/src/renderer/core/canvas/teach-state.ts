@@ -15,6 +15,7 @@ export interface TeachRequestState {
   pendingNext: boolean;
   pendingPrepare: boolean;
   skeleton: boolean;
+  placeholder: boolean;
   phase: TeachSkeletonPhase | null;
   error: string | null;
   replySeq: number;
@@ -26,6 +27,7 @@ const EMPTY_STATE: TeachRequestState = {
   pendingNext: false,
   pendingPrepare: false,
   skeleton: false,
+  placeholder: false,
   phase: null,
   error: null,
   replySeq: 0,
@@ -89,6 +91,7 @@ export function getAllTeachRequests(): ReadonlyArray<{ key: string; state: Teach
       pendingNext: state.pendingNext,
       pendingPrepare: state.pendingPrepare,
       skeleton: state.skeleton,
+      placeholder: state.placeholder,
       phase: state.phase,
       error: state.error,
       replySeq: state.replySeq,

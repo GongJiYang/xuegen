@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseEndArgs, courseEndOf } from "./course-end.js";
+import { courseEndArgs, courseEndOf, courseFeedbackArgs, courseFeedbackOf, courseRecordStatusOf } from "./course-end.js";
 
 describe("courseEndArgs", () => {
   it("calls course-close.mjs end with the workspace and the pinned day", () => {
@@ -69,5 +69,56 @@ describe("courseEndOf", () => {
       heading: "",
       next: null,
     });
+  });
+});
+
+describe("courseFeedbackArgs", () => {
+  it("calls course-close.mjs feedback with record, amount, level, workspace", () => {
+    expect(courseFeedbackArgs("/vault", "epp", "2026-12-29-01", "刚好", "吃力", "/ws")).toEqual([
+      "feedback",
+      "/vault",
+      "epp",
+      "--workspace",
+      "/ws",
+      "--record",
+      "2026-12-29-01",
+      "--amount",
+      "刚好",
+      "--level",
+      "吃力",
+      "--json",
+    ]);
+  });
+});
+
+describe("courseFeedbackOf / courseRecordStatusOf", () => {
+  it("keeps feedback fields and defaults malformed payloads", () => {
+    expect(
+      courseFeedbackOf(
+        { record: "2026-12-29-01", amount: "偏多", level: "正好", changed: true, undoable: true },
+        "epp",
+      ),
+    ).toEqual({
+      slug: "epp",
+      record: "2026-12-29-01",
+      amount: "偏多",
+      level: "正好",
+      changed: true,
+      undoable: true,
+    });
+    expect(courseFeedbackOf(null, "epp")).toEqual({
+      slug: "epp",
+      record: "",
+      amount: "",
+      level: "",
+      changed: false,
+      undoable: false,
+    });
+    expect(courseRecordStatusOf({ exists: true, feedback: { amount: "刚好", level: "吃力" } }).feedback).toEqual({
+      amount: "刚好",
+      level: "吃力",
+    });
+    expect(courseRecordStatusOf({ exists: true }).feedback).toBeNull();
+    expect(courseRecordStatusOf({ exists: true, feedback: { amount: "刚好" } }).feedback).toBeNull();
   });
 });

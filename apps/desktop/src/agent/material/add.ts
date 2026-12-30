@@ -79,7 +79,7 @@ async function resolveSource(
   const intake = await intakeFile(vault, join(vault, shelf.file), { exec });
   intake.shelf = shelf.slug;
   intake.title = shelf.title;
-  intake.pageOffset = shelf.pageOffset;
+  intake.pageOffset = shelf.pageOffset ?? 0;
   return intake;
 }
 
@@ -176,7 +176,7 @@ export async function addMaterial(
   if (intake.shelf !== undefined && outline.format === "pdf" && status !== "ready" && outline.pages !== undefined) {
     const shelf = readShelfPage(vault, intake.shelf);
     if (shelf !== null) {
-      const fromToc = outlineToSections(shelfTocItems(shelf.text, shelf.pageOffset), outline.pages);
+      const fromToc = outlineToSections(shelfTocItems(shelf.text, shelf.pageOffset ?? 0), outline.pages);
       if (fromToc.length > 0) {
         sections = fromToc;
         status = "ready";

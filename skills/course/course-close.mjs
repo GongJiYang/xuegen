@@ -23,7 +23,6 @@
 // 不支持时退回 F_BARRIERFSYNC、再退回 fsync()，因此 sync 即「刷到持久存储」。
 import { execFileSync } from "node:child_process";
 import {
-  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -36,33 +35,32 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fail } from "./close/fail.mjs";
-import { completedIds, readSchedule } from "./course-schedule.mjs";
-import { archiveRecords, KEEP_RECORDS } from "./close/archive.mjs";
+import { completedIds, isValidDate, readSchedule } from "./course-schedule.mjs";
+import { KEEP_RECORDS, addInternal, archiveStaging } from "./close/archive.mjs";
 import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
 import { endStaged, localTime } from "./close/end.mjs";
+import { cmdFeedback } from "./close/feedback.mjs";
+import { cmdFinish } from "./close/finish.mjs";
+import { cmdUnfinish } from "./close/unfinish.mjs";
 import { addedCompletedIds, checkSelfReport, isOwned, isSafeRelPath } from "./close/rules.mjs";
 import { addAfterRead, COURSE_AFTER_FOLLOWERS } from "../reading/shelf-after.mjs";
 import { BOARD_RELS, refreshBoard } from "./close/board.mjs";
 import {
+  courseCloseCommits,
   diffEntries,
   guardLaterChanges,
   isJjRepo,
-  jj,
   jjCommit,
 } from "./close/jj.mjs";
 import { restoreFiles as restoreFromRev } from "./close/restore.mjs";
 import {
-  cloneInto,
   localDate,
   lockCourse,
   recoverInternal,
-  sha256,
-  WRITABLE_FILE,
 } from "./close/durable.mjs";
 import {
   commitInternal,
-  escapeRegExp,
   gatherCheck,
   loadManifest,
   saveManifest,
@@ -101,10 +99,21 @@ async function cmdStage(vaultArg, slug, flags, json) {
   if (!slug) fail("stage 需要 <slug>");
   if (flags.today && !/^\d{4}-\d{2}-\d{2}$/.test(flags.today)) fail("--today 要写成 YYYY-MM-DD");
   const kind = flags.kind ?? "close";
+  if (flags.record !== undefined && kind !== "close") fail("--record 只能和 --kind close 一起用");
+  if (flags.record !== undefined) {
+    if (
+      typeof flags.record !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}-\d{2}$/.test(flags.record) ||
+      !isValidDate(flags.record.slice(0, 10))
+    ) {
+      fail("--record 要写成 YYYY-MM-DD-NN");
+    }
+  }
   const staging = stageInternal(vault, slug, workspace, {
     kind,
     isNew: flags.new === true,
     subject: flags.subject ?? null,
+    record: flags.record ?? null,
   });
   if (kind === "close") {
     let brief = null;
@@ -128,20 +137,6 @@ async function cmdStage(vaultArg, slug, flags, json) {
   process.stdout.write(json ? `${JSON.stringify({ staging })}\n` : `${staging}\n`);
 }
 
-/** add 的事务内核：校验路径归属与存在性、复制进暂存、记 manifest.base 并落盘。 */
-function addInternal(staging, manifest, rel) {
-  if (!isOwned(rel, manifest.slug, manifest.subject, manifest.kind ?? "close", manifest.book ?? null)) {
-    fail(`这个路径不属于本课：${rel}`);
-  }
-  const src = join(manifest.vault, rel);
-  if (!existsSync(src) || !statSync(src).isFile()) fail(`库里没有这个文件：${rel}`);
-  if (Object.prototype.hasOwnProperty.call(manifest.base, rel)) fail(`已在暂存清单里：${rel}`);
-  cloneInto(src, join(staging, rel));
-  chmodSync(join(staging, rel), WRITABLE_FILE);
-  manifest.base[rel] = sha256(src);
-  saveManifest(staging, manifest);
-}
-
 function cmdAdd(stagingArg, rel, json) {
   const staging = resolve(stagingArg ?? fail("add 需要 <暂存目录>"));
   if (!rel) fail("add 需要 <库内相对路径>");
@@ -149,22 +144,6 @@ function cmdAdd(stagingArg, rel, json) {
   const manifest = loadManifest(staging);
   addInternal(staging, manifest, rel);
   process.stdout.write(json ? `${JSON.stringify({ added: rel })}\n` : `已暂存 ${rel}\n`);
-}
-
-/**
- * 收课归档（issue「收课提速」）：Learning Record 只留最新 keep 条，更早的整块原样
- * 挪进 records/YYYY-MM.md 并写好归档行。库里已有的归档文件经 add 同一套校验复制进
- * 暂存、记 manifest.base——不直接动正式库，随后照常 check/commit。
- */
-function archiveStaging(staging, keep) {
-  const manifest = loadManifest(staging);
-  if ((manifest.kind ?? "close") !== "close") fail("archive 只用于收课暂存");
-  const out = archiveRecords(staging, manifest, {
-    keep,
-    addToStaging: (rel) => addInternal(staging, manifest, rel),
-  });
-  saveManifest(staging, manifest);
-  return out;
 }
 
 function cmdArchive(stagingArg, flags, json) {
@@ -295,43 +274,9 @@ function cmdUndo(vaultArg, slug, workspaceArg, json) {
   recoverInternal(workspace);
   if (!isJjRepo(vault)) fail("撤销需要库在 jj 下");
   if (!slug) fail("undo 需要 <slug>");
-  // 只用 glob 会把 slug 前缀相同的另一门课（epp 与 epp-advanced）当成自己。
-  let listed;
-  try {
-    listed = jj(
-      [
-        "log",
-        "-r",
-        '(description(glob:"收课 *") | description(glob:"下课 *")) & ::@',
-        "--no-graph",
-        "-T",
-        'json(description) ++ "\\t" ++ commit_id ++ "\\n"',
-      ],
-      vault,
-    );
-  } catch (error) {
-    fail(`jj log 失败：${error instanceof Error ? error.message : error}`);
-  }
-  const own = new RegExp(`^(收课|下课) ${escapeRegExp(slug)} (\\d{4}-\\d{2}-\\d{2})\\s*$`);
-  let id = null;
-  let originalDate = null;
-  for (const line of listed.split("\n")) {
-    if (line.trim() === "") continue;
-    const [descriptionJson, commitId] = line.split("\t");
-    if (commitId === undefined) continue;
-    let description;
-    try {
-      description = JSON.parse(descriptionJson);
-    } catch {
-      continue;
-    }
-    const match = own.exec(description);
-    if (!match) continue;
-    id = commitId.trim();
-    originalDate = match[2];
-    break;
-  }
-  if (!id) fail(`没有找到这门课的收课提交：${slug}`);
+  const latest = courseCloseCommits(vault, slug)[0] ?? null;
+  if (latest === null) fail(`没有找到这门课的收课提交：${slug}`);
+  const { id, date: originalDate } = latest;
   let entries;
   try {
     entries = diffEntries(vault, id);
@@ -747,7 +692,7 @@ function parseArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
-    if (["json", "help", "new", "elastic", "keep-dates"].includes(key)) flags[key] = true;
+    if (["json", "help", "new", "elastic", "keep-dates", "unanswered"].includes(key)) flags[key] = true;
     else {
       flags[key] = argv[i + 1];
       i += 1;
@@ -762,7 +707,7 @@ function usage() {
     "暂存分两种：close（默认，课程会话收课）与 plan（总控建课/改计划，commit 记「计划」）。",
     "",
     "用法：",
-    "  node course-close.mjs stage   <vault> <slug> --workspace <工作区> [--kind plan] [--new --subject <科目id>] [--today YYYY-MM-DD] [--json]",
+    "  node course-close.mjs stage   <vault> <slug> --workspace <工作区> [--kind plan] [--new --subject <科目id>] [--record YYYY-MM-DD-NN] [--today YYYY-MM-DD] [--json]",
     "  node course-close.mjs add     <暂存目录> <库内相对路径> [--json]",
     "  node course-close.mjs archive <暂存目录> [--keep N] [--json]",
     "  node course-close.mjs check   <暂存目录> [--json]",
@@ -774,6 +719,9 @@ function usage() {
     "  node course-close.mjs shift   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]",
     "  node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]",
     "  node course-close.mjs end     <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--lesson <id>] [--json]",
+    "  node course-close.mjs finish  <vault> <slug> --workspace <工作区> --lesson <课次> [--unanswered] [--left <没讲的小节>] [--today YYYY-MM-DD] [--time HH:MM] [--json]",
+    "  node course-close.mjs feedback <vault> <slug> --workspace <工作区> --record <YYYY-MM-DD-NN> --amount <偏少|刚好|偏多> --level <轻松|正好|吃力> [--json]",
+    "  node course-close.mjs unfinish <vault> <slug> --workspace <工作区> --record <YYYY-MM-DD-NN> [--json]",
     "  node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]",
     "  node course-close.mjs recover <vault> --workspace <工作区> [--json]",
     "  node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]",
@@ -786,6 +734,13 @@ function usage() {
     "  课程页不再写旧式的课后读待办行。",
     "  收课暂存可以用 add 把本科目页复制进来，但只能改它的「## 讲解偏好」一节（≤ 15 行）；",
     "  课上记「以后讲<科目>都…」用 --label 偏好；undo 不撤偏好提交。",
+    "  finish 点了学完了就写记录骨架并打勾；--unanswered 写「- 作答：没有，还没验证」，",
+    "  --left 写「- 只学了一半：还没讲完 …」只算学了一半、不写「完成：」；",
+    "  后台补写记录时「完成：…」「- 作答：没有，还没验证」「- 只学了一半：…」三行要原样留着。",
+    "  stage --record <记录编号>（只配 close）：补写这条「小结待写」骨架，brief 对准它自己讲的那节。",
+    "  feedback 把「今天的量」和「难度」写成一行「- 反馈：量 … · 难度 …」写进这条记录，已有就换掉；",
+    "  内容没变不提交；提交记「收课」，unfinish 会一起退掉。",
+    "  unfinish 按学习记录编号一次退掉「学完了」和后台补写（含新建页、日志、归档）；卡片页保留，别处改过就拒绝。",
   ].join("\n");
 }
 
@@ -809,6 +764,9 @@ async function main() {
   else if (command === "shift") await cmdShift(rest[0], rest[1], flags.workspace, flags.today, flags.end, json);
   else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
   else if (command === "end") cmdEnd(rest[0], rest[1], flags.workspace, flags, json);
+  else if (command === "finish") cmdFinish(rest[0], rest[1], flags.workspace, flags, json);
+  else if (command === "feedback") cmdFeedback(rest[0], rest[1], flags.workspace, flags, json);
+  else if (command === "unfinish") cmdUnfinish(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "undo") cmdUndo(rest[0], rest[1], flags.workspace, json);
   else if (command === "recover") cmdRecover(rest[0], flags.workspace, json);
   else if (command === "snapshot") cmdSnapshot(rest[0], rest[1], rest[2], json);

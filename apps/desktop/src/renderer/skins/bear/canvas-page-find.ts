@@ -47,11 +47,11 @@ export function useCanvasPageFind({
   live,
   viewportRef,
   setView,
-  setSelected,
   visibleInsets,
   apply,
   placeSourceAt,
   openDialog,
+  revealNode,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -59,7 +59,6 @@ export function useCanvasPageFind({
   live: LiveView;
   viewportRef: RefObject<HTMLDivElement | null>;
   setView: (view: CanvasView) => void;
-  setSelected: (id: string | null) => void;
   visibleInsets: CanvasInsets;
   apply: CanvasDocStore["apply"];
   placeSourceAt: (
@@ -68,6 +67,7 @@ export function useCanvasPageFind({
     start: { x: number; y: number },
   ) => Promise<MaterialPlaceOutcome>;
   openDialog: (kind: "url") => void;
+  revealNode: (nodeId: string) => boolean;
 }): CanvasPageFind {
   const docRef = useRef(doc);
   const sizesRef = useRef(sizes);
@@ -234,17 +234,9 @@ export function useCanvasPageFind({
 
   const goToNode = useCallback(
     (nodeId: string): void => {
-      const node = docRef.current.nodes.find((entry) => entry.id === nodeId);
-      if (node === undefined) return;
-      const viewport = viewportSize(viewportRef.current);
-      if (viewport.w > 0 && viewport.h > 0) {
-        const size = sizesRef.current.get(nodeId);
-        const rect = { x: node.x, y: node.y, w: node.width, h: size?.h ?? node.height };
-        setView(reveal(live.get(), rect, viewport, insetsRef.current));
-      }
-      setSelected(nodeId);
+      revealNode(nodeId);
     },
-    [live, setSelected, setView, viewportRef],
+    [revealNode],
   );
 
   const connectFlow = useCallback(

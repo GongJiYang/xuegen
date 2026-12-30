@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -100,6 +100,58 @@ describe("canvas.* 数据通道", () => {
     const broken = await handleDataRequest({ kind: "canvas.read", id: "broken" });
     expect(broken.ok).toBe(false);
     if (!broken.ok) expect(broken.error.length).toBeGreaterThan(0);
+  });
+
+  it("读画布补上 pageOffset，存回文件里没有，改书房页后再读用新的", async () => {
+    mkdirSync(join(vault, "wiki", "shelf"), { recursive: true });
+    const shelfPath = join(vault, "wiki", "shelf", "epp.md");
+    writeFileSync(
+      shelfPath,
+      ["---", "kind: book", "file: raw/books/epp.pdf", "page_offset: 23", "---", ""].join("\n"),
+      "utf8",
+    );
+    const created = await handleDataRequest({ kind: "canvas.create", title: "PDF", subject: null });
+    if (!created.ok) throw new Error(created.error);
+    const id = (created.data as { id: string }).id;
+    const patched = await handleDataRequest({
+      kind: "canvas.patch",
+      id,
+      patch: {
+        addNodes: [
+          {
+            id: "m1",
+            type: "text",
+            x: 0,
+            y: 0,
+            width: 320,
+            height: 200,
+            xuegen: {
+              kind: "material",
+              format: "pdf",
+              title: "书",
+              file: "raw/books/epp.pdf",
+              status: "ready",
+              sections: [{ id: "s1", level: 1, title: "第一章", from: 281, to: 282 }],
+            },
+          },
+        ],
+      },
+    });
+    expect(patched.ok).toBe(true);
+    if (patched.ok) expect((patched.data as { doc: CanvasDoc }).doc.nodes[0]?.xuegen.pageOffset).toBe(23);
+    const read = await handleDataRequest({ kind: "canvas.read", id });
+    if (!read.ok) throw new Error(read.error);
+    expect((read.data as CanvasDoc).nodes[0]?.xuegen.pageOffset).toBe(23);
+    const file = readFileSync(join(vault, "wiki", "canvases", `${id}.canvas`), "utf8");
+    expect(file).not.toContain("pageOffset");
+    writeFileSync(
+      shelfPath,
+      ["---", "kind: book", "file: raw/books/epp.pdf", "page_offset: 5", "---", ""].join("\n"),
+      "utf8",
+    );
+    const again = await handleDataRequest({ kind: "canvas.read", id });
+    if (!again.ok) throw new Error(again.error);
+    expect((again.data as CanvasDoc).nodes[0]?.xuegen.pageOffset).toBe(5);
   });
 
   it("画布写请求计入库变化通知", () => {

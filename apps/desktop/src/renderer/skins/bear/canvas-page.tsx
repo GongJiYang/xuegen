@@ -25,6 +25,7 @@ export interface CanvasPageProps {
   courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
   hideTitle?: boolean | undefined;
   onCanvasChanged?: (() => void) | undefined;
 }
@@ -43,6 +44,7 @@ function CanvasPageReady({
   courseLessonSessions,
   onStudyCourse,
   agentReady,
+  onMakeCards,
   hideTitle = false,
   onCanvasChanged,
 }: {
@@ -59,6 +61,7 @@ function CanvasPageReady({
   courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
   hideTitle?: boolean | undefined;
   onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
@@ -77,6 +80,7 @@ function CanvasPageReady({
       courseLessonSessions={courseLessonSessions}
       onStudyCourse={onStudyCourse}
       agentReady={agentReady}
+      onMakeCards={onMakeCards}
       hideTitle={hideTitle}
       onCanvasChanged={onCanvasChanged}
     />
@@ -95,6 +99,7 @@ function CanvasPageBody({
   courseLessonSessions,
   onStudyCourse,
   agentReady,
+  onMakeCards,
   hideTitle = false,
   onCanvasChanged,
 }: {
@@ -109,6 +114,7 @@ function CanvasPageBody({
   courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
   hideTitle?: boolean | undefined;
   onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
@@ -138,6 +144,7 @@ function CanvasPageBody({
           courseLessonSessions={courseLessonSessions}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
+          onMakeCards={onMakeCards}
           hideTitle={hideTitle}
           onCanvasChanged={onCanvasChanged}
         />
@@ -181,6 +188,7 @@ export function CanvasPage({
   courseLessonSessions,
   onStudyCourse,
   agentReady,
+  onMakeCards,
   hideTitle = false,
   onCanvasChanged,
 }: CanvasPageProps): JSX.Element {
@@ -238,6 +246,7 @@ export function CanvasPage({
           courseLessonSessions={courseLessonSessions}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
+          onMakeCards={onMakeCards}
           hideTitle={hideTitle}
           onCanvasChanged={onCanvasChanged}
         />

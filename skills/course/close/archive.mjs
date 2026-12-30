@@ -1,11 +1,14 @@
 // 收课归档（issue「收课提速」）：Learning Record 只留最新 keep 条，更早的整条原样挪进
 // wiki/courses/<slug>/records/YYYY-MM.md，并在节首写「- 归档：…· 完成：…」行（脚本靠它判断完成）。
 // 只改暂存目录；库里已有的 records 文件由调用方给的 addToStaging 复制进暂存（记 manifest.base）。
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { blockText, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
+import { blockText, isOwned, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
 import { doneValue, parseDoneIds } from "../done-ids.mjs";
 import { scheduledLessonIds } from "../course-schedule.mjs";
+import { fail } from "./fail.mjs";
+import { cloneInto, sha256, WRITABLE_FILE } from "./durable.mjs";
+import { loadManifest, saveManifest } from "./staging.mjs";
 
 export const KEEP_RECORDS = 2;
 
@@ -146,4 +149,28 @@ export function archiveRecords(staging, manifest, { keep = KEEP_RECORDS, addToSt
   const body = [...preamble, ...kept.slice(1).flatMap((chunk) => chunk.lines)];
   writeFileSync(courseAbs, [...lines.slice(0, secStart + 1), ...body, ...lines.slice(secEnd)].join("\n"));
   return { moved: moving.map((block) => block.heading.replace(/^###\s+/, "")), months: [...groups.keys()].sort() };
+}
+
+export function addInternal(staging, manifest, rel) {
+  if (!isOwned(rel, manifest.slug, manifest.subject, manifest.kind ?? "close", manifest.book ?? null)) {
+    fail(`这个路径不属于本课：${rel}`);
+  }
+  const src = join(manifest.vault, rel);
+  if (!existsSync(src) || !statSync(src).isFile()) fail(`库里没有这个文件：${rel}`);
+  if (Object.prototype.hasOwnProperty.call(manifest.base, rel)) fail(`已在暂存清单里：${rel}`);
+  cloneInto(src, join(staging, rel));
+  chmodSync(join(staging, rel), WRITABLE_FILE);
+  manifest.base[rel] = sha256(src);
+  saveManifest(staging, manifest);
+}
+
+export function archiveStaging(staging, keep) {
+  const manifest = loadManifest(staging);
+  if ((manifest.kind ?? "close") !== "close") fail("archive 只用于收课暂存");
+  const out = archiveRecords(staging, manifest, {
+    keep,
+    addToStaging: (rel) => addInternal(staging, manifest, rel),
+  });
+  saveManifest(staging, manifest);
+  return out;
 }

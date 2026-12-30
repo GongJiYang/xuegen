@@ -94,10 +94,14 @@ export function toolHint(text: string, rules: RulePaths): string {
   return hints.map((hint) => `\n${hint}`).join("");
 }
 
+let activeRunners = 0;
+let initialized = false;
+
 export async function createSandboxRunner(roots: Roots, canon: CanonFn): Promise<SandboxRunner> {
   const { SandboxManager } = await import("@anthropic-ai/sandbox-runtime");
   const rules = rulePaths(roots, canon);
-  let initialized = false;
+  activeRunners += 1;
+  let disposed = false;
   return {
     async wrap(command, commandId, role, options) {
       const safe = withoutSecrets(command, secretEnvNames(process.env));
@@ -134,6 +138,11 @@ export async function createSandboxRunner(roots: Roots, canon: CanonFn): Promise
       return annotated + toolHint(annotated, rules);
     },
     async reset() {
+      if (disposed) return;
+      disposed = true;
+      activeRunners -= 1;
+      if (activeRunners > 0) return;
+      activeRunners = 0;
       await SandboxManager.reset();
       initialized = false;
     },

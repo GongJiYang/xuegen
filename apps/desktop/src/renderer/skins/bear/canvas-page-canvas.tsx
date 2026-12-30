@@ -39,6 +39,7 @@ export function CanvasPageCanvas({
   courseLessonSessions,
   onStudyCourse,
   agentReady,
+  onMakeCards,
   hideTitle = false,
   onCanvasChanged,
 }: {
@@ -55,6 +56,7 @@ export function CanvasPageCanvas({
   courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
   hideTitle?: boolean | undefined;
   onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
@@ -72,6 +74,8 @@ export function CanvasPageCanvas({
     fitAllRequest,
     viewOnly,
     onStudyCourse,
+    agentReady,
+    onMakeCards,
     onCanvasChanged,
   });
   const {
@@ -81,8 +85,9 @@ export function CanvasPageCanvas({
     toast, showToast, clearToast,
     focusTextarea, setFocusTextarea, setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
-    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson,
+    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
+    fold, revealNode,
   } = setup;
   useCanvasCourseLineOffset({ viewportRef, hasCourseLine, live });
   useCanvasPageWidthRoom({ viewportRef, live });
@@ -113,6 +118,7 @@ export function CanvasPageCanvas({
       moveNode,
       stackActions,
       material,
+      revealNode,
       viewOnly,
     });
   const concepts = useCanvasPageConcepts({
@@ -159,7 +165,7 @@ export function CanvasPageCanvas({
     doc,
     courseOn,
     viewOnly,
-    focusLessonCard: teach.focusLessonCard,
+    focusLessonCard: revealNode,
     revealAnswerBlock,
   });
 
@@ -167,6 +173,8 @@ export function CanvasPageCanvas({
     <>
       <CanvasCourseLine
         subject={doc.xuegen.subject}
+        canvasId={canvasId}
+        doc={doc}
         learning={learningRef}
         lessons={doc.xuegen.lessons ?? null}
         courseFiles={courseFiles}
@@ -178,6 +186,12 @@ export function CanvasPageCanvas({
         startingLesson={lesson.starting}
         onStartLesson={lesson.onStudyLesson}
         onStopLesson={lesson.onStopLesson}
+        finishState={finish.state}
+        onFinish={finish.onFinish}
+        onAssign={finish.onAssign}
+        onSkip={finish.onSkip}
+        onRetry={finish.onRetry}
+        onUndo={finish.onUndo}
       />
     <div
       className="bear-canvas"
@@ -232,6 +246,7 @@ export function CanvasPageCanvas({
         onSelectLink={linkView.selectLink}
         concepts={concepts}
         onShowConcept={find.goToNode}
+        fold={fold}
         viewOnly={viewOnly}
       />
       <CanvasPageOverlays

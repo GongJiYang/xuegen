@@ -152,6 +152,7 @@ function MaterialNodeView({
           <MaterialSections
             sections={material.sections}
             format={material.format}
+            pageOffset={material.pageOffset}
             canvasId={canvasId}
             materialId={node.id}
             progress={sectionProgress}

@@ -1,38 +1,25 @@
 import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import {
+  lessonCardOf,
+  maxCardTotal,
+  sectionCards,
+  sectionProgress,
+  type SectionProgress,
+} from "@shared/canvas-lesson-content.js";
+import {
   isLessonTarget,
   teachStateFrom,
   type TeachCard,
   type TeachPlanItem,
   type TeachSectionState,
 } from "@shared/canvas-teach.js";
-import { cardFromArgs } from "@shared/lesson-card.js";
-import type { LessonReview } from "@shared/lesson-calls.js";
-import { canvasNodeReviewFrom } from "@shared/canvas-review.js";
 import type { MaterialFormat, MaterialSection, MaterialXuegen } from "@shared/material.js";
+import { pagesLabel } from "@shared/book-pages.js";
 import { sectionToneMap, type SectionTone } from "@shared/canvas-tone.js";
 import { materialKindOf, materialOf, sectionRange, type MaterialKind } from "./material-view.js";
 
-export interface LessonCardSource {
-  material: string;
-  section: string;
-  title: string;
-}
-
-export interface LessonCardData {
-  card: TeachCard;
-  source: LessonCardSource;
-  summary: string;
-  at: string;
-  review?: LessonReview | undefined;
-}
-
-export interface SectionProgress {
-  status: "none" | "teaching" | "done";
-  lastCardId: string | null;
-  done: boolean;
-  total: number;
-}
+export { lessonCardOf, sectionCards, sectionProgress };
+export type { LessonCardData, LessonCardSource, SectionProgress } from "@shared/canvas-lesson-content.js";
 
 export interface LessonCardMeta {
   isNewest: boolean;
@@ -55,83 +42,26 @@ export interface LessonCardMeta {
   lessonNextTarget: { material: string; section: string } | null;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function stringField(record: Record<string, unknown>, key: string): string {
-  const value = record[key];
-  return typeof value === "string" ? value : "";
-}
-
-export function lessonCardOf(node: CanvasDocNode): LessonCardData | null {
-  if (node.xuegen.kind !== "card") return null;
-  const raw = node.xuegen as Record<string, unknown>;
-  const view = cardFromArgs(raw.card);
-  if (view === null) return null;
-  const card: TeachCard = {
-    n: view.n,
-    ...(view.total !== undefined ? { total: view.total } : {}),
-    title: view.title,
-    covers: view.covers,
-    paragraphs: view.paragraphs,
-    ...(view.check !== undefined ? { check: view.check } : {}),
-    terms: view.terms,
-    ...(view.pages !== undefined ? { pages: view.pages } : {}),
-  };
-  const sourceRaw = isRecord(raw.source) ? raw.source : {};
-  const review = canvasNodeReviewFrom(raw.review);
+export function fallbackLessonMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof lessonCardOf>>): LessonCardMeta {
   return {
-    card,
-    source: {
-      material: stringField(sourceRaw, "material"),
-      section: stringField(sourceRaw, "section"),
-      title: stringField(sourceRaw, "title") || card.title,
-    },
-    summary: stringField(raw, "summary"),
-    at: stringField(raw, "at"),
-    ...(review === null ? {} : { review }),
-  };
-}
-
-export function sectionCards(doc: CanvasDoc, materialId: string, sectionId: string): CanvasDocNode[] {
-  const found: Array<{ node: CanvasDocNode; n: number; index: number }> = [];
-  doc.nodes.forEach((node, index) => {
-    const data = lessonCardOf(node);
-    if (data === null) return;
-    if (data.source.material !== materialId || data.source.section !== sectionId) return;
-    found.push({ node, n: data.card.n, index });
-  });
-  found.sort((left, right) => left.n - right.n || left.index - right.index);
-  return found.map((entry) => entry.node);
-}
-
-function maxCardTotal(cards: readonly CanvasDocNode[]): number {
-  let total = 0;
-  for (const node of cards) {
-    const data = lessonCardOf(node);
-    const value = data?.card.total ?? data?.card.n ?? 0;
-    if (value > total) total = value;
-  }
-  return total;
-}
-
-export function sectionProgress(
-  doc: CanvasDoc,
-  materialNode: CanvasDocNode,
-  sectionId: string,
-): SectionProgress {
-  const state = teachStateFrom(materialNode.xuegen.teach)[sectionId];
-  const cards = sectionCards(doc, materialNode.id, sectionId);
-  const planLength = state?.plan.length ?? 0;
-  const total = Math.max(planLength, maxCardTotal(cards), cards.length);
-  const done = planLength > 0 ? cards.length >= planLength : state?.status === "done" && cards.length > 0;
-  const last = cards[cards.length - 1];
-  return {
-    status: cards.length === 0 ? "none" : done ? "done" : "teaching",
-    lastCardId: last?.id ?? null,
-    done,
-    total,
+    isNewest: true,
+    sectionDone: false,
+    sectionTitle: data.source.title,
+    total: data.card.total ?? data.card.n,
+    materialFile: null,
+    materialId: data.source.material,
+    sectionId: data.source.section,
+    pagesLabel: null,
+    materialKind: null,
+    tone: 1,
+    lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : null,
+    lessonId: null,
+    lessonLabel: null,
+    lessonLast: false,
+    lessonDone: false,
+    lessonMissing: [],
+    lessonNoBook: isLessonTarget(data.source.material, data.source.section, data.source.section),
+    lessonNextTarget: null,
   };
 }
 
@@ -223,7 +153,7 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
         pagesLabel:
           material === null || section === undefined
             ? null
-            : lessonCardPagesLabel(data.card, section, material.format),
+            : lessonCardPagesLabel(data.card, section, material.format, material.pageOffset),
         tone,
         lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : noBook ? sectionId : null,
         lessonId: entry?.lesson ?? entryByNode?.lesson ?? (noBook ? keyLessonId : null),
@@ -243,13 +173,17 @@ export function lessonCardPagesLabel(
   card: TeachCard,
   section: MaterialSection,
   format: MaterialFormat,
+  pageOffset?: number,
 ): string | null {
   if (card.pages !== undefined) {
+    if (format === "pdf") {
+      return pagesLabel({ format, pageOffset, range: card.pages });
+    }
     return card.pages.from === card.pages.to
       ? `p.${card.pages.from}`
       : `p.${card.pages.from}–${card.pages.to}`;
   }
-  return sectionRange(section, format);
+  return sectionRange(section, format, pageOffset);
 }
 
 export function materialSectionOf(

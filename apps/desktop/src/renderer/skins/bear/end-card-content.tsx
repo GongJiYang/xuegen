@@ -14,51 +14,10 @@ import type { NextLesson } from "../../core/course-compact/next-lesson-context.j
 import type { CanvasRenderMessage } from "./canvas-end-context.js";
 import { EndCardSummary } from "./end-card-summary.js";
 import { DUR, EASE_EM } from "./motion-tokens.js";
+import { Seg } from "./end-seg.js";
 import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
-const SEG_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 const TIP_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
-
-function Seg({
-  name,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  name: string;
-  label: string;
-  options: readonly string[];
-  value: string | null;
-  onChange: (value: string) => void;
-}): ReactElement {
-  const reduceMotion = useReducedMotion() === true;
-  const disabled = useAskDisabled();
-  return (
-    <span className="bear-end-seg" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="radio"
-          aria-checked={value === option}
-          className="bear-end-seg-btn"
-          disabled={disabled}
-          onClick={() => onChange(option)}
-        >
-          {value === option && (
-            <motion.span
-              className="bear-end-seg-pill"
-              layoutId={`bear-end-seg-${name}`}
-              transition={reduceMotion ? { duration: 0 } : SEG_TRANSITION}
-            />
-          )}
-          <span className="bear-end-seg-text">{option}</span>
-        </button>
-      ))}
-    </span>
-  );
-}
 
 export function EndCardContent({
   view,

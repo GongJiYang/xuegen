@@ -25,7 +25,7 @@ function todayOf(): string {
 }
 
 export function canvasesRun(request: CanvasRequest | CanvasCourseRequest): DataResponse | Promise<DataResponse> {
-  if (request.kind === "canvas.fromCourse" || request.kind === "canvas.fromCoursePreview" || request.kind === "canvas.openSubject" || request.kind === "canvas.startLesson") {
+  if (request.kind === "canvas.fromCourse" || request.kind === "canvas.fromCoursePreview" || request.kind === "canvas.openSubject" || request.kind === "canvas.startLesson" || request.kind === "canvas.sectionLessons" || request.kind === "canvas.assignSection" || request.kind === "canvas.unassignSection") {
     const vault = readVaultRoot();
     if (!vault) {
       return {

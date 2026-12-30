@@ -57,6 +57,15 @@ describe("command table", () => {
     expect(allCommands(SKILLS, [], true).filter((entry) => entry.group === "上课")).toHaveLength(4);
   });
 
+  it("drops /收课 in a canvas cards session while keeping /制卡 and /总结", () => {
+    const all = allCommands(SKILLS, [], true, false, true);
+    const commands = all.map((entry) => entry.command);
+    expect(commands).not.toContain("/收课");
+    expect(commands).toContain("/制卡");
+    expect(commands).toContain("/总结");
+    expect(isUnknownCommand("/收课", all)).toBe(true);
+  });
+
   it("drops the commands that write to the vault in a read-only session", () => {
     const all = allCommands(SKILLS, [], false, true);
     const commands = all.map((entry) => entry.command);

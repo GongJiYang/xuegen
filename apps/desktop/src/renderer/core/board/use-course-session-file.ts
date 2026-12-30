@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { DesktopSettings } from "@shared/protocol.js";
+import { isCanvasCardsSession } from "../chat/cards-session.js";
 import type { ChatController } from "../chat/useChat.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import { todayKey } from "../today.js";
@@ -16,6 +17,7 @@ export function useCourseSessionFile(
 ): void {
   const watched = useRef({ slug: activeCourse, file: controller.sessionFile });
   const ready = controller.messages.length > 0 || controller.preface !== null || controller.streaming;
+  const cardsSession = isCanvasCardsSession(controller.messages);
   useEffect(() => {
     const file = controller.sessionFile;
     const previous = watched.current;
@@ -38,6 +40,10 @@ export function useCourseSessionFile(
       return;
     }
     if (!ready) return;
+    if (cardsSession) {
+      watched.current = { slug: activeCourse, file };
+      return;
+    }
     const lesson =
       lessonIdFromMessages(controller.messages) ??
       (controller.messages.length === 0 ? lessonIdFromPreface(controller.preface) : null);
@@ -81,6 +87,7 @@ export function useCourseSessionFile(
     settings.courseLessonSessions,
     settings.courseSessions,
     update,
+    cardsSession,
     isPending,
     ready,
   ]);

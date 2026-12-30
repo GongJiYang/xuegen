@@ -4,6 +4,7 @@ import type {
   CanvasReviewReply,
   CanvasReviewRequest,
 } from "../../shared/canvas-review.js";
+import { pagesLabel } from "../../shared/book-pages.js";
 import { teachCardMarkdown } from "../../shared/canvas-teach.js";
 import type { LessonReview } from "../../shared/lesson-calls.js";
 import { cardPromptMarkdown } from "../lecture-raw.js";
@@ -190,13 +191,21 @@ async function runFix(
     return okReply(request, null);
   }
   const at = deps.now();
+  const pages =
+    result.value.card.pages === undefined
+      ? undefined
+      : pagesLabel({
+          format: target.material.format,
+          pageOffset: target.material.pageOffset,
+          range: result.value.card.pages,
+        });
   deps.patchDoc(
     request.canvasId,
     {
       setNodes: [
         {
           id: latestNode.id,
-          text: teachCardMarkdown(result.value.card),
+          text: teachCardMarkdown(result.value.card, pages),
           xuegen: {
             card: result.value.card,
             summary: result.value.summary,

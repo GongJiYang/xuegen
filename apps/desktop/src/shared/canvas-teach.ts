@@ -71,9 +71,9 @@ export function isCanvasTeachRequestRecord(value: unknown): value is CanvasTeach
   return isRecord(value) && isCanvasTeachRequest(value);
 }
 
-export function teachCardMarkdown(card: TeachCard): string {
+export function teachCardMarkdown(card: TeachCard, pagesText?: string): string {
   const lines = [`## 第 ${card.n} 张 · ${card.title}`];
-  if (card.pages !== undefined) lines.push("", `原书 pp.${card.pages.from}–${card.pages.to}`);
+  if (card.pages !== undefined) lines.push("", pagesText ?? `原书 pp.${card.pages.from}–${card.pages.to}`);
   lines.push("", card.paragraphs.join("\n\n"));
   if (card.check !== undefined) lines.push("", `想一想：${card.check}`);
   return lines.join("\n");
@@ -89,6 +89,7 @@ export function buildTeachCardNode(input: {
   source: TeachCardSource;
   at: string;
   lesson?: string | undefined;
+  pagesLabel?: string | undefined;
 }): CanvasDocNode {
   return {
     id: input.id,
@@ -97,7 +98,7 @@ export function buildTeachCardNode(input: {
     y: Math.round(input.y),
     width: TEACH_CARD_WIDTH,
     height: Math.round(input.height),
-    text: teachCardMarkdown(input.card),
+    text: teachCardMarkdown(input.card, input.pagesLabel),
     xuegen: {
       kind: "card",
       card: input.card,

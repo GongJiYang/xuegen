@@ -3,7 +3,9 @@
 // 只读，不写任何文件：课程页读暂存里的副本，周期/其他课程/概念目录读正式库（manifest.vault）。
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { completedIds, partialLessonIds, readSchedule } from "../course-schedule.mjs";
+import { completedIds, newLessonIdsOf, partialLessonIds, readSchedule } from "../course-schedule.mjs";
+import { doneIdsInLines } from "../done-ids.mjs";
+import { halfLearnedValueOf, hasUnansweredLine, lessonOfRecordBlock } from "../record-lines.mjs";
 import { lessonToday } from "../course-today.mjs";
 import { cycleStartOf } from "../course-cycle.mjs";
 import { isArchived } from "../course-parse.mjs";
@@ -14,7 +16,7 @@ import { rangePages } from "../after-plan.mjs";
 import { formatPageList } from "../../reading/shelf-after.mjs";
 import { lastRecordOf } from "../course-parse.mjs";
 import { bookOf, recordBlocks, RECORD_HEADING_RE, subjectOf } from "./rules.mjs";
-import { nextRecordId } from "./record-id.mjs";
+import { findRecordInDir, nextRecordId } from "./record-id.mjs";
 import { KEEP_RECORDS } from "./archive.mjs";
 
 export { bookOf };
@@ -181,12 +183,44 @@ export async function closeBrief(staging, manifest, today, options = {}) {
   const courseAbs = join(staging, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
   const cycleStart = cycleStartOf(join(manifest.vault, "wiki", "courses", `${slug}.md`), text, today);
-  const { lesson, next, plannedToday, week: derivedWeek, reason } = lessonAndNext(
-    text,
-    today,
-    cycleStart,
-    join(manifest.vault, "wiki", "courses", slug, "records"),
-  );
+  const recordsDir = join(manifest.vault, "wiki", "courses", slug, "records");
+  const normal = lessonAndNext(text, today, cycleStart, recordsDir);
+  const recordId = options.record ?? manifest.record ?? null;
+  let lesson = normal.lesson;
+  let next = normal.next;
+  let briefRecord = null;
+  if (recordId !== null) {
+    const found = findRecordInDir(staging, slug, recordId) ?? findRecordInDir(manifest.vault, slug, recordId);
+    if (found === null) throw new Error(`没有这条学习记录：${recordId}`);
+    if (!found.block.heading.includes("小结待写")) throw new Error(`这条记录已经不是「小结待写」：${recordId}`);
+    const schedule = readSchedule(text);
+    const knownIds = schedule === null ? new Set() : new Set(newLessonIdsOf(schedule));
+    const lessonId = lessonOfRecordBlock(found.block, knownIds);
+    const row = schedule?.rows.find((item) => item.kind === "new" && item.id === lessonId) ?? null;
+    if (row === null) throw new Error(`排期表里没有课次 ${lessonId}`);
+    const done = completedIds(text, { recordsDir });
+    const partial = partialLessonIds(text, { recordsDir });
+    lesson = {
+      id: row.id,
+      date: row.date,
+      content: row.content,
+      material: row.material,
+      doneWhen: row.doneWhen,
+      done: done.has(row.id),
+    };
+    const view = lessonToday(schedule, done, today, { partial });
+    const nextRow = view.defaultLesson;
+    next = nextRow === null ? null : { id: nextRow.id, date: nextRow.date, content: nextRow.content };
+    const doneIds = doneIdsInLines(found.block.body, knownIds);
+    briefRecord = {
+      id: recordId,
+      heading: found.block.heading,
+      done: lessonId === null ? doneIds.size > 0 : doneIds.has(lessonId),
+      unanswered: hasUnansweredLine(found.block.body),
+      left: halfLearnedValueOf(found.block.body),
+    };
+  }
+  const { plannedToday, week: derivedWeek, reason } = normal;
   const cycle = findCycle(await loadElasticCycles(manifest.vault), today);
   const courses = cycle ? await loadCourses(manifest.vault, cycle) : new Map();
   const count = recordBlocks(text).filter((block) => RECORD_HEADING_RE.test(block.heading)).length;
@@ -199,8 +233,9 @@ export async function closeBrief(staging, manifest, today, options = {}) {
     reason,
     week,
     cycleWeek: week?.cycleWeek ?? (cycle ? weekOf(cycle, today) : null),
-    recordId: nextRecordId(staging, slug, today, text),
-    records: { count, archiveAfterThis: count + 1 > KEEP_RECORDS },
+    recordId: recordId ?? nextRecordId(staging, slug, today, text),
+    ...(briefRecord === null ? {} : { record: briefRecord }),
+    records: { count, archiveAfterThis: recordId === null ? count + 1 > KEEP_RECORDS : count > KEEP_RECORDS },
     afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),
     outline: await outlineOf(manifest.vault, slug, today, { ...options, lesson: lesson?.id ?? null }),
     concepts: concepts(manifest.vault, manifest.subject),

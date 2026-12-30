@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { LessonCardView } from "../shared/lesson-card.js";
 import type { ChatMessage } from "../shared/protocol.js";
-import { cardPromptMarkdown, lectureRawMarkdown } from "./lecture-raw.js";
+import { cardMarkdown, cardPromptMarkdown, lectureRawMarkdown } from "./lecture-raw.js";
 
 const SLUG = "discrete-math-epp";
 const DATE = "2026-12-09";
@@ -405,5 +405,21 @@ describe("cardPromptMarkdown — 给模型的卡片 Markdown（#555 r1）", () =
     expect(markdown).toContain("### 第 1 张 · 乘积记号（§5.1 · 原书 pp.264–265）");
     expect(markdown).toContain("第一段正文。\n\n第二段正文。");
     expect(markdown).toContain("小题：为什么 0! = 1？");
+  });
+});
+
+describe("cardMarkdown optional page label", () => {
+  it("uses the passed label for canvas cards and keeps old lecture output unchanged without it", () => {
+    const card: LessonCardView = {
+      n: 1,
+      title: "定义",
+      covers: [],
+      paragraphs: ["正文"],
+      terms: [],
+      pages: { from: 281, to: 282 },
+    };
+    expect(cardMarkdown(card)).toContain("原书 pp.281–282");
+    expect(cardMarkdown(card, "原书 pp.258–259")).toContain("原书 pp.258–259");
+    expect(cardMarkdown(card, "原书 pp.258–259")).not.toContain("281");
   });
 });

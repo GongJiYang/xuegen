@@ -26,7 +26,7 @@ import { readWikiPage } from "./wiki-page.js";
 import { planUndoRun } from "./plan-undo.js";
 import { historyRun } from "./history.js";
 import { courseStopRun, prefsRemoveRun } from "./course-actions.js";
-import { courseEndRun } from "./course-end.js";
+import { courseEndRun, courseFeedbackRun, courseFinishRun, courseRecordStatusRun, courseUnfinishRun } from "./course-end.js";
 import { courseCompactRun } from "./course-compact.js";
 import { cycleAcceptOf, cyclePreviewOf } from "./cycle-next.js";
 import { resolveHome } from "../../agent/environment.js";
@@ -74,7 +74,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
     case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily": case "keys.exa":
       return keysRunHosted(resolveHome(), request);
     case "skills.list": case "skills.setEnabled": case "skills.fetch": case "skills.review": case "skills.discard": return skillsRequest(request);
-    case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore": case "canvas.fromCourse": case "canvas.fromCoursePreview": case "canvas.openSubject": case "canvas.startLesson": return canvasesRun(request);
+    case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore": case "canvas.fromCourse": case "canvas.fromCoursePreview": case "canvas.openSubject": case "canvas.startLesson": case "canvas.sectionLessons": case "canvas.assignSection": case "canvas.unassignSection": return canvasesRun(request);
     case "canvas.addMaterial": case "material.choices": case "material.open": return materialsRun(request);
     case "shelf.pageText": {
       const vault = requireVault();
@@ -103,7 +103,7 @@ type HandlerOnlyKind =
   | "skills.review"
   | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily" | "keys.exa"
   | "update.check" | "update.download" | "update.install" | "agent.restart"
-  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.fromCourse" | "canvas.fromCoursePreview" | "canvas.openSubject" | "canvas.startLesson" | "canvas.addMaterial" | "material.choices" | "material.open";
+  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.fromCourse" | "canvas.fromCoursePreview" | "canvas.openSubject" | "canvas.startLesson" | "canvas.sectionLessons" | "canvas.assignSection" | "canvas.unassignSection" | "canvas.addMaterial" | "material.choices" | "material.open";
 
 /** Requests that call a skill script and need a configured vault. */
 type ScriptRequest = Exclude<DataRequest, { kind: HandlerOnlyKind }>;
@@ -191,6 +191,10 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
       return courseStopRun(vault.vault, own.kind === "course.stop" ? "stop" : "resume", own.slug, today);
     case "course.end":
       return courseEndRun(vault.vault, own.slug, own.today, own.lesson);
+    case "course.finish": return courseFinishRun(vault.vault, own);
+    case "course.unfinish": return courseUnfinishRun(vault.vault, own.slug, own.record);
+    case "course.recordStatus": return courseRecordStatusRun(vault.vault, own.slug, own.record);
+    case "course.feedback": return courseFeedbackRun(vault.vault, own);
     case "prefs.remove":
       return prefsRemoveRun(vault.vault, own.subject, own.text);
     case "wiki.read":

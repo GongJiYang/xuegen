@@ -8,6 +8,7 @@ import { sameValue } from "../../shared/canvas-doc-types.js";
 import type { CanvasStartLessonResult } from "../../shared/canvas-course.js";
 import { sectionsForLesson } from "../../shared/lesson-sections.js";
 import { MATERIAL_WIDTH } from "../../shared/material.js";
+import { isBodySection } from "../../shared/section-body.js";
 import type { SubjectOutline, SubjectOutlineCourse } from "../../shared/subject-outline.js";
 import { materialOf } from "../canvas/nodes.js";
 import { COURSE_GROUP_GAP } from "./layout.js";
@@ -39,7 +40,7 @@ function materialPosition(doc: CanvasDoc): { x: number; y: number } {
   return { x: Math.round(minX - MATERIAL_WIDTH - COURSE_GROUP_GAP), y: Math.round(minY) };
 }
 
-function matchSections(input: {
+export function matchSections(input: {
   doc: CanvasDoc;
   bookSections: ReturnType<typeof sectionsForLesson>;
   material: ReturnType<typeof materialNodeOf>;
@@ -49,13 +50,16 @@ function matchSections(input: {
   const sections: CanvasLessonSection[] = [];
   const missing: string[] = [];
   for (const section of input.bookSections) {
+    if (!isBodySection(`${section.label} ${section.title}`)) continue;
     const old = input.previous?.sections.find((item) => item.label === section.label);
     if (old !== undefined && sectionExists(input.doc, old.material, old.section)) {
       sections.push(old);
       continue;
     }
     const number = labelNumber(section.label);
-    const matched = materialSections.find((item) => extractSectionNumber(item.title) === number);
+    const matched = materialSections.find(
+      (item) => isBodySection(item.title) && extractSectionNumber(item.title) === number,
+    );
     if (matched === undefined || input.material === null) {
       missing.push(section.label);
       continue;
@@ -99,10 +103,14 @@ function entryPatch(
     patch.lessons = { [key]: entry };
   }
   if (doc.xuegen.learning !== key) patch.learning = key;
-  return { patch, changed: patch.lessons !== undefined || patch.learning !== undefined };
+  if (doc.xuegen.free !== undefined) patch.free = null;
+  return {
+    patch,
+    changed: patch.lessons !== undefined || patch.learning !== undefined || patch.free !== undefined,
+  };
 }
 
-function findCourse(
+export function findCourse(
   outline: SubjectOutline,
   courseSlug: string,
 ): SubjectOutlineCourse {
@@ -142,6 +150,7 @@ export async function startLesson(
     missing: matched.missing,
     at: previous?.at ?? deps.now(),
   };
+  if (previous?.finish?.partial === true) delete entry.finish;
   const { patch, changed } = entryPatch(ensured.doc, key, entry);
   if (changed) deps.patchCanvas(input.id, patch, deps.now());
   return {

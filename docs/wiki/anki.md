@@ -56,7 +56,7 @@ order: 70
 
 ## 制卡
 
-**在哪、怎么用**：两处界面入口，都是给当前会话发一条提示词让学根起草：课程会话输入栏旁的「制卡」钮（`strings.lesson.cards`，悬停提示 `strings.lesson.cardsHint`）；书房书页摘录区的「把 n 句做成卡 →」（`strings.reading.shelfCards`，书页 `## 摘录` 里有 `#待做卡` 的句子时才出；`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:45-72`）。卡片面板里已经没有「让学根起草」——待制卡摘录页撤了之后那一行不再出（`apps/desktop/src/renderer/skins/bear/cards-panel.test.tsx:52-63`）。另外还有一条不用点的路：书页的[做卡开关](/shelf#做卡开关)（`shelfReadingStrings.cardsToggle`）开着时，学根写完要点 / 用户摘句后会主动提卡片草稿，用户确认才写入（`skills/reading/SKILL.md:22`）。
+**在哪、怎么用**：三处界面入口，都是给这门课的会话发一条提示词让学根起草：课程会话输入栏旁的「制卡」钮（`strings.lesson.cards`，悬停提示 `strings.lesson.cardsHint`）；学完收起来的那张卡底最右边的「制卡」钮（`canvasStrings.foldMakeCards`，悬停提示 `canvasStrings.foldMakeCardsHint`），按这节课画布上讲过的卡和没讲完的小节起草，切到会话页，只在回复里列出，确认后才写进卡片页和 Anki，这个会话在会话列表里叫「制卡」，不算今天开过这一节（见[画布](/canvas#学完的一节收成一张卡)）；书房书页摘录区的「把 n 句做成卡 →」（`strings.reading.shelfCards`，书页 `## 摘录` 里有 `#待做卡` 的句子时才出；`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:45-72`）。卡片面板里已经没有「让学根起草」——待制卡摘录页撤了之后那一行不再出（`apps/desktop/src/renderer/skins/bear/cards-panel.test.tsx:52-63`）。另外还有一条不用点的路：书页的[做卡开关](/shelf#做卡开关)（`shelfReadingStrings.cardsToggle`）开着时，学根写完要点 / 用户摘句后会主动提卡片草稿，用户确认才写入（`skills/reading/SKILL.md:22`）。
 **会发生什么**：「制卡」钮发 `strings.cards.draftPrompt`（`/skill:wiki-save` 开头，按技能「课程卡」起草：先列清单，再出定义、不变量、因果、易混点四类理论卡，不出做题卡，只列不写）。书房那句发 `strings.reading.shelfCardsPrompt`（`/skill:reading` 开头的书房做卡提示词）。学根按技能先把草稿（正面 / 背面 / 牌组）列在回复里，不写文件；用户确认后才逐张写进卡片页、再 push 进 Anki（见「同步到 Anki」）。书房做卡最后跑 `bookshelf.mjs card`，把用过的摘录从 `#待做卡` 标成 `#卡/<日期>`。起草会调模型，确认后改库。
 **规则与限制**：
 - 「制卡」钮只在课程会话、且学根已回答过之后出现；收课完成后按钮组换成「撤销这次收课 · 制卡」（`apps/desktop/src/renderer/core/chat/lesson-actions.ts:28-55`）。

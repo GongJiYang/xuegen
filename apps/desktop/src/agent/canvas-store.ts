@@ -18,6 +18,7 @@ import {
   type CanvasPatch,
   type CanvasTrashEntry,
 } from "../shared/canvas-doc.js";
+import { hydratePageOffsets } from "./canvas/hydrate.js";
 import {
   assertDirSafe,
   assertTargetInDir,
@@ -138,7 +139,7 @@ export function readCanvas(vault: string, id: string): CanvasDoc {
   }
   const parsed = parseCanvasDoc(text);
   if (!parsed.ok) throw new Error(`画布文件损坏：${parsed.reason}`);
-  return parsed.doc;
+  return hydratePageOffsets(vault, parsed.doc);
 }
 
 export function createCanvas(
@@ -196,9 +197,9 @@ export function patchCanvas(
     if (!parsed.ok) throw new Error(`画布文件损坏：${parsed.reason}`);
     const result = applyCanvasPatch(parsed.doc, patch, now);
     if (!result.ok) throw new Error(result.reason);
-    if (!result.changed) return { doc: result.doc, changed: false };
+    if (!result.changed) return { doc: hydratePageOffsets(vault, result.doc), changed: false };
     writeAtomic(dir, target, serializeCanvasDoc(result.doc));
-    return { doc: result.doc, changed: true };
+    return { doc: hydratePageOffsets(vault, result.doc), changed: true };
   });
 }
 

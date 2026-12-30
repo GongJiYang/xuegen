@@ -50,6 +50,12 @@ describe("commandEffect", () => {
     expect(parts.body).toBe(strings.commands.endTodayPrompt);
   });
 
+  it("does not run /收课 in a canvas cards session while keeping /制卡 and /总结", () => {
+    expect(commandEffect("/收课", true)).toEqual({ kind: "none" });
+    expect(commandEffect("/制卡", true).kind).toBe("prompt");
+    expect(commandEffect("/总结", true).kind).toBe("prompt");
+  });
+
   it("maps each /画图 type to the diagram skill prompt behind a 画图 marker", () => {
     for (const type of ["流程图", "对比图", "时序图", "思维导图", "概念关系图"]) {
       const parts = promptParts(`/画图 ${type}`);

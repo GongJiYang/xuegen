@@ -1,5 +1,5 @@
 import { SAME_COLUMN_TOLERANCE, compareNodeOrder } from "./canvas-card-push.js";
-import type { CanvasDocNode } from "./canvas-doc.js";
+import type { CanvasDocEdge, CanvasDocNode } from "./canvas-doc.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -39,6 +39,47 @@ function chainAnswers(nodes: readonly CanvasDocNode[], asked: CanvasDocNode): Ca
       result.push(child);
       queue.push(child.id);
     }
+  }
+  return result;
+}
+
+export function flowAnswersFrom(
+  nodes: readonly CanvasDocNode[],
+  edges: readonly CanvasDocEdge[],
+  rootId: string,
+): CanvasDocNode[] {
+  const flow = new Set<string>();
+  for (const edge of edges) {
+    if (edge.xuegen.by !== "flow") continue;
+    flow.add(`${edge.fromNode}\u0000${edge.toNode}`);
+  }
+  const children = new Map<string, CanvasDocNode[]>();
+  for (const node of nodes) {
+    const source = sourceNodeOf(node);
+    if (source === null) continue;
+    if (!flow.has(`${source}\u0000${node.id}`)) continue;
+    const list = children.get(source);
+    if (list === undefined) children.set(source, [node]);
+    else list.push(node);
+  }
+  const result: CanvasDocNode[] = [];
+  const visited = new Set<string>([rootId]);
+  const stack: Array<{ list: CanvasDocNode[]; index: number }> = [
+    { list: children.get(rootId) ?? [], index: 0 },
+  ];
+  while (stack.length > 0) {
+    const top = stack[stack.length - 1];
+    if (top === undefined) break;
+    const child = top.list[top.index];
+    top.index += 1;
+    if (child === undefined) {
+      stack.pop();
+      continue;
+    }
+    if (visited.has(child.id)) continue;
+    visited.add(child.id);
+    result.push(child);
+    stack.push({ list: children.get(child.id) ?? [], index: 0 });
   }
   return result;
 }

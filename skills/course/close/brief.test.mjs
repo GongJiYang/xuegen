@@ -409,6 +409,62 @@ test("openBrief / closeBrief：outline 注入 pdftohtml 抽清单，抛错时返
   assert.deepEqual(failed.outline, { items: [], counts: null, reason: "抽取失败：炸了" });
 });
 
+test("closeBrief --record：brief.lesson / outline / afterRead 按记录自己讲的那节取，next 是下一节，recordId 用原编号", async (t) => {
+  const f = await makeVault({ cycle: true });
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  await writeFile(join(f.vault, "wiki", "shelf", "epp-book.md"), BOOK_WITH_PDF);
+  const records = [
+    "### 2026-11-10-01（收课：D1、D2）",
+    "",
+    "- 完成：D1、D2",
+    "",
+    "### 2026-11-16-01（下课：D3 · 小结待写）",
+    "",
+    "完成：D3",
+    "",
+    "- 课次：D3（Ch3 §3.3–3.4：多重量词）。14:05 点了学完了；小结和仍待验证由学根补写。",
+    "",
+  ].join("\n");
+  const m = await stage(f, PAGE(records));
+  const calls = [];
+  const runPdftohtml = async (...args) => {
+    calls.push(args);
+    return OUTLINE_XML;
+  };
+  const b = await closeBrief(f.staging, { ...m, record: "2026-11-16-01" }, "2026-11-16", { runPdftohtml });
+  assert.equal(b.lesson.id, "D3");
+  assert.equal(b.lesson.done, true);
+  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
+  assert.equal(b.recordId, "2026-11-16-01");
+  assert.deepEqual(b.records, { count: 2, archiveAfterThis: false });
+  assert.deepEqual(b.record, {
+    id: "2026-11-16-01",
+    heading: "### 2026-11-16-01（下课：D3 · 小结待写）",
+    done: true,
+    unanswered: false,
+    left: null,
+  });
+  assert.deepEqual(b.afterRead.sections, [
+    { label: "§3.3", pages: "108–122" },
+    { label: "§3.4", pages: "123–136" },
+  ]);
+  assert.equal(calls[0][1], 131, "讲课清单按 D3 的页取");
+  const halfRecords = records.replace(
+    "完成：D3\n\n- 课次：D3",
+    "- 只学了一半：还没讲完 §5.2\n- 课次：D3",
+  );
+  const halfStage = await stage(f, PAGE(halfRecords));
+  const halfBrief = await closeBrief(f.staging, { ...halfStage, record: "2026-11-16-01" }, "2026-11-16", { runPdftohtml });
+  assert.equal(halfBrief.record.done, false);
+  assert.equal(halfBrief.record.left, "还没讲完 §5.2");
+  const archived = await stage(f, PAGE(records.replace(/### 2026-11-16-01[\s\S]*?\n\n## Relationships/, "## Relationships")), {
+    "2026-11.md": `# 11 月\n\n### 2026-11-16-01（下课：D3 · 小结待写）\n\n完成：D3\n\n- 课次：D3（Ch3 §3.3–3.4：多重量词）。14:05 点了学完了；小结和仍待验证由学根补写。\n`,
+  });
+  const fromArchive = await closeBrief(f.staging, { ...archived, record: "2026-11-16-01" }, "2026-11-16", { runPdftohtml });
+  assert.equal(fromArchive.lesson.id, "D3");
+  assert.equal(fromArchive.recordId, "2026-11-16-01");
+});
+
 test("openBrief --lesson：点名那节作为 lesson，讲课清单与课后读候选按它取；已学过 done:true；不存在列出还没学的", async (t) => {
   const f = await makeOpenVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));

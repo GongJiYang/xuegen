@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import { reveal, type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { cardTitleForAsk, rectIntersectsArea, truncateBackTitle } from "../../core/canvas/ask-view.js";
 import { readLearningCardId, writeLearningCardId } from "../../core/canvas/learning-store.js";
 import { viewportSize } from "./canvas-view-parts.js";
@@ -14,25 +14,26 @@ export interface CanvasPageBack {
 export function useCanvasPageLearning({
   canvasId,
   doc,
+  folded,
   sizes,
   displayView,
   viewportRef,
   far,
-  setView,
-  setSelected,
   visibleInsets,
+  revealNode,
 }: {
   canvasId: string;
   doc: CanvasDoc;
+  folded: CanvasDoc;
   sizes: ReadonlyMap<string, CanvasSize>;
   displayView: CanvasView;
   viewportRef: RefObject<HTMLDivElement | null>;
   far: boolean;
-  setView: (view: CanvasView) => void;
-  setSelected: (id: string | null) => void;
   visibleInsets: CanvasInsets;
+  revealNode: (id: string) => boolean;
 }): {
   learningId: string | null;
+  viewport: CanvasSize;
   recordLearned: (id: string) => void;
   back: CanvasPageBack | null;
   onBack: () => void;
@@ -61,8 +62,26 @@ export function useCanvasPageLearning({
     [canvasId],
   );
 
-  const learningNode = learningId === null ? undefined : doc.nodes.find((entry) => entry.id === learningId);
-  const size = learningId === null ? undefined : sizes.get(learningId);
+  const learningNodeOriginal =
+    learningId === null ? undefined : doc.nodes.find((entry) => entry.id === learningId);
+  const learningKey =
+    learningNodeOriginal !== undefined && typeof learningNodeOriginal.xuegen.lesson === "string"
+      ? learningNodeOriginal.xuegen.lesson
+      : null;
+  const cleared =
+    learningId !== null &&
+    learningKey !== null &&
+    doc.xuegen.lessons?.[learningKey]?.finish !== undefined;
+  useEffect(() => {
+    if (!cleared) return;
+    writeLearningCardId(canvasId, null);
+    const timer = setTimeout(() => setLearningId(null), 0);
+    return () => clearTimeout(timer);
+  }, [cleared, canvasId]);
+  const activeLearningId = cleared ? null : learningId;
+  const learningNode =
+    activeLearningId === null ? undefined : folded.nodes.find((entry) => entry.id === activeLearningId);
+  const size = activeLearningId === null ? undefined : sizes.get(activeLearningId);
   const rect = useMemo(() => {
     if (learningNode === undefined) return null;
     return {
@@ -77,23 +96,22 @@ export function useCanvasPageLearning({
     viewport.w > 0 &&
     viewport.h > 0 &&
     !rectIntersectsArea(rect, displayView, viewport, visibleInsets);
-  if (learningNode !== undefined && !outside && dismissed === learningId) setDismissed(null);
+  if (learningNode !== undefined && !outside && dismissed === activeLearningId) setDismissed(null);
   const back = useMemo<CanvasPageBack | null>(() => {
-    if (learningNode === undefined || rect === null || !outside || far || dismissed === learningId) {
+    if (learningNode === undefined || rect === null || !outside || far || dismissed === activeLearningId) {
       return null;
     }
     return { nodeId: learningNode.id, title: truncateBackTitle(cardTitleForAsk(learningNode) ?? "", 16) };
-  }, [learningNode, rect, outside, far, dismissed, learningId]);
+  }, [learningNode, rect, outside, far, dismissed, activeLearningId]);
 
   const onBack = useCallback((): void => {
-    if (back === null || rect === null) return;
-    if (viewport.w > 0 && viewport.h > 0) setView(reveal(displayView, rect, viewport, visibleInsets));
-    setSelected(back.nodeId);
-  }, [back, rect, viewport, setView, displayView, setSelected, visibleInsets]);
+    if (back === null) return;
+    revealNode(back.nodeId);
+  }, [back, revealNode]);
 
   const onDismissBack = useCallback((): void => {
-    setDismissed(learningId);
-  }, [learningId]);
+    setDismissed(activeLearningId);
+  }, [activeLearningId]);
 
-  return { learningId, recordLearned, back, onBack, onDismissBack };
+  return { learningId: activeLearningId, viewport, recordLearned, back, onBack, onDismissBack };
 }

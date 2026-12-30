@@ -7,6 +7,7 @@ import { reveal } from "../../core/lesson-canvas/viewport.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { expandFoldForNodePatch } from "@shared/canvas-fold.js";
 import { aiLinksByNode, type AiLinkInfo, type WhyBadgeRect } from "../../core/canvas/link-view.js";
 import { getLinkArrivals, subscribeLink } from "../../core/canvas/link-store.js";
 import { viewportSize } from "./canvas-view-parts.js";
@@ -156,6 +157,8 @@ export function useCanvasPageLinks({
     (id: string): void => {
       const node = docRef.current.nodes.find((entry) => entry.id === id);
       if (node === undefined) return;
+      const expand = expandFoldForNodePatch(docRef.current, id);
+      if (expand !== null) applyRef.current(expand);
       const viewport = viewportSize(viewportRef.current);
       const size = sizesRef.current.get(id);
       if (viewport.w > 0 && viewport.h > 0) {

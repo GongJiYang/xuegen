@@ -18,11 +18,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function reviewableLessonCard(doc: CanvasDoc, node: CanvasDocNode): boolean {
   if (node.xuegen.kind !== "card") return false;
-  if (typeof node.xuegen.lesson !== "string" || !isLessonKey(node.xuegen.lesson)) return false;
   if (lessonCardOf(node) === null) return false;
   const source = node.xuegen.source;
   if (!isRecord(source)) return false;
   if (typeof source.material !== "string" || typeof source.section !== "string") return false;
+  const keyed = typeof node.xuegen.lesson === "string" && isLessonKey(node.xuegen.lesson);
+  const free = doc.xuegen.free;
+  const inFree =
+    free !== undefined && free.material === source.material && free.section === source.section;
+  if (!keyed && !inFree) return false;
   const materialNode = doc.nodes.find((item) => item.id === source.material);
   if (materialNode === undefined) return false;
   const material = materialOf(materialNode);

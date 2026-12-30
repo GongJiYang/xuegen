@@ -851,6 +851,102 @@ describe("lessons / learning", () => {
     expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
   });
 
+  it("round-trips lesson finish and drops only a broken finish", () => {
+    const finish = {
+      record: "2026-12-22-01",
+      at: "2026-12-22T10:00:00.000Z",
+      undoable: true,
+      error: "学根中途关掉了",
+    };
+    const doc = docWith();
+    doc.xuegen.lessons = { "orbits/D9": lessonEntry({ finish }) };
+    const text = serializeCanvasDoc(doc);
+    expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
+
+    const broken: unknown[] = [
+      "bad",
+      { record: "2026-12-22-01", at: "2026-12-22T10:00:00.000Z", undoable: true, extra: 1 },
+      { record: "bad", at: "2026-12-22T10:00:00.000Z", undoable: true },
+      { record: "2026-12-22-01", at: "not-a-date", undoable: true },
+      { record: "2026-12-22-01", at: "2026-12-22T10:00:00.000Z", undoable: "yes" },
+      { record: "2026-12-22-01", at: "2026-12-22T10:00:00.000Z", undoable: true, error: 7 },
+    ];
+    for (const bad of broken) {
+      const raw = JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "T",
+          subject: null,
+          created: "c",
+          updated: "u",
+          lessons: { "orbits/D9": lessonEntry({ finish: bad }) },
+        },
+      });
+      const parsed = parseCanvasDoc(raw);
+      expect(parsed.ok, JSON.stringify(bad)).toBe(true);
+      if (!parsed.ok) continue;
+      const entry = parsed.doc.xuegen.lessons?.["orbits/D9"];
+      expect(entry, JSON.stringify(bad)).toBeDefined();
+      expect(entry).not.toHaveProperty("finish");
+      expect(entry?.topic).toBe("Ch5 §5.2：轨道");
+      expect(serializeCanvasDoc(parsed.doc)).not.toContain('"finish"');
+    }
+  });
+
+  it("round-trips finish.assign and drops only a broken assign", () => {
+    const free = {
+      material: "m1",
+      section: "s2",
+      label: "§5.2",
+      at: "2026-12-22T10:00:00.000Z",
+    };
+    const previous = { ...lessonEntry(), sections: [] };
+    const finish = {
+      record: "2026-12-22-01",
+      at: "2026-12-22T10:00:00.000Z",
+      undoable: true,
+      from: free,
+      assign: { learning: "orbits/D8", previous, cards: ["c1"] },
+    };
+    const doc = docWith();
+    doc.xuegen.lessons = { "orbits/D9": lessonEntry({ finish }) };
+    const parsed = parseCanvasDoc(serializeCanvasDoc(doc));
+    expect(parsed).toEqual({ ok: true, doc });
+
+    const badAssigns: unknown[] = [
+      "bad",
+      { learning: null, previous: null, cards: ["c1"], extra: 1 },
+      { learning: "bad key", previous: null, cards: [] },
+      { learning: null, previous: lessonEntry({ lesson: "D8" }), cards: [] },
+      { learning: null, previous: null, cards: [1] },
+    ];
+    for (const assign of badAssigns) {
+      const bad = { ...finish, assign };
+      const raw = JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "T",
+          subject: null,
+          created: "c",
+          updated: "u",
+          lessons: { "orbits/D9": lessonEntry({ finish: bad }) },
+        },
+      });
+      const result = parseCanvasDoc(raw);
+      expect(result.ok, JSON.stringify(assign)).toBe(true);
+      if (!result.ok) continue;
+      const got = result.doc.xuegen.lessons?.["orbits/D9"]?.finish;
+      expect(got, JSON.stringify(assign)).toBeDefined();
+      expect(got).not.toHaveProperty("assign");
+      expect(got?.record).toBe("2026-12-22-01");
+      expect(serializeCanvasDoc(result.doc)).not.toContain('"assign"');
+    }
+  });
+
   it("keeps old lesson entries without courseTitle/teach byte for byte and round-trips teach", () => {
     const oldText = JSON.stringify(
       {
@@ -1001,5 +1097,96 @@ describe("lessons / learning", () => {
     if (!setDangling.ok) return;
     expect(setDangling.doc.xuegen.learning).toBeUndefined();
     expect(setDangling.changed).toBe(false);
+  });
+  it("free 存一次再读一样；坏掉只丢它；补丁设 null 删掉；finish.from 原样往返", () => {
+    const free = {
+      material: "m1",
+      section: "s5",
+      label: "§5.5 算法正确性",
+      at: "2026-12-22T09:00:00.000Z",
+    };
+    const finish = {
+      record: "2026-12-22-01",
+      at: "2026-12-22T09:30:00.000Z",
+      undoable: true,
+      from: free,
+      partial: true as const,
+    };
+    const doc = docWith();
+    doc.xuegen.free = free;
+    doc.xuegen.lessons = {
+      "orbits/D9": lessonEntry({ finish }),
+    };
+    const text = serializeCanvasDoc(doc);
+    const parsed = parseCanvasDoc(text);
+    expect(parsed).toEqual({ ok: true, doc });
+    if (!parsed.ok) return;
+    expect(parsed.doc.xuegen.free).toEqual(free);
+    expect(parsed.doc.xuegen.lessons?.["orbits/D9"]?.finish).toEqual(finish);
+
+    for (const bad of [
+      "x",
+      { material: "m1", section: "s5", label: "§5.5" },
+      { material: "m1", section: "s5", label: "§5.5", at: "bad" },
+      { material: "", section: "s5", label: "§5.5", at: free.at },
+      { material: "m1", section: "s5", label: "§5.5", at: free.at, extra: 1 },
+    ]) {
+      const broken = parseCanvasDoc(
+        JSON.stringify({
+          nodes: [],
+          edges: [],
+          xuegen: { version: 1, title: "T", subject: null, created: "c", updated: "u", free: bad },
+        }),
+      );
+      expect(broken.ok).toBe(true);
+      if (!broken.ok) continue;
+      expect(broken.doc.xuegen.free).toBeUndefined();
+      expect(broken.doc.rest.xuegen.free).toBeUndefined();
+      expect(serializeCanvasDoc(broken.doc)).not.toContain('"free"');
+    }
+
+    const base = docWith();
+    const set = applyCanvasPatch(base, { free }, "2026-12-22T10:00:00.000Z");
+    expect(set.ok && set.changed).toBe(true);
+    if (!set.ok) return;
+    expect(set.doc.xuegen.free).toEqual(free);
+    const same = applyCanvasPatch(set.doc, { free }, "2026-12-22T10:00:01.000Z");
+    expect(same.ok && same.changed).toBe(false);
+    const cleared = applyCanvasPatch(set.doc, { free: null }, "2026-12-22T10:00:02.000Z");
+    expect(cleared.ok && cleared.changed).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.doc.xuegen.free).toBeUndefined();
+    expect(serializeCanvasDoc(cleared.doc)).not.toContain('"free"');
+  });
+});
+
+describe("applyNodeSet 清掉 xuegen 键", () => {
+  it("xuegen 里的 null 和 undefined 都删掉这个键", () => {
+    const base = docWith([
+      {
+        id: "n1",
+        type: "text",
+        x: 0,
+        y: 0,
+        width: 120,
+        height: 60,
+        text: "笔记",
+        xuegen: { kind: "note", review: { verdict: "doubt" }, keep: "1" },
+      },
+    ]);
+    const viaNull = applyCanvasPatch(base, { setNodes: [{ id: "n1", xuegen: { review: null } }] }, NOW);
+    expect(viaNull.ok && viaNull.changed).toBe(true);
+    if (!viaNull.ok) return;
+    expect(viaNull.doc.nodes[0]?.xuegen).toEqual({ kind: "note", keep: "1" });
+
+    const viaUndefined = applyCanvasPatch(
+      base,
+      { setNodes: [{ id: "n1", xuegen: { review: undefined } }] },
+      NOW,
+    );
+    expect(viaUndefined.ok && viaUndefined.changed).toBe(true);
+    if (!viaUndefined.ok) return;
+    expect(viaUndefined.doc.nodes[0]?.xuegen).toEqual({ kind: "note", keep: "1" });
+    expect(Object.hasOwn(viaUndefined.doc.nodes[0]?.xuegen ?? {}, "review")).toBe(false);
   });
 });

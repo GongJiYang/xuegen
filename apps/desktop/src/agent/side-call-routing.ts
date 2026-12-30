@@ -3,6 +3,7 @@ import { assertNever } from "../shared/protocol.js";
 import {
   canvasAskCall,
   canvasFindCall,
+  canvasFinishCall,
   canvasGradeCall,
   canvasLinkCall,
   canvasReviewCall,
@@ -27,6 +28,7 @@ type SideCallMessage = Extract<
       | "canvas-link"
       | "canvas-review"
       | "canvas-find"
+      | "canvas-finish"
       | "lesson-call";
   }
 >;
@@ -42,6 +44,7 @@ export function isSideCallMessage(message: HostToAgentMessage): message is SideC
     case "canvas-link":
     case "canvas-review":
     case "canvas-find":
+    case "canvas-finish":
     case "lesson-call":
       return true;
     default:
@@ -77,6 +80,9 @@ export function runSideCall(message: SideCallMessage, ctx: SideCallContext): voi
       return;
     case "canvas-find":
       void canvasFindCall(message, ctx);
+      return;
+    case "canvas-finish":
+      void canvasFinishCall(message, ctx);
       return;
     case "lesson-call":
       void lessonCall(message, ctx);

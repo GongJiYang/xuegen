@@ -127,9 +127,13 @@ export function applyNodeSet(w: Work, fields: CanvasNodePatch): boolean {
     if (key === "xuegen") {
       if (!isRecord(value)) continue;
       const current = next ?? node;
-      const nextXuegen = { ...current.xuegen, ...value } as CanvasNodeXuegen;
+      const nextXuegen = { ...current.xuegen } as Record<string, unknown>;
+      for (const [xuegenKey, xuegenValue] of Object.entries(value)) {
+        if (xuegenValue === null || xuegenValue === undefined) delete nextXuegen[xuegenKey];
+        else nextXuegen[xuegenKey] = xuegenValue;
+      }
       if (!sameValue(current.xuegen, nextXuegen)) {
-        ensure().xuegen = nextXuegen;
+        ensure().xuegen = nextXuegen as CanvasNodeXuegen;
         changed = true;
       }
       continue;

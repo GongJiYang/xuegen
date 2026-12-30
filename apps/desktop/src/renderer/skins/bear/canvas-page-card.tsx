@@ -3,9 +3,10 @@ import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import { answerXuegenFrom } from "@shared/canvas-ask.js";
 import { CONCEPT_WIDTH } from "@shared/canvas-concept.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
-import { isLessonTarget } from "@shared/canvas-teach.js";
+import { isFoldNode } from "@shared/canvas-fold.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
 import type { MaterialKind } from "../../core/canvas/material-view.js";
+import type { FoldCardInfo } from "../../core/canvas/fold-view.js";
 import { conceptOf } from "../../core/canvas/concept-view.js";
 import { materialOf } from "../../core/canvas/material-view.js";
 import { pageNoteOf } from "../../core/canvas/page-model.js";
@@ -13,6 +14,7 @@ import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import { stackCapsuleScale } from "../../core/canvas/stack.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import {
+  fallbackLessonMeta,
   lessonCardOf,
   type LessonCardMeta,
   type SectionProgress,
@@ -20,6 +22,7 @@ import {
 import { MaterialNode, type MaterialSplitOutcome } from "./material-node.js";
 import type { MaterialListStore } from "./material-sections.js";
 import { ConceptNode } from "./canvas-concept-node.js";
+import { CanvasFoldNode } from "./canvas-fold-node.js";
 import { LessonNode } from "./canvas-lesson-node.js";
 import { AnswerNode } from "./canvas-answer-node.js";
 import { NoteNode } from "./canvas-nodes.js";
@@ -66,35 +69,20 @@ export interface CanvasPageCardProps {
   conceptMaterialFile?: string | null | undefined;
   conceptMaterialKind?: MaterialKind | null | undefined;
   conceptSessionFile?: string | null | undefined;
+  foldInfo?: FoldCardInfo | undefined;
+  foldVisible?: boolean | undefined;
+  onToggleFold?: ((id: string, open: boolean) => void) | undefined;
+  onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
+  onCheckFold?: ((key: string) => void) | undefined;
+  onFoldNotify?: ((message: string) => void) | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
+  agentReady?: boolean | undefined;
   viewOnly?: boolean | undefined;
   sectionConcepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
   onSetConceptOpen?: ((id: string, open: boolean) => void) | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
   onRelated?: ((id: string, links: readonly string[]) => void) | undefined;
-}
-
-function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof lessonCardOf>>): LessonCardMeta {
-  return {
-    isNewest: true,
-    sectionDone: false,
-    sectionTitle: data.source.title,
-    total: data.card.total ?? data.card.n,
-    materialFile: null,
-    materialId: data.source.material,
-    sectionId: data.source.section,
-    pagesLabel: null,
-    materialKind: null,
-    tone: 1,
-    lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : null,
-    lessonId: null,
-    lessonLabel: null,
-    lessonLast: false,
-    lessonDone: false,
-    lessonMissing: [],
-    lessonNoBook: isLessonTarget(data.source.material, data.source.section, data.source.section),
-    lessonNextTarget: null,
-  };
 }
 
 export const CanvasPageCard = memo(function CanvasPageCard({
@@ -136,6 +124,14 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   conceptMaterialFile,
   conceptMaterialKind,
   conceptSessionFile,
+  foldInfo,
+  foldVisible,
+  onToggleFold,
+  onRetryFold,
+  onCheckFold,
+  onFoldNotify,
+  onMakeCards,
+  agentReady,
   viewOnly = false,
   sectionConcepts,
   onShowConcept,
@@ -147,6 +143,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   const lesson = lessonCardOf(node);
   const answer = answerXuegenFrom(node.xuegen);
   const concept = conceptOf(node);
+  const fold = isFoldNode(node);
   return (
     <NodeSlot
       id={node.id}
@@ -162,7 +159,24 @@ export const CanvasPageCard = memo(function CanvasPageCard({
       onClick={onClick}
     >
       {note === null ? (
-        materialOf(node) !== null ? (
+        fold && foldInfo !== undefined ? (
+          <CanvasFoldNode
+            canvasId={canvasId}
+            node={node}
+            info={foldInfo}
+            selected={selected}
+            color={color}
+            visible={foldVisible}
+            far={far}
+            viewOnly={viewOnly}
+            onToggle={(open) => onToggleFold?.(node.id, open)}
+            onRetryFold={onRetryFold}
+            onCheckFold={onCheckFold}
+            onNotify={onFoldNotify}
+            onMakeCards={onMakeCards}
+            agentReady={agentReady}
+          />
+        ) : materialOf(node) !== null ? (
           <MaterialNode
             node={node}
             selected={selected}
@@ -188,7 +202,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             canvasId={canvasId}
             node={node}
             data={lesson}
-            meta={lessonMeta ?? fallbackMeta(node, lesson)}
+            meta={lessonMeta ?? fallbackLessonMeta(node, lesson)}
             selected={selected}
             color={color}
             pendingNext={pendingNext}

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { toPdfRange } from "../../shared/book-pages.js";
 import { compareText } from "../../shared/text-order.js";
 import type { OutlineItem } from "../../shared/material.js";
 
@@ -80,7 +81,7 @@ export function shelfTocItems(text: string, offset: number): OutlineItem[] {
     const indent = (match[1] ?? "").length;
     const level = indent === 0 ? 1 : 2;
     const title = [entry.label, entry.title].filter((part) => part !== "").join(" ");
-    items.push({ level, title, page: entry.from + offset });
+    items.push({ level, title, page: toPdfRange({ from: entry.from, to: entry.from }, offset).from });
   }
   return items;
 }
@@ -90,7 +91,7 @@ export interface ShelfPage {
   title: string;
   subject: string;
   file: string;
-  pageOffset: number;
+  pageOffset: number | undefined;
   text: string;
 }
 
@@ -110,7 +111,7 @@ export function readShelfPage(vault: string, slug: string): ShelfPage | null {
     title: pageTitle(text, frontmatter, slug),
     subject: frontmatter.subject ?? "",
     file: frontmatter.file ?? "",
-    pageOffset: Number.isFinite(offsetRaw) ? offsetRaw : 0,
+    pageOffset: Number.isFinite(offsetRaw) ? offsetRaw : undefined,
     text,
   };
 }

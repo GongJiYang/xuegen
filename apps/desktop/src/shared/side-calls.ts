@@ -7,6 +7,7 @@ import { isCanvasAskRequest, isCanvasGradeRequest } from "./canvas-ask.js";
 import { isCanvasLinkRequest } from "./canvas-link.js";
 import { isCanvasReviewRequest } from "./canvas-review.js";
 import { isCanvasFindRequest } from "./canvas-find.js";
+import { isCanvasFinishRequest } from "./canvas-finish.js";
 
 export function isSideCallRequest(value: Record<string, unknown>): boolean {
   switch (value.type) {
@@ -28,6 +29,8 @@ export function isSideCallRequest(value: Record<string, unknown>): boolean {
       return isCanvasReviewRequest(value);
     case "canvas-find":
       return isCanvasFindRequest(value);
+    case "canvas-finish":
+      return isCanvasFinishRequest(value);
     case "lesson-call":
       return isLessonCallRequest(value);
     default:

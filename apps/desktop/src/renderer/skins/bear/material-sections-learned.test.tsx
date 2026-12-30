@@ -127,4 +127,39 @@ describe("MaterialSections learned concept", () => {
     fireEvent.click(row.querySelector<HTMLButtonElement>(".bear-mat-act--status")!);
     expect(onShowConcept).toHaveBeenCalledWith("k12");
   });
+
+  it("does not show 学过 or 讲这节 on a non-body section already stored as learned", () => {
+    const list: MaterialSection[] = [
+      { id: "s0", level: 1, title: "Preface", from: 13, to: 23 },
+      ...sections,
+    ];
+    const concepts = new Map([
+      ["s0", concept("k0", "s0", "Preface")],
+      ["s1", concept("k1", "s1")],
+    ]);
+    renderSections({}, concepts, list);
+    const preface = screen.getByText("Preface").closest(".bear-mat-sec")!;
+    expect(preface.textContent).not.toContain(conceptStrings.learned);
+    expect(preface.querySelector(".bear-mat-act--hover")).toBeNull();
+    expect(preface.querySelector("button")).toBeNull();
+    const body = screen.getByText("§1.1").closest(".bear-mat-sec")!;
+    expect(body.textContent).toContain(conceptStrings.learned);
+    expect(body.querySelector(".bear-mat-act--hover")).not.toBeNull();
+  });
+
+  it("keeps 讲过 on a non-body section that already has lesson cards", () => {
+    const list: MaterialSection[] = [
+      { id: "s0", level: 1, title: "Preface", from: 13, to: 23 },
+      ...sections,
+    ];
+    const concepts = new Map([["s0", concept("k0", "s0", "Preface")]]);
+    renderSections(
+      { s0: { status: "done", lastCardId: "c1", done: true, total: 1 } },
+      concepts,
+      list,
+    );
+    const preface = screen.getByText("Preface").closest(".bear-mat-sec")!;
+    expect(preface.textContent).toContain(canvasStrings.teachDone);
+    expect(preface.textContent).not.toContain(conceptStrings.learned);
+  });
 });

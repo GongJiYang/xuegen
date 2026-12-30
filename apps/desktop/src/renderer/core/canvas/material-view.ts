@@ -1,5 +1,6 @@
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { MaterialFormat, MaterialSection, MaterialSource, MaterialStatus, MaterialXuegen } from "@shared/material.js";
+import { pagesLabel } from "@shared/book-pages.js";
 import { canvasStrings } from "./strings.js";
 
 export type MaterialKind = "book" | "paper" | "web" | "article";
@@ -56,6 +57,7 @@ export function materialOf(node: CanvasDocNode): MaterialXuegen | null {
   const material: MaterialXuegen = { kind: "material", format, title, file: raw.file, status, sections };
   if (typeof raw.author === "string" && raw.author !== "") material.author = raw.author;
   if (typeof raw.shelf === "string" && raw.shelf !== "") material.shelf = raw.shelf;
+  if (typeof raw.pageOffset === "number" && Number.isInteger(raw.pageOffset)) material.pageOffset = raw.pageOffset;
   if (typeof raw.url === "string" && raw.url !== "") material.url = raw.url;
   if (typeof raw.pages === "number" && Number.isInteger(raw.pages) && raw.pages > 0) material.pages = raw.pages;
   if (raw.splitBy === "model") material.splitBy = "model";
@@ -106,11 +108,15 @@ export function sectionGroups(sections: readonly MaterialSection[]): MaterialSec
   return groups;
 }
 
-export function sectionRange(section: MaterialSection, format: MaterialFormat): string | null {
+export function sectionRange(
+  section: MaterialSection,
+  format: MaterialFormat,
+  pageOffset?: number,
+): string | null {
   if (format !== "pdf") return null;
   if (section.from === undefined) return null;
-  if (section.to === undefined || section.to === section.from) return `p.${section.from}`;
-  return `p.${section.from}–${section.to}`;
+  const to = section.to === undefined ? section.from : section.to;
+  return pagesLabel({ format, pageOffset, range: { from: section.from, to } });
 }
 
 export function placeholderTitleOf(source: MaterialSource, givenTitle?: string): string {

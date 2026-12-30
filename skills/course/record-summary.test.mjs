@@ -58,6 +58,7 @@ test("summaryOf：打勾是 done，没打勾没讲完是 partial，没打勾讲�
     reached: "两条定理都讲了，三道题答对",
     left: "没有",
     next: "先回扣定义，再讲下一节",
+    verified: true,
   });
   const partial = summaryOf(
     {
@@ -72,6 +73,7 @@ test("summaryOf：打勾是 done，没打勾没讲完是 partial，没打勾讲�
     reached: "只讲了定义",
     left: "例题还没讲",
     next: "接着讲例题",
+    verified: true,
   });
   const unverified = summaryOf(
     {
@@ -86,6 +88,7 @@ test("summaryOf：打勾是 done，没打勾没讲完是 partial，没打勾讲�
     reached: "三道题只答对两题",
     left: "第三题再练",
     next: "先重做第三题",
+    verified: true,
   });
 });
 
@@ -130,6 +133,21 @@ test("summaryOf：三句不齐、下课骨架或旧记录返回 null", () => {
   assert.equal(summaryOf({ heading: "### 2026-11-07-01（收课：D1）", lines: ["- 讲了前半。", "完成：D1"] }, new Set(["D1"])), null);
 });
 
+test("summaryOf：作答：没有，还没验证 → verified:false，行首可带 -、冒号全半角都认", () => {
+  for (const line of ["作答：没有，还没验证", "- 作答：没有，还没验证", "- 作答: 没有，还没验证", "作答: 没有，还没验证"]) {
+    const out = summaryOf(
+      { heading: "### 2026-11-07-01（收课：D1）", lines: ["完成：D1", line, ...SUMMARY] },
+      new Set(["D1"]),
+    );
+    assert.equal(out.verified, false, line);
+  }
+  const out = summaryOf(
+    { heading: "### 2026-11-07-01（收课：D1）", lines: ["完成：D1", ...SUMMARY] },
+    new Set(["D1"]),
+  );
+  assert.equal(out.verified, true);
+});
+
 test("summaryCharCount：维基链接只算显示字，公式算 1 个字", () => {
   assert.equal(summaryCharCount("[[页|字]]"), 1);
   assert.equal(summaryCharCount("[[离散数学|离散]]"), 2);
@@ -148,6 +166,7 @@ test("CLI：课程页里读到三句对象", async () => {
       reached: "两条定理都讲了，三道题答对",
       left: "没有",
       next: "先回扣定义，再讲下一节",
+      verified: true,
     });
   });
 });
@@ -201,6 +220,87 @@ test("CLI：坏 slug、坏 id、课程页不存在都中文报错且退出码非
   });
 });
 
+test("CLI --status：待写、已写、学了一半、没答题、不存在", async () => {
+  const text = page(
+    [
+      record("2026-11-07-01（下课：D1 · 小结待写）", ["完成：D1", "", "- 课次：D1（第 1 课）。14:05 点了学完了；小结和仍待验证由学根补写。"]),
+      record("2026-11-07-02（收课：D1 · 讲完）", ["完成：D1", ...SUMMARY]),
+      record("2026-11-07-03（下课：D2 · 小结待写）", ["- 课次：D2（第 2 课）。", "- 只学了一半：还没讲完 §5.2"]),
+      record("2026-11-07-04（收课：D3 · 讲完）", ["完成：D3", "- 作答：没有，还没验证", ...SUMMARY]),
+    ].join("\n\n"),
+  );
+  await withVault({ "wiki/courses/epp.md": text }, async (vault) => {
+    const status = async (id) => {
+      const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", id, "--status", "--json"]);
+      return JSON.parse(stdout);
+    };
+    assert.deepEqual(await status("2026-11-07-01"), {
+      exists: true,
+      pending: true,
+      done: true,
+      verified: true,
+      left: null,
+      summary: null,
+      text: "完成：D1\n\n- 课次：D1（第 1 课）。14:05 点了学完了；小结和仍待验证由学根补写。",
+      feedback: null,
+    });
+    const written = await status("2026-11-07-02");
+    assert.equal(written.exists, true);
+    assert.equal(written.pending, false);
+    assert.equal(written.done, true);
+    assert.equal(written.verified, true);
+    assert.equal(written.left, null);
+    assert.equal(written.summary.state, "done");
+    assert.equal(written.text, ["完成：D1", ...SUMMARY].join("\n"));
+    assert.deepEqual(await status("2026-11-07-03"), {
+      exists: true,
+      pending: true,
+      done: false,
+      verified: true,
+      left: "还没讲完 §5.2",
+      summary: null,
+      text: "- 课次：D2（第 2 课）。\n- 只学了一半：还没讲完 §5.2",
+      feedback: null,
+    });
+    const unanswered = await status("2026-11-07-04");
+    assert.equal(unanswered.exists, true);
+    assert.equal(unanswered.pending, false);
+    assert.equal(unanswered.done, true);
+    assert.equal(unanswered.verified, false);
+    assert.equal(unanswered.left, null);
+    assert.equal(unanswered.summary.verified, false);
+    assert.equal(unanswered.text, ["完成：D3", "- 作答：没有，还没验证", ...SUMMARY].join("\n"));
+    assert.deepEqual(await status("2026-11-09-01"), {
+      exists: false,
+      pending: false,
+      done: false,
+      verified: false,
+      left: null,
+      summary: null,
+      text: null,
+      feedback: null,
+    });
+  });
+});
+
+
+test("CLI --status：feedback 从记录里读，有没有都能分辨", async () => {
+  const pageText = page(
+    [
+      record("2026-11-07-01（收课：D1 · 讲完）", ["完成：D1", ...SUMMARY, "- 反馈：量 刚好 · 难度 吃力"]),
+      record("2026-11-07-02（收课：D2 · 讲完）", ["完成：D2", ...SUMMARY]),
+    ].join("\n\n"),
+  );
+  await withVault({ "wiki/courses/epp.md": pageText }, async (vault) => {
+    const status = async (id) => {
+      const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", id, "--status", "--json"]);
+      return JSON.parse(stdout);
+    };
+    assert.deepEqual((await status("2026-11-07-01")).feedback, { amount: "刚好", level: "吃力" });
+    assert.equal((await status("2026-11-07-02")).feedback, null);
+  });
+});
+
 test("summaryOf：冒号写在加粗里也认；开头不是两种之一就当没有三句", () => {
   const block = (reached) => ({
     heading: "### 2026-11-07-01（收课：第3讲 · 开头）",
@@ -209,4 +309,42 @@ test("summaryOf：冒号写在加粗里也认；开头不是两种之一就当�
   const ids = new Set(["第3讲"]);
   assert.equal(summaryOf(block("讲完了 · 都讲了"), ids)?.state, "done");
   assert.equal(summaryOf(block("前三段"), ids), null);
+});
+
+test("CLI --status：text 读课程页和归档里的正文，去掉首尾空行", async () => {
+  const body = ["完成：D1", "", "还有一句。"];
+  const pageText = page([
+    "### 2026-11-07-01（收课：D1）",
+    "",
+    "",
+    ...body,
+    "",
+    "",
+    record("2026-11-07-02（收课：D2）", ["完成：D2", ...SUMMARY]),
+  ].join("\n"));
+  const archived = `# 记录\n\n### 2026-10-07-01（收课：D1）\n\n${body.join("\n")}\n\n`;
+  await withVault(
+    {
+      "wiki/courses/epp.md": pageText,
+      "wiki/courses/epp/records/2026-10.md": archived,
+    },
+    async (vault) => {
+      const status = async (id) => {
+        const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", id, "--status", "--json"]);
+        return JSON.parse(stdout);
+      };
+      assert.equal((await status("2026-11-07-01")).text, body.join("\n"));
+      assert.equal((await status("2026-10-07-01")).text, body.join("\n"));
+      assert.equal((await status("2026-11-09-01")).text, null);
+      const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", "2026-11-07-02", "--json"]);
+      assert.deepEqual(JSON.parse(stdout), {
+        lesson: "D2",
+        state: "done",
+        reached: "两条定理都讲了，三道题答对",
+        left: "没有",
+        next: "先回扣定义，再讲下一节",
+        verified: true,
+      });
+    },
+  );
 });

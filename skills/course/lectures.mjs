@@ -207,7 +207,7 @@ function compareDateDesc(a, b) {
   return a < b ? 1 : -1;
 }
 
-async function list(root, subject) {
+export async function list(root, subject) {
   const courses = [];
   for (const slug of await courseSlugs(root, subject)) {
     const courseText = await readFile(join(root, "wiki", "courses", `${slug}.md`), "utf8").catch(() => null);

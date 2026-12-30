@@ -8,6 +8,7 @@ import type {
 } from "../../shared/canvas-teach.js";
 import { buildTeachCardNode, isLessonTarget, LESSON_TARGET } from "../../shared/canvas-teach.js";
 import { placeTeachCard, firstLessonCardPoint, type TeachCardRect } from "../../shared/canvas-teach-placement.js";
+import { pagesLabel } from "../../shared/book-pages.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import { answerRectsFor, isRecord, rectOf, uniqueId } from "../canvas/nodes.js";
 import type { CanvasTeachDeps } from "./deps.js";
@@ -215,6 +216,14 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
   const nodeId = uniqueId(deps, target.doc, "c");
   const at = deps.now();
   const { source, lesson } = sourceAndLesson(input, target);
+  const pages =
+    target.kind === "material" && input.card.pages !== undefined
+      ? pagesLabel({
+          format: target.material.format,
+          pageOffset: target.material.pageOffset,
+          range: input.card.pages,
+        })
+      : undefined;
   const node = buildTeachCardNode({
     id: nodeId,
     x: placement.x,
@@ -225,6 +234,7 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
     source,
     at,
     lesson,
+    ...(pages === undefined ? {} : { pagesLabel: pages }),
   });
   const edge = edgeFor(target.doc, target, previousNode, nodeId, deps);
   const cards = [...state.cards, nodeId];

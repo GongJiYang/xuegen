@@ -199,7 +199,7 @@ export async function intakeFile(
   if (shelf !== null) {
     result.shelf = shelf.slug;
     result.title = shelf.title;
-    result.pageOffset = shelf.pageOffset;
+    result.pageOffset = shelf.pageOffset ?? 0;
     return result;
   }
   const paper = matchPaperPage(vault, file);

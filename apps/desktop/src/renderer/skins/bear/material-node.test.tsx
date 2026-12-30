@@ -52,7 +52,7 @@ describe("MaterialNode", () => {
     expect(screen.getByText("Ch1")).toBeTruthy();
     expect(screen.getByText("Ch2")).toBeTruthy();
     expect(screen.queryByText("Sec 1.1")).toBeNull();
-    expect(container.textContent).toContain("p.1–19");
+    expect(container.textContent).toContain("PDF pp.1–19");
     const rows = container.querySelectorAll<HTMLElement>(".bear-mat-sec");
     expect(rows[0]?.textContent).not.toContain("讲这节");
     expect(rows[1]?.textContent).toContain("讲这节");
@@ -60,7 +60,7 @@ describe("MaterialNode", () => {
     const triangle = screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") });
     fireEvent.click(triangle);
     expect(screen.getByText("Sec 1.1")).toBeTruthy();
-    expect(container.textContent).toContain("p.3–8");
+    expect(container.textContent).toContain("PDF pp.3–8");
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.collapseSection("Ch1") }));
     expect(screen.queryByText("Sec 1.1")).toBeNull();
   });

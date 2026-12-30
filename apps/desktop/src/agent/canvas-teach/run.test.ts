@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasTeachRequest } from "../../shared/canvas-teach.js";
+import type { RunExecFile } from "../tools/run-script.js";
 import { patchCanvas, readCanvas } from "../canvas-store.js";
 import { runCanvasTeach } from "./run.js";
 import { firstResponse, makeDeps, nextResponse, setupFixture, type Fixture } from "./test-helpers.js";
@@ -87,6 +88,49 @@ describe("runCanvasTeach next", () => {
       toNode: reply.nodeId,
       xuegen: { by: "flow" },
     });
+  });
+
+  it("writes printed page labels into new cards while keeping PDF pages in card data and never saving pageOffset", async () => {
+    const f = fixture();
+    mkdirSync(`${f.vault}/wiki/shelf`, { recursive: true });
+    writeFileSync(
+      `${f.vault}/wiki/shelf/epp.md`,
+      ["---", "kind: book", "file: raw/books/epp.pdf", "page_offset: 23", "---", ""].join("\n"),
+      "utf8",
+    );
+    patchCanvas(
+      f.vault,
+      f.canvasId,
+      {
+        setNodes: [
+          {
+            id: "m1",
+            xuegen: {
+              format: "pdf",
+              file: "raw/books/epp.pdf",
+              shelf: "epp",
+              pages: 282,
+              sections: [{ id: "s1", level: 1, title: "第一章", from: 281, to: 282 }],
+            },
+          },
+        ],
+      },
+      "2026-12-22T10:00:00.000Z",
+    );
+    const exec: RunExecFile = (_cmd, _args, _opts, callback) => callback(null, "p281\fp282\f", "");
+    const complete = vi.fn().mockResolvedValue(
+      firstResponse({ plan: [{ title: "定义", from: 281, to: 282 }], card: { total: 1, pages: { from: 281, to: 282 } } }),
+    );
+    const reply = await runCanvasTeach(
+      request({ canvasId: f.canvasId }),
+      makeDeps(f, { complete, exec }),
+    );
+    if (!reply.ok || reply.nodeId === undefined) throw new Error("expected ok");
+    const card = readCanvas(f.vault, f.canvasId).nodes.find((node) => node.id === reply.nodeId)!;
+    expect(card.text).toContain("原书 pp.258–259");
+    expect(card.text).not.toContain("281");
+    expect((card.xuegen.card as Record<string, unknown>).pages).toEqual({ from: 281, to: 282 });
+    expect(readFileSync(`${f.vault}/wiki/canvases/${f.canvasId}.canvas`, "utf8")).not.toContain("pageOffset");
   });
 
   it("releases a prepared card without calling the model and then reports done", async () => {

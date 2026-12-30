@@ -1,24 +1,19 @@
-import type { CanvasDoc, CanvasDocNode, CanvasLessonSection } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasLessonSection } from "@shared/canvas-doc.js";
 import { isLessonTarget, LESSON_TARGET } from "@shared/canvas-teach.js";
 import {
+  lessonCardMatchesKey,
   lessonCardOf,
+  lessonSectionDone,
+  noBookLessonDone,
   sectionCards,
-  sectionProgress,
-  type LessonCardMeta,
-} from "./teach-view.js";
-import { materialOf } from "./material-view.js";
+} from "@shared/canvas-lesson-content.js";
+import type { LessonCardMeta } from "./teach-view.js";
 
 export interface LessonProgress {
   cards: number;
   next: CanvasLessonSection | null;
   last: string | null;
   finished: boolean;
-}
-
-function isLessonCard(node: CanvasDocNode, key: string): boolean {
-  const data = lessonCardOf(node);
-  if (data === null) return false;
-  return node.xuegen.lesson === key || isLessonTarget(data.source.material, data.source.section, key);
 }
 
 function fallbackTargetLast(doc: CanvasDoc, key: string, cards: readonly string[] | undefined): string | null {
@@ -33,17 +28,11 @@ function fallbackTargetLast(doc: CanvasDoc, key: string, cards: readonly string[
   return found[found.length - 1]?.id ?? null;
 }
 
-function sectionDone(doc: CanvasDoc, section: CanvasLessonSection): boolean {
-  const node = doc.nodes.find((item) => item.id === section.material && materialOf(item) !== null);
-  if (node === undefined) return false;
-  return sectionProgress(doc, node, section.section).done;
-}
-
 function lastLessonCard(doc: CanvasDoc, key: string): string | null {
   let best: { id: string; at: string; index: number } | null = null;
   for (let index = 0; index < doc.nodes.length; index += 1) {
     const node = doc.nodes[index]!;
-    if (!isLessonCard(node, key)) continue;
+    if (!lessonCardMatchesKey(node, key)) continue;
     const at = lessonCardOf(node)?.at ?? "";
     if (best === null || at > best.at || (at === best.at && index > best.index)) {
       best = { id: node.id, at, index };
@@ -67,13 +56,12 @@ export function lessonProgressOf(doc: CanvasDoc, key: string): LessonProgress {
   const sections = entry?.sections ?? [];
   let cards = 0;
   for (const node of doc.nodes) {
-    if (isLessonCard(node, key)) cards += 1;
+    if (lessonCardMatchesKey(node, key)) cards += 1;
   }
   const lessonLast = lastLessonCard(doc, key);
   if (entry !== undefined && sections.length === 0) {
     const state = entry.teach;
-    const planLength = state?.plan.length ?? 0;
-    const finished = planLength > 0 ? cards >= planLength : state?.status === "done" && cards > 0;
+    const finished = noBookLessonDone(state, cards);
     return {
       cards,
       next: finished ? null : { material: LESSON_TARGET, section: key, label: entry.topic },
@@ -84,7 +72,7 @@ export function lessonProgressOf(doc: CanvasDoc, key: string): LessonProgress {
   let next: CanvasLessonSection | null = null;
   let finished = sections.length > 0;
   for (const section of sections) {
-    if (sectionDone(doc, section)) continue;
+    if (lessonSectionDone(doc, section)) continue;
     finished = false;
     if (next === null) next = section;
   }

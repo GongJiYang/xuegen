@@ -126,7 +126,7 @@ export function App() {
   // Destructured so runCommand can name it in its dependency array.
   const controller = useChat(settings.disabledSkills);
   if (controller.sessionFile !== openSessionFile) setOpenSessionFile(controller.sessionFile);
-  const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null, controller.sessionRole?.kind === "domain");
+  const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null, controller.sessionRole?.kind === "domain", controller.messages);
   const {
     startedToday,
     intro,

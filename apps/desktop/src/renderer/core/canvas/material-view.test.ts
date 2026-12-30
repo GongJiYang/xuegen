@@ -79,8 +79,11 @@ describe("material-view", () => {
     expect(groups[1]?.children).toEqual([]);
   });
 
-  it("formats PDF page ranges only when from and to exist", () => {
-    expect(sectionRange({ id: "s1", level: 1, title: "A", from: 12, to: 18 }, "pdf")).toBe("p.12–18");
+  it("formats PDF page ranges with printed pages and falls back to PDF pages", () => {
+    expect(sectionRange({ id: "s1", level: 1, title: "A", from: 12, to: 18 }, "pdf")).toBe("PDF pp.12–18");
+    expect(sectionRange({ id: "s1", level: 1, title: "A", from: 281, to: 282 }, "pdf", 23)).toBe("原书 pp.258–259");
+    expect(sectionRange({ id: "s1", level: 1, title: "A", from: 281, to: 281 }, "pdf", 23)).toBe("原书 p.258");
+    expect(sectionRange({ id: "s1", level: 1, title: "A", from: 5, to: 5 }, "pdf", 23)).toBe("PDF p.5");
     expect(sectionRange({ id: "s1", level: 1, title: "A", href: "a.xhtml" }, "epub")).toBeNull();
   });
 

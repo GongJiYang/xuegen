@@ -182,7 +182,7 @@ describe("attachMaterialSections", () => {
       { id: "s2", level: 1 as const, title: "§2.2 Orbit", from: 21, to: 30 },
       { id: "s3", level: 1 as const, title: "Light", from: 40, to: 50 },
     ];
-    const attached = attachMaterialSections(selected.cards, "m1", sections);
+    const attached = attachMaterialSections(selected.cards, "m1", sections, 0);
     expect(attached.find((card) => card.title === "落体")).toMatchObject({ material: "m1", sections: ["s1"] });
     expect(attached.find((card) => card.title === "轨道")).toMatchObject({ material: "m1", sections: ["s2"] });
     expect(attached.find((card) => card.title === "光线")).toMatchObject({ material: "m1", sections: ["s3"] });
@@ -219,7 +219,7 @@ describe("attachMaterialSections", () => {
       lessonDate: "2026-11-12",
       sectionLabels: ["§1.6", "§1.7"],
     };
-    const attached = attachMaterialSections([card], "m1", catalog);
+    const attached = attachMaterialSections([card], "m1", catalog, 0);
     expect(attached[0]).toMatchObject({ material: "m1", sections: ["s12", "s13"] });
   });
 });
@@ -471,6 +471,7 @@ function fakeDeps(initial: CanvasDoc[] = []): {
     },
     readConceptPage: (path) => pages().get(`${VAULT}/${path}`) ?? "",
     findShelfFile: () => "raw/books/stars.md",
+    readShelfPageOffset: () => 0,
     newId: (prefix) => `${prefix}${++counter}`,
   };
   return { deps, docs, patches, backups, removed };
@@ -504,6 +505,76 @@ describe("fromCourse / fromCoursePreview", () => {
     });
     expect(doc?.nodes.some((node) => node.xuegen.kind === "material")).toBe(true);
     expect(doc?.edges.every((edge) => edge.xuegen.by === "flow")).toBe(true);
+  });
+
+  it("passes the book page_offset into section matching", async () => {
+    const data: SubjectStructure = {
+      subject: { id: "astronomy", title: "天文学" },
+      course: { slug: "orbits", title: "轨道力学", book: "stars" },
+      today: null,
+      chapters: [],
+      concepts: {
+        [`${VAULT}/wiki/knowledge/concepts/astronomy/900-collection.md`]: {
+          title: "前三章背诵合集",
+          definition: "合集定义。",
+          pages: "pp.1–159",
+          learned: { lesson: "D1", date: "2026-12-01" },
+          terms: [],
+          cards: 0,
+          pending: [],
+          deps: [],
+        },
+      },
+    };
+    const fake = fakeDeps();
+    fake.deps.readShelfPageOffset = () => 23;
+    fake.deps.addMaterial = async (input) => {
+      const doc = fake.docs.get(input.id);
+      if (doc === undefined) throw new Error("missing");
+      const result = applyCanvasPatch(
+        doc,
+        {
+          addNodes: [
+            {
+              id: "m1",
+              type: "text",
+              x: input.x,
+              y: input.y,
+              width: 320,
+              height: 300,
+              text: "# Stars",
+              xuegen: {
+                kind: "material",
+                format: "pdf",
+                title: "Stars",
+                file: "raw/books/stars.pdf",
+                shelf: input.source.shelf,
+                status: "ready",
+                sections: [
+                  { id: "title", level: 1, title: "Title Page", from: 1, to: 1 },
+                  { id: "contents", level: 1, title: "Contents", from: 5, to: 12 },
+                  { id: "preface", level: 1, title: "Preface", from: 13, to: 23 },
+                  { id: "s11", level: 2, title: "§1.1 Logic", from: 24, to: 36 },
+                  { id: "s34", level: 2, title: "§3.4 Relations", from: 169, to: 182 },
+                  { id: "s41", level: 2, title: "§4.1 Graphs", from: 183, to: 199 },
+                ],
+              },
+            },
+          ],
+        },
+        NOW,
+      );
+      if (!result.ok) throw new Error(result.reason);
+      fake.docs.set(input.id, result.doc);
+      return { nodeId: "m1", status: "ready", reused: false };
+    };
+    const result = await fromCourse(
+      { structure: data, subject: "astronomy", today: "2026-12-22", vault: VAULT },
+      fake.deps,
+    );
+    const doc = fake.docs.get(result.canvasId)!;
+    const conceptNode = doc.nodes.find((node) => node.xuegen.kind === "concept");
+    expect(conceptNode?.xuegen).toMatchObject({ material: "m1", sections: ["s11", "s34"] });
   });
 
   it("preview reports course, no canvas, total and missing", async () => {

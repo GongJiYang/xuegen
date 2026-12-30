@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type JSX } from "react";
 import type { MaterialSection } from "@shared/material.js";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
+import { isBodySection } from "@shared/section-body.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -33,6 +34,7 @@ function SectionRow({
   onShow,
   concept,
   onShowConcept,
+  pageOffset,
 }: {
   section: MaterialSection;
   hasChildren: boolean;
@@ -47,14 +49,16 @@ function SectionRow({
   onShow: ((sectionId: string) => void) | undefined;
   concept?: CanvasDocNode | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
+  pageOffset?: number | undefined;
 }): JSX.Element {
   const teachOn = useCanvasPlugin("teach");
-  const range = sectionRange(section, format);
+  const range = sectionRange(section, format, pageOffset);
   const state = progress ?? { status: "none" as const, lastCardId: null, done: false, total: 0 };
   const request = canvasId === "" ? undefined : getTeachRequest(teachKey(canvasId, materialId, section.id));
   const pending = request !== undefined && (request.pendingNext || request.skeleton);
   const status = pending && state.status === "none" ? "teaching" : state.status;
   const canTeach = !hasChildren;
+  const body = isBodySection(section.title);
   return (
     <div className="bear-mat-sec" data-level={String(section.level)}>
       {hasChildren ? (
@@ -92,7 +96,7 @@ function SectionRow({
             <span className="bear-mat-act-hover">{canvasStrings.teachGo}</span>
           </button>
         </span>
-      ) : canTeach && concept !== undefined ? (
+      ) : canTeach && body && concept !== undefined ? (
         <span className="bear-mat-end bear-mat-end--multi" data-teach-off={teachOn ? undefined : ""}>
           {range !== null && <span className="bear-mat-range">{range}</span>}
           <button
@@ -115,7 +119,7 @@ function SectionRow({
             </button>
           )}
         </span>
-      ) : canTeach && status === "none" ? (
+      ) : canTeach && body && status === "none" ? (
         <span className="bear-mat-end" data-teach-off={teachOn ? undefined : ""}>
           {range !== null && <span className="bear-mat-range">{range}</span>}
           {teachOn && (
@@ -147,9 +151,11 @@ export function MaterialSections({
   tones,
   concepts,
   onShowConcept,
+  pageOffset,
 }: {
   sections: readonly MaterialSection[];
   format: "pdf" | "epub" | "md";
+  pageOffset?: number | undefined;
   canvasId: string;
   materialId: string;
   progress: Readonly<Record<string, SectionProgress>>;
@@ -221,6 +227,7 @@ export function MaterialSections({
               onShow={onShow}
               concept={concepts?.get(group.top.id)}
               onShowConcept={onShowConcept}
+              pageOffset={pageOffset}
             />
             {open && (
               <>
@@ -243,6 +250,7 @@ export function MaterialSections({
                         onShow={onShow}
                         concept={concepts?.get(child.id)}
                         onShowConcept={onShowConcept}
+                        pageOffset={pageOffset}
                       />
                       {childOpen &&
                         sub.map((grand) => (
@@ -261,6 +269,7 @@ export function MaterialSections({
                             onShow={onShow}
                             concept={concepts?.get(grand.id)}
                             onShowConcept={onShowConcept}
+                            pageOffset={pageOffset}
                           />
                         ))}
                     </Fragment>
@@ -282,6 +291,7 @@ export function MaterialSections({
                     onShow={onShow}
                     concept={concepts?.get(grand.id)}
                     onShowConcept={onShowConcept}
+                    pageOffset={pageOffset}
                   />
                 ))}
               </>

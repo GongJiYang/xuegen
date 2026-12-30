@@ -1,9 +1,9 @@
 import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import { parseCardTries, type GradeVerdict } from "@shared/canvas-ask.js";
+import { lessonCardsOf, type LessonCard } from "@shared/canvas-lesson-content.js";
 import { teachStateFrom, type TeachSectionState } from "@shared/canvas-teach.js";
 import { splitEnglish } from "../terms/terms-view.js";
 import type { TermIndex, TermInfo } from "../terms/term-index.js";
-import { lessonCardOf, sectionCards, type LessonCardData } from "./teach-view.js";
 
 export type CanvasStudyCheckStatus = "unanswered" | "right" | "retry";
 
@@ -43,41 +43,6 @@ export interface CanvasStudyView {
 export interface CanvasStudyOptions {
   termIndex?: TermIndex | null | undefined;
   verdictOf?: ((nodeId: string) => GradeVerdict | null) | null | undefined;
-}
-
-interface LessonCard {
-  node: CanvasDocNode;
-  data: LessonCardData;
-  index: number;
-}
-
-function lessonCardsOf(doc: CanvasDoc, key: string): LessonCard[] {
-  const all: LessonCard[] = [];
-  doc.nodes.forEach((node, index) => {
-    if (node.xuegen.lesson !== key) return;
-    const data = lessonCardOf(node);
-    if (data !== null) all.push({ node, data, index });
-  });
-  const entry = doc.xuegen.lessons?.[key];
-  const sections = entry?.sections ?? [];
-  if (sections.length === 0) {
-    return all.sort((left, right) => left.data.card.n - right.data.card.n || left.index - right.index);
-  }
-  const ordered: LessonCard[] = [];
-  const used = new Set<string>();
-  for (const section of sections) {
-    const cards = sectionCards(doc, section.material, section.section)
-      .map((node) => all.find((item) => item.node.id === node.id))
-      .filter((item): item is LessonCard => item !== undefined && !used.has(item.node.id));
-    for (const item of cards) {
-      used.add(item.node.id);
-      ordered.push(item);
-    }
-  }
-  const rest = all
-    .filter((item) => !used.has(item.node.id))
-    .sort((left, right) => left.data.card.n - right.data.card.n || left.index - right.index);
-  return [...ordered, ...rest];
 }
 
 interface TermAliases {

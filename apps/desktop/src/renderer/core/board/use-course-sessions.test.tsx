@@ -167,6 +167,29 @@ describe("useCourseSessions", () => {
     expect(controller.send).toHaveBeenCalledWith("开始今天的学习");
   });
 
+  it("makes cards in a fresh session without changing the course or lesson sessions", async () => {
+    const controller = fakeController("/home/sessions/cards.jsonl");
+    const update = vi.fn();
+    const setActiveCourse = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([])}
+        update={update}
+        setActiveCourse={setActiveCourse}
+      />,
+    );
+    const text = withActionMarker("起草", "cards", { slug: "algebra", title: "代数" });
+    await act(async () => {
+      actions?.handleContinueFresh("algebra", text);
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "algebra" });
+    expect(controller.send).toHaveBeenCalledWith(text);
+    expect(setActiveCourse).toHaveBeenCalledWith("algebra");
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("only sends when already in that course's session", async () => {
     const controller = fakeController();
     const update = vi.fn();

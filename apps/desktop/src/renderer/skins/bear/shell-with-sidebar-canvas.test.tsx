@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { useContext, useEffect, type JSX } from "react";
+import { useContext, useEffect, type ComponentType, type JSX } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -11,6 +11,7 @@ import {
   emptyCanvasDoc,
   emptyRest,
   type CanvasDoc,
+  type CanvasDocNode,
   type CanvasLearningRef,
   type CanvasLessonEntry,
   type CanvasLessonSection,
@@ -19,6 +20,7 @@ import {
   type CanvasTrashEntry,
 } from "@shared/canvas-doc.js";
 import { buildConceptNode } from "@shared/canvas-concept.js";
+import { buildFoldNode } from "@shared/canvas-fold.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import type { ShellProps } from "../contract.js";
@@ -52,6 +54,20 @@ vi.mock("./subject-page.js", () => ({
   SubjectPage: (props: { subjectId: string }) => <div className="fake-subject-page" data-id={props.subjectId} />,
 }));
 
+const cardRenders = vi.hoisted(() => ({ byId: {} as Record<string, number> }));
+
+vi.mock("./canvas-page-card.js", async (importOriginal) => {
+  const actual = await importOriginal<{ CanvasPageCard: ComponentType<CanvasPageCardProps> }>();
+  const React = await import("react");
+  const Actual = actual.CanvasPageCard;
+  const Tracked = function Tracked(props: CanvasPageCardProps) {
+    cardRenders.byId[props.node.id] = (cardRenders.byId[props.node.id] ?? 0) + 1;
+    return React.createElement(Actual, props);
+  };
+  return { ...actual, CanvasPageCard: React.memo(Tracked) };
+});
+
+import type { CanvasPageCardProps } from "./canvas-page-card.js";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
 
 let docs: Map<string, CanvasDoc>;
@@ -178,6 +194,19 @@ beforeEach(() => {
       return Promise.resolve({ ok: false, code: "unknown", error: "no openSubject" });
     }
     if (kind === "course.today") return Promise.resolve({ ok: true, data: subjectToday });
+    if (kind === "course.recordStatus") return Promise.resolve({
+      ok: true,
+      data: {
+        exists: true,
+        pending: false,
+        done: false,
+        verified: false,
+        left: null,
+        summary: null,
+        text: null,
+        feedback: null,
+      },
+    });
     if (kind === "canvas.read") {
       const id = request.id as string;
       const error = readErrors.get(id);
@@ -472,6 +501,97 @@ describe("ShellWithSidebar 画布页", () => {
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a-2");
     await screen.findByDisplayValue("甲");
+  });
+
+  it("收起来的卡点「制卡」把提示词发给这门课的会话并切到会话页", async () => {
+    const doc = emptyCanvasDoc({ title: "画布", subject: "subject-a", now: NOW });
+    const key = "math/D10";
+    const withFold: CanvasDoc = {
+      ...doc,
+      nodes: [
+        buildFoldNode({
+          id: "fold-1",
+          lesson: key,
+          topic: "强归纳",
+          open: false,
+          at: NOW,
+          x: 100,
+          y: 100,
+        }),
+      ],
+      rest: emptyRest(),
+      xuegen: {
+        ...doc.xuegen,
+        learning: key,
+        lessons: {
+          [key]: {
+            course: "math",
+            lesson: "D10",
+            courseTitle: "离散数学",
+            topic: "强归纳",
+            sections: [],
+            missing: [],
+            at: NOW,
+            finish: { record: "2026-12-28-01", at: NOW, undoable: true },
+          },
+        },
+      },
+    };
+    docs.set("c", withFold);
+    listItems = [{ id: "c", title: "画布", subject: "subject-a", created: NOW, updated: NOW, nodes: 1 }];
+    const onCourseRequest = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...props({
+          sessions: { ...props().sessions, onCourseRequest },
+        })}
+      />,
+    );
+    await userEvent.click(await screen.findByTitle("画布"));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    const make = await screen.findByRole("button", { name: canvasStrings.foldMakeCards });
+    await userEvent.click(make);
+    await waitFor(() => expect(onCourseRequest).toHaveBeenCalledTimes(1));
+    const [slug, text] = onCourseRequest.mock.calls[0]!;
+    expect(slug).toBe("math");
+    expect(text).toContain("/skill:wiki-save 按「课程卡」起草 离散数学 D10（强归纳）的卡");
+    await waitFor(() => expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false));
+  });
+
+  it("外壳重画和 agentReady 变化都不让讲解卡重画", async () => {
+    const doc = emptyCanvasDoc({ title: "画布", subject: null, now: NOW });
+    const card: CanvasDocNode = {
+      id: "c1",
+      type: "text",
+      x: 100,
+      y: 100,
+      width: 480,
+      height: 200,
+      text: "## 归纳",
+      xuegen: {
+        kind: "card",
+        card: { n: 1, total: 1, title: "归纳", covers: [], paragraphs: ["正文"], terms: [] },
+        summary: "小结",
+        source: { material: "@lesson", section: "math/D10", title: "归纳" },
+        at: NOW,
+      },
+    };
+    docs.set("c", { ...doc, nodes: [card], rest: emptyRest() });
+    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "c");
+    const base = props();
+    const sessions = { ...base.sessions, onCourseRequest: vi.fn() };
+    const panels = { ...base.panels, today: { ...base.panels.today, agentReady: true } };
+    const shellProps = props({ panels, sessions });
+    const view = render(<ShellWithSidebar {...shellProps} />);
+    await waitFor(() => expect(cardRenders.byId["c1"] ?? 0).toBeGreaterThan(0));
+    cardRenders.byId = {};
+    view.rerender(<ShellWithSidebar {...shellProps} />);
+    expect(cardRenders.byId["c1"] ?? 0).toBe(0);
+    const nextPanels = { ...panels, today: { ...panels.today, agentReady: false } };
+    view.rerender(<ShellWithSidebar {...{ ...shellProps, panels: nextPanels }} />);
+    expect(cardRenders.byId["c1"] ?? 0).toBe(0);
   });
 
   it("画布概念卡点「看那节课的对话」跳到会话页并把文件交给 onPick", async () => {

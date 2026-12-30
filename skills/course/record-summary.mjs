@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneIdsInLines } from "./done-ids.mjs";
+import { feedbackOfLines, halfLearnedValueOf, isUnansweredLine, lessonOfRecordBlock } from "./record-lines.mjs";
 import {
   VERIFY_ID_RE,
   firstKnownLessonId,
@@ -150,6 +151,7 @@ export function summaryOf(block, knownIds = null) {
     reached: reached.text,
     left: parsed["还差什么"].trim(),
     next: parsed["下次从哪开始"].trim(),
+    verified: !lines.some(isUnansweredLine),
   };
 }
 
@@ -231,14 +233,41 @@ function archiveBlocks(recordsDir) {
   return blocks;
 }
 
-function findRecord(text, recordsDir, id, knownIds) {
+function findRecordBlock(text, recordsDir, id) {
   for (const block of pageBlocks(text)) {
-    if (recordIdOf(block.heading) === id) return summaryOf(block, knownIds);
+    if (recordIdOf(block.heading) === id) return block;
   }
   for (const block of archiveBlocks(recordsDir)) {
-    if (recordIdOf(block.heading) === id) return summaryOf(block, knownIds);
+    if (recordIdOf(block.heading) === id) return block;
   }
   return null;
+}
+
+function blockText(block) {
+  if (block === null || block === undefined) return null;
+  const lines = [...blockLines(block)];
+  while (lines.length > 0 && lines[0].trim() === "") lines.shift();
+  while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+  return lines.join("\n");
+}
+
+export function recordStatusOf(block, knownIds = null) {
+  if (block === null || block === undefined) {
+    return { exists: false, pending: false, done: false, verified: false, left: null, text: null, feedback: null };
+  }
+  const lines = blockLines(block);
+  const heading = blockHeading(block);
+  const ids = normalizeKnownIds(knownIds);
+  const lesson = lessonOfRecordBlock({ heading, body: lines }, ids);
+  return {
+    exists: true,
+    pending: heading.includes("小结待写"),
+    done: doneIdsOf(lines, lesson, ids),
+    verified: !lines.some(isUnansweredLine),
+    left: halfLearnedValueOf(lines),
+    text: blockText(block),
+    feedback: feedbackOfLines(lines),
+  };
 }
 
 function parseArgs(argv) {
@@ -247,7 +276,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (!arg.startsWith("--")) continue;
     const key = arg.slice(2);
-    if (["json", "help"].includes(key)) flags[key] = true;
+    if (["json", "help", "status"].includes(key)) flags[key] = true;
     else {
       flags[key] = argv[i + 1];
       i += 1;
@@ -266,7 +295,7 @@ function validRecordId(id) {
 }
 
 function usage() {
-  return "用法：node record-summary.mjs --vault <库> --slug <slug> --id YYYY-MM-DD-NN --json";
+  return "用法：node record-summary.mjs --vault <库> --slug <slug> --id YYYY-MM-DD-NN [--status] [--json]";
 }
 
 function main() {
@@ -286,7 +315,19 @@ function main() {
   const text = readFileSync(pageFile, "utf8");
   const knownIds = knownLessonIdsOf(text);
   const recordsDir = join(vault, "wiki", "courses", slug, "records");
-  const summary = findRecord(text, recordsDir, id, knownIds);
+  const block = findRecordBlock(text, recordsDir, id);
+  const summary = block === null ? null : summaryOf(block, knownIds);
+  if (flags.status) {
+    const status = { ...recordStatusOf(block, knownIds), summary };
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify(status)}\n`);
+      return;
+    }
+    process.stdout.write(
+      `存在：${status.exists ? "是" : "否"}\n待写：${status.pending ? "是" : "否"}\n完成：${status.done ? "是" : "否"}\n已验证：${status.verified ? "是" : "否"}\n只学了一半：${status.left ?? ""}\n`,
+    );
+    return;
+  }
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(summary)}\n`);
     return;

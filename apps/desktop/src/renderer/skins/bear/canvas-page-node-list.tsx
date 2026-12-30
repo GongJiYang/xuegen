@@ -17,6 +17,7 @@ import { CanvasAnswerSkeleton, type AnswerSkeletonView } from "./canvas-answer-n
 import { CanvasPageCard } from "./canvas-page-card.js";
 import type { TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
 import type { CanvasPageConcepts } from "./canvas-page-concepts.js";
+import type { FoldBinding } from "../../core/canvas/fold-view.js";
 
 interface ZState {
   map: Map<string, number>;
@@ -98,6 +99,7 @@ export function CanvasPageNodeList({
   onSelectLink,
   concepts,
   onShowConcept,
+  fold,
   viewOnly = false,
 }: {
   nodes: readonly CanvasPageNode[];
@@ -136,6 +138,7 @@ export function CanvasPageNodeList({
   onSelectLink?: ((linkId: string, nodeId: string) => void) | undefined;
   concepts: CanvasPageConcepts;
   onShowConcept: (nodeId: string) => void;
+  fold?: FoldBinding | undefined;
   viewOnly?: boolean | undefined;
 }): JSX.Element {
   const ids = nodes.map((entry) => entry.id);
@@ -254,6 +257,8 @@ export function CanvasPageNodeList({
             conceptMaterialFile={concepts.materials.get(entry.id)?.file ?? null}
             conceptMaterialKind={concepts.materials.get(entry.id)?.kind ?? null}
             conceptSessionFile={concepts.sessions.get(entry.id) ?? null}
+            foldInfo={fold?.foldInfos?.get(entry.id)} foldVisible={fold?.visibleIds?.has(entry.id)}
+            onToggleFold={fold?.onToggleFold} onRetryFold={fold?.onRetryFold} onCheckFold={fold?.onCheckFold} onFoldNotify={fold?.onNotify} onMakeCards={entry.doc.xuegen.kind === "fold" ? fold?.onMakeCards : undefined} agentReady={entry.doc.xuegen.kind === "fold" ? fold?.agentReady : undefined}
             viewOnly={viewOnly}
             sectionConcepts={concepts.sectionConcepts.get(entry.id)}
             onShowConcept={onShowConcept}

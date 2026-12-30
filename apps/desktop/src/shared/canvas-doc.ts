@@ -23,6 +23,7 @@ import {
   type CanvasNodeXuegen,
 } from "./canvas-doc-types.js";
 import { parseXuegen, xuegenRecord } from "./canvas-doc-xuegen.js";
+import { isFoldXuegen } from "./canvas-fold.js";
 
 export type {
   CanvasDoc,
@@ -31,9 +32,12 @@ export type {
   CanvasDocRest,
   CanvasDocXuegen,
   CanvasEdgeBy,
+  CanvasFreeSection,
   CanvasEdgePatch,
   CanvasEdgeXuegen,
+  CanvasLessonAssign,
   CanvasLessonEntry,
+  CanvasLessonFinish,
   CanvasLessonSection,
   CanvasLearningRef,
   CanvasListItem,
@@ -54,10 +58,24 @@ export {
   CANVAS_PATCH_KEYS,
   CANVAS_TEXT_LIMIT,
   CANVAS_TITLE_LIMIT,
+  CANVAS_XUEGEN_KEYS,
 } from "./canvas-doc-types.js";
+export {
+  CANVAS_FREE_KEYS,
+  CANVAS_LESSON_FINISH_KEYS,
+  CANVAS_LESSON_KEYS,
+  CANVAS_LESSON_SECTION_KEYS,
+  isCanvasLessonEntry,
+  isCanvasLessonAssign,
+  isCanvasLessonFinish,
+  isCanvasLessonSection,
+  isCanvasLessons,
+  parseCanvasLessons,
+} from "./canvas-doc-lesson.js";
 export { applyCanvasPatch } from "./canvas-doc-patch.js";
 export { reuseNodes } from "./canvas-doc-reuse.js";
 export { emptyRest } from "./canvas-doc-types.js";
+export { isCanvasFreeSection } from "./canvas-doc-lesson.js";
 
 export function emptyCanvasDoc(input: { title: string; subject: string | null; now: string }): CanvasDoc {
   return {
@@ -109,9 +127,10 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
       continue;
     }
     const rawNodeXuegen = isRecord(item.xuegen) ? item.xuegen : {};
-    const kind = typeof rawNodeXuegen.kind === "string" && CANVAS_NODE_KINDS.includes(rawNodeXuegen.kind)
+    const picked = typeof rawNodeXuegen.kind === "string" && CANVAS_NODE_KINDS.includes(rawNodeXuegen.kind)
       ? rawNodeXuegen.kind as CanvasNodeKind
       : item.type === "file" ? "material" : "note";
+    const kind = picked === "fold" && !isFoldXuegen(rawNodeXuegen) ? "note" : picked;
     const nodeXuegen: CanvasNodeXuegen = { kind };
     for (const [key, value] of Object.entries(rawNodeXuegen)) {
       if (key !== "kind") nodeXuegen[key] = value;
@@ -187,7 +206,9 @@ function serializeNode(node: CanvasDocNode, extras: Record<string, unknown> | un
   if (node.text !== undefined) out.text = node.text;
   if (node.file !== undefined) out.file = node.file;
   if (node.url !== undefined) out.url = node.url;
-  out.xuegen = orderedXuegen(node.xuegen, ["kind"]);
+  const xuegen = { ...node.xuegen };
+  delete xuegen.pageOffset;
+  out.xuegen = orderedXuegen(xuegen, ["kind"]);
   if (extras !== undefined) {
     for (const [key, value] of Object.entries(extras)) {
       if (!(key in out)) out[key] = value;

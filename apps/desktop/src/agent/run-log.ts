@@ -179,6 +179,15 @@ function addTokens(total: RunTokens, usage: Usage): RunTokens {
   };
 }
 
+export function finalizeRunRecord(
+  state: RunState,
+  aborted: boolean,
+  nowMs: number,
+  context: RunContext,
+): RunRecord {
+  return buildRecord(state, aborted, nowMs, context);
+}
+
 function buildRecord(state: RunState, aborted: boolean, nowMs: number, context: RunContext): RunRecord {
   const outcome = aborted ? "aborted" : state.lastStopReason === "error" ? "error" : "ok";
   return {

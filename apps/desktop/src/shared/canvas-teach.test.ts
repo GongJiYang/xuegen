@@ -236,6 +236,31 @@ describe("teachCardMarkdown", () => {
     expect(text).toContain("想一想：算一下 $f(g(1))$。");
     expect(text).toContain("pp.12–14");
   });
+
+  it("uses a passed page label and keeps the old format when none is passed", () => {
+    const card: TeachCard = {
+      n: 1,
+      title: "定义",
+      covers: [],
+      paragraphs: ["正文"],
+      terms: [],
+      pages: { from: 281, to: 282 },
+    };
+    expect(teachCardMarkdown(card)).toContain("原书 pp.281–282");
+    expect(teachCardMarkdown(card, "原书 pp.258–259")).toContain("原书 pp.258–259");
+    expect(teachCardMarkdown(card, "原书 pp.258–259")).not.toContain("281");
+    expect(buildTeachCardNode({
+      id: "c1",
+      x: 0,
+      y: 0,
+      height: 100,
+      card,
+      summary: "小结",
+      source: { material: "m1", section: "s1", title: "第一节" },
+      at: "2026-12-22T10:00:00.000Z",
+      pagesLabel: "原书 pp.258–259",
+    }).text).toContain("原书 pp.258–259");
+  });
 });
 
 describe("placeTeachCard with answer cards", () => {

@@ -101,7 +101,9 @@ export const canvasStrings = {
   teachGo: "去看",
   teachReading: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
     const word = kind === "book" ? "原书" : "原文";
-    return range === null ? `在读${word}…` : `在读${word} ${range}…`;
+    if (range === null) return `在读${word}…`;
+    if (range.startsWith("原书 ")) return `在读${range}…`;
+    return `在读${word} ${range}…`;
   },
   teachWriting: (n: number): string => `在写第 ${n} 张…`,
   teachNext: "讲下一张",
@@ -117,7 +119,9 @@ export const canvasStrings = {
   teachThink: "想一想",
   teachOpenOriginal: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
     const word = kind === "book" ? "原书" : "原文";
-    return range === null ? `看${word}` : `看${word} ${range}`;
+    if (range === null) return `看${word}`;
+    if (range.startsWith("原书 ")) return `看${range}`;
+    return `看${word} ${range}`;
   },
   teachOpenTitle: (range: string | null): string =>
     range === null ? "打开原文" : `打开原文（${range}，不跳页）`,
@@ -153,4 +157,21 @@ export const canvasStrings = {
   thinkVerdict: { right: "对", partial: "部分对", wrong: "再想想" },
   backTo: (title: string): string => `↩ 回到 ${title}`,
   backClose: "先不回去",
+  foldLearned: "学的",
+  foldCards: (count: number): string => `${count} 张卡`,
+  foldAsked: (count: number): string => `问过 ${count} 次`,
+  foldExpand: (count: number): string => `展开 ${count} 张`,
+  foldCollapse: "收起",
+  foldRemoved: "收起来的卡都放回画布了",
+  foldVerified: "学完了",
+  foldUnverified: "学完了，还没验证",
+  foldWriting: "学习记录写好后，这里会写学到哪、还差什么。",
+  foldWriteFailed: (reason: string): string => `学习记录没写成：${reason}`,
+  foldRecordReadFailed: "学习记录没读出来",
+  foldRetry: "再试一次",
+  foldRecordShow: "看学习记录",
+  foldRecordHide: "收起学习记录",
+  foldSummaryLabels: { reached: "学到哪", left: "还差什么", next: "下次从哪开始" },
+  foldMakeCards: "制卡",
+  foldMakeCardsHint: "起草这节的卡，先给你看，确认后才写",
 } as const;
