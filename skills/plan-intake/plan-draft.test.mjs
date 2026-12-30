@@ -347,6 +347,8 @@ test("draftReport：截止太近、now 撞主攻日都报出来，周六低强�
     { today: "2026-11-06", cycle },
   );
   assert.ok(now.problems.some((problem) => problem === "周二是主攻日（编程范式），会和主项抢时间"), now.problems.join("\n"));
+  assert.deepEqual(now.dayProblems, ["周二是主攻日（编程范式），会和主项抢时间"]);
+  assert.deepEqual(tight.dayProblems, []);
 
   const sat = draftReport(
     { ...baseDraft({ place: "now", routeCycle: null, lessons, days: ["sat"] }) },

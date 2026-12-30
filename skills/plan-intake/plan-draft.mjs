@@ -264,6 +264,7 @@ export function draftReport(draft, ctx) {
   const days = Array.isArray(draft.days) ? draft.days : [];
   const weeks = lessons.length === 0 ? null : Math.ceil(lessons.length / days.length);
   const problems = [];
+  const dayProblems = [];
 
   if (lessons.length === 0) {
     problems.push("没有目录，估不出课次：书页补「## 目录」或在草稿里写 lessons");
@@ -289,14 +290,15 @@ export function draftReport(draft, ctx) {
       if (index === -1) continue;
       const slot = cycle.template ? cycle.template[index] : null;
       if (slot && slot.type === "深度") {
-        problems.push(
+        dayProblems.push(
           `${WEEKDAY_ZH[index]}是主攻日（${subjectShortName(cycle, slot.subject)}），会和主项抢时间`,
         );
       }
     }
   }
 
-  return { lessons, weeks, problems, oversize };
+  problems.push(...dayProblems);
+  return { lessons, weeks, problems, dayProblems, oversize };
 }
 
 // ---- 读库 ----

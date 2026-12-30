@@ -17,6 +17,7 @@ export function PlanDraftCard({ card, panel }: { card: PlanDraftCardView; panel:
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const busy = panel.busy === card.slug;
+  const problems = card.problems(place);
   const edit = (): void => {
     setEditing(true);
     document.querySelector<HTMLTextAreaElement>(".bear-cinput")?.focus();
@@ -66,12 +67,12 @@ export function PlanDraftCard({ card, panel }: { card: PlanDraftCardView; panel:
           </div>
         </dl>
       )}
-      {card.problems.length > 0 && <ul className="bear-draft-problems" role="alert">{card.problems.map((l) => <li key={l}>{l}</li>)}</ul>}
+      {problems.length > 0 && <ul className="bear-draft-problems" role="alert">{problems.map((l) => <li key={l}>{l}</li>)}</ul>}
       {panel.error !== null && panel.error.slug === card.slug && <p className="bear-draft-err" role="alert">{panel.error.message}</p>}
       {editing && <p className="bear-draft-meta">{s.editHint}</p>}
       <div className="bear-draft-acts">
         {card.broken === null && (
-          <button type="button" className="bear-btn bear-btn-primary" disabled={busy || card.problems.length > 0} onClick={() => panel.onAccept(card.slug, place)}>
+          <button type="button" className="bear-btn bear-btn-primary" disabled={busy || problems.length > 0} onClick={() => panel.onAccept(card.slug, place)}>
             {card.choices.find((c) => c.place === place)?.accept ?? ""}
           </button>
         )}

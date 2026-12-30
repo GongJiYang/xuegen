@@ -10,6 +10,7 @@ export interface PlanDraftReport {
   lessons: PlanDraftLesson[];
   weeks: number | null;
   problems: string[];
+  dayProblems?: string[];
   oversize?: { label: string; weight: number }[];
 }
 /** One draft of `plan-draft.mjs list --json`；读坏的草稿只有 slug + error。 */
