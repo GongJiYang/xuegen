@@ -17,6 +17,13 @@ function baseProps(overrides: Partial<SkillsPanelProps> = {}): SkillsPanelProps 
   return { ...SAMPLE_PANELS.skills, tool: "skills", ...overrides };
 }
 
+describe("Bear 技能 panel · 设定项", () => {
+  it("has no 上课视图 setting", () => {
+    render(<SkillsPanel {...baseProps()} />);
+    expect(screen.queryByText("上课视图")).toBeNull();
+  });
+});
+
 describe("Bear 技能 panel · 今天学过开关", () => {
   it("puts the checkbox first and reports a tick", async () => {
     const onToggle = vi.fn();

@@ -1,10 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   LESSON_VIEWS,
   LESSON_VIEW_KEYS,
   activeLessonView,
+  lessonCanvasEntry,
   readLessonViewPrefs,
 } from "./registry.js";
+
+beforeEach(() => {
+  lessonCanvasEntry.on = true;
+});
+
+afterEach(() => {
+  lessonCanvasEntry.on = false;
+});
 
 describe("lesson-views registry", () => {
   it("registers chat and canvas, with only scroll ready", () => {
@@ -65,5 +74,11 @@ describe("lesson-views registry", () => {
     expect(activeLessonView(canvas, true)).toBe("canvas");
     const chat = readLessonViewPrefs({ lessonView: "chat" });
     expect(activeLessonView(chat, true)).toBe("chat");
+  });
+
+  it("keeps every session on chat while the canvas entry is off", () => {
+    lessonCanvasEntry.on = false;
+    const canvas = readLessonViewPrefs({});
+    expect(activeLessonView(canvas, true)).toBe("chat");
   });
 });

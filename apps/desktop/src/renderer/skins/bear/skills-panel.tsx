@@ -16,7 +16,6 @@ import { CardsPanel } from "./cards-panel.js";
 import { routineStrings } from "../../core/board/routine-strings.js";
 import { PrefsBlock } from "./prefs-block.js";
 import { KeysSection } from "./keys-section.js";
-import { LessonViewsBlock } from "./lesson-views-block.js";
 import { ShellNavContext } from "./tiles-context.js";
 import { learningStrings } from "../../core/learning/strings.js";
 import { learningSummary } from "../../core/learning/view.js";
@@ -125,7 +124,6 @@ export function SkillsPanel({
       )}
       {check !== undefined && <CheckBlock check={check} />}
       {prefs !== undefined && <PrefsBlock prefs={prefs} />}
-      <LessonViewsBlock />
       <div data-slot="skills-install">
         <h3>{strings.skills.installCaption}</h3>
         <p>

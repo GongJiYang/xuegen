@@ -86,7 +86,10 @@ export function readLessonViewPrefs(options: Readonly<Record<string, string>>): 
   return { view, layout, off };
 }
 
+export const lessonCanvasEntry = { on: false };
+
 export function activeLessonView(prefs: LessonViewPrefs, hasCards: boolean): LessonViewId {
+  if (!lessonCanvasEntry.on) return "chat";
   if (!hasCards) return "chat";
   return prefs.view;
 }
