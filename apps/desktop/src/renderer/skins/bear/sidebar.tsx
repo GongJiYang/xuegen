@@ -61,6 +61,19 @@ export function BearSidebar(props: {
     setDraft("");
     setCreating(false);
   };
+  const renderFolder = (folder: Folder): ReactElement => (
+    <FolderView
+      key={filtering ? `${folder.key}:search` : folder.key}
+      folder={folder}
+      defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)}
+      onPage={onPage}
+      onPickSession={onPickSession}
+      customApi={customApi}
+      onOpenSubject={props.onOpenSubject}
+      subjectId={props.subjectId ?? null}
+      filtering={filtering}
+    />
+  );
   return (
     <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
       <div className="bear-side-chrome">
@@ -177,35 +190,10 @@ export function BearSidebar(props: {
             onBlur={() => setCreating(false)}
           />
         )}
-        {!collapsed &&
-          primary.map((folder) => (
-            <FolderView
-              key={filtering ? `${folder.key}:search` : folder.key}
-              folder={folder}
-              defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)}
-              onPage={onPage}
-              onPickSession={onPickSession}
-              customApi={customApi}
-              onOpenSubject={props.onOpenSubject}
-              subjectId={props.subjectId ?? null}
-              filtering={filtering}
-            />
-          ))}
+        {!collapsed && primary.map(renderFolder)}
         {!collapsed && (
           <div className="bear-side-minor">
-            {minor.map((folder) => (
-              <FolderView
-                key={filtering ? `${folder.key}:search` : folder.key}
-                folder={folder}
-                defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)}
-                onPage={onPage}
-                onPickSession={onPickSession}
-                customApi={customApi}
-                onOpenSubject={props.onOpenSubject}
-                subjectId={props.subjectId ?? null}
-                filtering={filtering}
-              />
-            ))}
+            {minor.map(renderFolder)}
             <button
               type="button"
               className={"bear-side-item bear-side-sub bear-side-trash" + (page === "trash" ? " is-on" : "")}

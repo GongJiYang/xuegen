@@ -1110,7 +1110,7 @@ describe("侧栏和会话列表仍走旧的上课", () => {
             onOpenCourse,
             onPick,
           },
-          planbook: <Sink domains={DOMAINS} />,
+          planbook: <Sink domains={[{ id: "other", title: "其他科目" }]} />,
         })}
       />,
     );
