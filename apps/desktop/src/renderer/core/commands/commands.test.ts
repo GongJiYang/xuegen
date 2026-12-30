@@ -66,6 +66,15 @@ describe("command table", () => {
     expect(isUnknownCommand("/收课", all)).toBe(true);
   });
 
+  it("drops /收课 when the lesson is done while keeping /制卡 and /总结", () => {
+    const all = allCommands(SKILLS, [], true, false, false, true);
+    const commands = all.map((entry) => entry.command);
+    expect(commands).not.toContain("/收课");
+    expect(commands).toContain("/制卡");
+    expect(commands).toContain("/总结");
+    expect(allCommands(SKILLS, [], true, false, false, false).map((entry) => entry.command)).toContain("/收课");
+  });
+
   it("drops the commands that write to the vault in a read-only session", () => {
     const all = allCommands(SKILLS, [], false, true);
     const commands = all.map((entry) => entry.command);

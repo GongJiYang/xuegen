@@ -232,6 +232,26 @@ describe("lessonActions 下课后接着学", () => {
   });
 });
 
+describe("lessonActions 学完的课", () => {
+  it("hides 下课 when the lesson is done", () => {
+    expect(lessonActions("ctm", answered, null, false, true)).toEqual([]);
+  });
+
+  it("keeps 撤销下课 and 制卡 right after closing", () => {
+    const closed: ChatMessage[] = [user(END), ...answered];
+    expect(lessonActions("ctm", closed, null, false, true).map((action) => action.label)).toEqual([
+      endStrings.undo,
+      strings.lesson.cards,
+    ]);
+  });
+
+  it("still offers 下课 when the lesson is unfinished", () => {
+    expect(lessonActions("ctm", answered, null, false, false).map((action) => action.label)).toEqual([
+      endStrings.end,
+    ]);
+  });
+});
+
 describe("closeCount", () => {
   it("counts answered closes and skips one with no answer yet", () => {
     expect(closeCount([user(withActionMarker("今天学到这里", "close")), ...answered])).toBe(1);

@@ -27,6 +27,7 @@ import { useRoutine } from "./core/board/use-routine.js";
 import { useCalendar } from "./core/board/use-calendar.js";
 import { useCycle } from "./core/board/use-cycle.js";
 import { useCourseToday } from "./core/board/use-course-today.js";
+import { lessonDoneOf } from "./core/board/course-today.js";
 import { useSubjects } from "./core/board/use-subjects.js";
 import { isControlSession, useControlSession } from "./core/board/use-control-session.js";
 import { useControlPlanbook } from "./core/board/use-control-planbook.js";
@@ -126,7 +127,6 @@ export function App() {
   // Destructured so runCommand can name it in its dependency array.
   const controller = useChat(settings.disabledSkills);
   if (controller.sessionFile !== openSessionFile) setOpenSessionFile(controller.sessionFile);
-  const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null, controller.sessionRole?.kind === "domain", controller.messages);
   const {
     startedToday,
     intro,
@@ -203,13 +203,15 @@ export function App() {
   const chat = useChatColumn();
   const activity = useTurnActivity(controller.messages, controller.streaming, controller.thinking);
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
-  const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages, controller.streaming));
-  const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
   const sessionCourse = readingCourse(activeCourse, controller.sessionRole);
+  const nextLesson = useNextLesson(sessionCourse, closeCount(controller.messages, controller.streaming));
+  const onWrapUp = useCallback(() => { if (sessionCourse) compact.open([{ slug: sessionCourse, title: courseTitles[sessionCourse] ?? sessionCourse }]); }, [sessionCourse, courseTitles, compact]);
   const sessionLesson = sessionCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[sessionCourse] ?? sessionCourse);
+  const lessonDone = sessionCourse !== null && sessionLesson !== null && lessonDoneOf(courseTodayMap, sessionCourse, sessionLesson) === true;
+  const slash = useSlash(controller.commands, settings.disabledSkills, sessionCourse !== null, controller.sessionRole?.kind === "domain", controller.messages, lessonDone);
   const freshness = useSessionFreshness(controller, courses, activeCourse, openSessionFile, settings,
     handleStudy, handleContinueFresh, openIsControl, courseTodayMap, domainSession.subjects, sessionLesson);
-  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
+  const { actions: lessonButtons, error: lessonError } = useLessonActions(sessionCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: sessionCourse === null ? null : (courseTitles[sessionCourse] ?? sessionCourse), lesson: sessionLesson, lessonDone });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the

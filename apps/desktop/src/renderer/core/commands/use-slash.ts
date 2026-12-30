@@ -46,6 +46,7 @@ export function useSlash(
   inCourse = true,
   readOnly = false,
   messages: readonly ChatMessage[] = [],
+  lessonDone = false,
 ): SlashState {
   const cardsSession = isCanvasCardsSession(messages);
   const [open, setOpen] = useState(false);
@@ -53,8 +54,8 @@ export function useSlash(
   const [selected, setSelected] = useState(0);
 
   const all = useMemo(
-    () => allCommands(agentCommands, disabledSkills, inCourse, readOnly, cardsSession),
-    [agentCommands, disabledSkills, inCourse, readOnly, cardsSession],
+    () => allCommands(agentCommands, disabledSkills, inCourse, readOnly, cardsSession, lessonDone),
+    [agentCommands, disabledSkills, inCourse, readOnly, cardsSession, lessonDone],
   );
   const commands = useMemo(() => rankCommands(all, query), [all, query]);
   const groups = useMemo(() => groupCommands(commands), [commands]);

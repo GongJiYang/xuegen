@@ -19,6 +19,7 @@ import { compactStrings } from "../../core/course-compact/strings.js";
 import { CanvasEndBarContext, CanvasEndContext } from "./canvas-end-context.js";
 import { EndCardContent } from "./end-card-content.js";
 import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
+import { useStudyRouteView } from "./study-route.js";
 
 function statusText(
   phase: "working" | "waiting" | "failed" | "done",
@@ -59,6 +60,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   const nextLesson = useContext(NextLessonContext);
   const canvasRender = useContext(CanvasEndContext);
   const endBar = useContext(CanvasEndBarContext);
+  const studyRoute = useStudyRouteView();
   const inCanvas = canvasRender !== null;
   const inBar = endBar !== null;
   const [amount, setAmount] = useState<string | null>(null);
@@ -104,6 +106,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
     if (disabled || aheadLock.current || aheadLesson === null || scope === null) return;
     aheadLock.current = true;
     setAheadSent(true);
+    if (slug !== null && studyRoute?.study(slug, aheadLesson.id) === true) return;
     scope.send(aheadText(aheadLesson.id));
   };
   const undo = (): void => {

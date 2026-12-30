@@ -29,6 +29,7 @@ import { lessonCanvasEntry, readLessonViewPrefs } from "../../core/lesson-views/
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { clearComposerNote, publishComposerNote, type ComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { CanvasOutline } from "./canvas-outline.js";
+import { StudyRouteContext, type StudyRouteView } from "./study-route.js";
 import { useState } from "react";
 
 let activeNote: ComposerNote | null = null;
@@ -463,6 +464,39 @@ describe("Bear composer", () => {
     );
     expect(screen.getByRole("button", { name: compactStrings.ahead("D6") }).className).toContain("is-go");
     expect(screen.getByRole("button", { name: "制卡" }).className).not.toContain("is-go");
+  });
+
+  it("接着学先去画布讲下一节，不在对话里发消息", async () => {
+    const run = vi.fn();
+    const study = vi.fn(() => true);
+    const route = {
+      pending: null,
+      consume: vi.fn(),
+      study,
+      openCanvas: vi.fn(() => true),
+      routeOf: vi.fn(),
+      labelOf: vi.fn(),
+    } as unknown as StudyRouteView;
+    render(
+      <StudyRouteContext.Provider value={route}>
+        <Composer
+          {...baseProps({
+            lessonActions: [
+              {
+                label: compactStrings.ahead("D6"),
+                hint: compactStrings.aheadHint,
+                run,
+                options: [],
+                ahead: { slug: "ctm", id: "D6" },
+              },
+            ],
+          })}
+        />
+      </StudyRouteContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: compactStrings.ahead("D6") }));
+    expect(study).toHaveBeenCalledWith("ctm", "D6");
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("flags the card as multiline only when the field wraps past one line", async () => {
