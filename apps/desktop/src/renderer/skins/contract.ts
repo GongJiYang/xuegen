@@ -739,6 +739,7 @@ export interface PlanbookProps {
   todayCard: React.ReactNode | null;
   /** The 「明天 …」 line under today's list, or null outside every cycle. */
   tomorrow: string | null;
+  dayNote: string;
   /** A week/month cell click opens that day in the day view. */
   onOpenDay(date: string): void;
   /** The week grid's today Anki cell 「打开 →」: the 今日卡 Anki row's action. */
@@ -778,6 +779,7 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   todayCard: React.ReactNode | null;
   /** The 「明天 …」 line under today's list, or null. */
   tomorrow: string | null;
+  dayNote: string;
   /** 书房 / 今天 / 周月格子的动作：开课、带读、读完这段、打开 Anki。 */
   onOpenDay(date: string): void;
   onOpenAnki(): void;

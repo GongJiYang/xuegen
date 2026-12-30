@@ -4,6 +4,7 @@ import type { ControlPlan } from "./use-control-plan.js";
 import type { PlanbookResult } from "./use-planbook.js";
 import type { PlanDay, PlanWeek } from "./planbook.js";
 import { planbookProps } from "./planbook-props.js";
+import { boardStrings } from "./strings.js";
 
 const TODAY = "2026-11-11";
 
@@ -116,6 +117,40 @@ describe("planbookProps", () => {
     );
     expect(props.state).toBe("ready");
     expect(props.month).toHaveLength(2);
+  });
+
+  it("没有周期看今天：说明写今天没有安排；看别的日子和周期内照旧写这天只能看", () => {
+    const noCycleToday: PlanbookResult = { view: "day", day: { ...day(TODAY), type: null } };
+    const todayProps = planbookProps(
+      plan({ data: { status: "ready", value: noCycleToday } }),
+      null,
+      null,
+      TODAY,
+      false,
+    );
+    expect(todayProps.dayNote).toBe(boardStrings.planbook.todayEmptyNote);
+
+    const noCycleOther: PlanbookResult = {
+      view: "day",
+      day: { ...day("2026-11-13"), type: null },
+    };
+    const otherProps = planbookProps(
+      plan({ anchor: "2026-11-13", data: { status: "ready", value: noCycleOther } }),
+      null,
+      null,
+      TODAY,
+      false,
+    );
+    expect(otherProps.dayNote).toBe("这天只能看；要开课或勾读完，点「回到今天」。");
+
+    const cycleProps = planbookProps(
+      plan({ data: { status: "ready", value: { view: "day", day: day(TODAY) } } }),
+      card,
+      null,
+      TODAY,
+      true,
+    );
+    expect(cycleProps.dayNote).toBe("这天只能看；要开课或勾读完，点「回到今天」。");
   });
 
   it("loading：state=loading、视图模型为空", () => {

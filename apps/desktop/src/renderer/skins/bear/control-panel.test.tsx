@@ -16,6 +16,7 @@ import type { PlanDay } from "../../core/board/planbook.js";
 import type { RecallGroup } from "../../core/board/recall.js";
 import type { ControlPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { boardStrings } from "../../core/board/strings.js";
 import { routineStrings } from "../../core/board/routine-strings.js";
 import type { RoutineState } from "@shared/routine.js";
 import { ControlPanel, StatusStrip } from "./control-panel.js";
@@ -153,6 +154,7 @@ describe("Bear 总控面板布局", () => {
     cards: null,
     todayCard: null,
     tomorrow: null,
+    dayNote: strings.planbook.otherDayNote,
     onOpenDay: vi.fn(),
     onOpenAnki: vi.fn(),
     onAsk: vi.fn(),
@@ -168,6 +170,20 @@ describe("Bear 总控面板布局", () => {
     changes: null,
     studied: [],
     ...over,
+  });
+
+  it("没有周期看今天：没有今日卡时写今天没有安排，不写这天只能看", () => {
+    const { container } = render(
+      <ControlPanel
+        {...props({
+          day: { ...day, type: null },
+          todayCard: null,
+          dayNote: boardStrings.planbook.todayEmptyNote,
+        })}
+      />,
+    );
+    expect(container.textContent).toContain(boardStrings.planbook.todayEmptyNote);
+    expect(container.textContent).not.toContain(strings.planbook.otherDayNote);
   });
 
   const childrenOf = (root: HTMLElement): Element[] => [...root.children];
@@ -419,6 +435,7 @@ describe("Bear 总控面板按页裁剪", () => {
     cards: null,
     todayCard: null,
     tomorrow: null,
+    dayNote: strings.planbook.otherDayNote,
     onOpenDay: vi.fn(),
     onOpenAnki: vi.fn(),
     onAsk: vi.fn(),
@@ -514,6 +531,7 @@ describe("Bear 总控面板：今天页与侧栏数字", () => {
     cards: null,
     todayCard: null,
     tomorrow: null,
+    dayNote: strings.planbook.otherDayNote,
     onOpenDay: vi.fn(),
     onOpenAnki: vi.fn(),
     onAsk: vi.fn(),

@@ -183,15 +183,13 @@ function WeekView({
   );
 }
 
-function DayView({
-  day,
-  todayCard,
-  tomorrow,
-}: {
+function DayView(props: {
   day: PlanDay;
   todayCard: ReactNode;
   tomorrow: string | null;
+  dayNote: string;
 }) {
+  const { day, todayCard, tomorrow, dayNote } = props;
   return (
     <div className="bear-pb-day">
       <section key={day.date} className="bear-pb-daylist">
@@ -217,7 +215,7 @@ function DayView({
                 </li>
               ))}
             </ul>
-            <p className="bear-pb-meta">{strings.planbook.otherDayNote}</p>
+            <p className="bear-pb-meta">{dayNote}</p>
           </>
         )}
       </section>
@@ -340,6 +338,7 @@ export function Planbook(props: PlanbookProps) {
           month={props.month}
           todayCard={props.todayCard}
           tomorrow={props.tomorrow}
+          dayNote={props.dayNote}
           onOpenDay={props.onOpenDay}
           onOpenAnki={props.onOpenAnki}
         />
@@ -359,6 +358,7 @@ export function PlanbookBody(props: {
   month: PlanDay[] | null;
   todayCard: ReactNode;
   tomorrow: string | null;
+  dayNote: string;
   onOpenDay(date: string): void;
   onOpenAnki(): void;
   /** The latest 总控 answer's changes to mark on the grid (panel only). */
@@ -371,7 +371,7 @@ export function PlanbookBody(props: {
         <WeekView week={props.week} onOpenDay={props.onOpenDay} onOpenAnki={props.onOpenAnki} marks={marks} />
       )}
       {props.view === "day" && props.day !== null && (
-        <DayView day={props.day} todayCard={props.todayCard} tomorrow={props.tomorrow} />
+        <DayView day={props.day} todayCard={props.todayCard} tomorrow={props.tomorrow} dayNote={props.dayNote} />
       )}
       {props.view === "month" && props.month !== null && (
         <MonthView month={props.month} onOpenDay={props.onOpenDay} marks={marks} />

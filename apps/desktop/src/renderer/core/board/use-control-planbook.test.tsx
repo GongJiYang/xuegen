@@ -18,6 +18,8 @@ import { setTodayOverride } from "../today.js";
 import type { ControlPlanbookInput } from "./use-control-planbook.js";
 import { useControlPlanbook, type ControlPlanbook } from "./use-control-planbook.js";
 import { digestTodayPrompt } from "./control-prompts.js";
+import { strings } from "../strings.js";
+import { boardStrings } from "./strings.js";
 import type { BoardResource } from "./use-resource.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
@@ -180,7 +182,7 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
       systemNotes: [],
       send: vi.fn(),
     } as unknown as ControlPlanbookInput["controller"],
-    control: { isControl: true, cycle: "C1", openControl: vi.fn(), askBrief: vi.fn(), sendInControl: vi.fn() },
+    control: { isControl: true, openControl: vi.fn(), askBrief: vi.fn(), sendInControl: vi.fn() },
     fold: { messages: [], systemNotes: [], older: null, open: false, toggle: vi.fn() },
     courses: resource([]),
     calendar: {
@@ -240,6 +242,24 @@ describe("useControlPlanbook 组装", () => {
     expect(hook.current().panelProps.week).not.toBeNull();
     expect(hook.current().panelProps.week?.start).toBe("2026-11-06");
     expect(hook.current().panelProps.month).toBeNull();
+  });
+
+  it("没有周期时今天块和计划本的说明写今天没有安排", async () => {
+    const base = input();
+    const noCycleDay: CycleDay = {
+      ...day(),
+      cycle: null,
+      week: null,
+      type: null,
+      subject: null,
+      course: null,
+      lessons: [],
+      overdue: [],
+    };
+    const hook = render({ ...base, cycle: { ...base.cycle, today: resource(noCycleDay) } });
+    await settle();
+    expect(hook.current().panelProps.dayNote).toBe(boardStrings.planbook.todayEmptyNote);
+    expect(hook.current().props.dayNote).toBe(strings.planbook.otherDayNote);
   });
 
   it("panelProps 带上每日必做的状态与写入口", async () => {

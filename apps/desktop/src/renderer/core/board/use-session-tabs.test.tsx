@@ -15,9 +15,13 @@ let captured: SessionTabsView | null = null;
 function Harness({
   controller,
   openCourseTab,
+  cycleId = "C1",
+  openControl = vi.fn(),
 }: {
   controller: ChatController;
   openCourseTab: (slug: string) => void;
+  cycleId?: string | null;
+  openControl?: () => void;
 }) {
   const tabs = useSessionTabs({
     controller,
@@ -26,12 +30,12 @@ function Harness({
       courseSessions: { ctm: "/sessions/ctm.jsonl" },
       courseStartedOn: { ctm: "2026-11-13" },
     },
-    control: { isControl: false, openControl: vi.fn() } as unknown as ControlSession,
+    control: { isControl: false, openControl } as unknown as ControlSession,
     cycle: {
       today: { state: { status: "loading" } },
       month: { state: { status: "loading" } },
     } as unknown as CycleResource,
-    cycleId: "C1",
+    cycleId,
     sessionList: {
       view: { groups: [] },
       requestOpen: vi.fn(),
@@ -72,5 +76,29 @@ describe("useSessionTabs", () => {
     expect(openCourseTab).toHaveBeenCalledWith("ctm");
     expect(controller.openSession).not.toHaveBeenCalled();
     expect(controller.guardSwitch).not.toHaveBeenCalled();
+  });
+
+  it("没有周期也返回总控标签，点总控会打开总控", () => {
+    setTodayOverride("2026-11-13");
+    const openControl = vi.fn();
+    const controller = {
+      sessionFile: "/sessions/control.jsonl",
+      streaming: false,
+      guardSwitch: vi.fn((run: () => void) => run()),
+      openSession: vi.fn(),
+    } as unknown as ChatController;
+    render(
+      <Harness controller={controller} openCourseTab={vi.fn()} cycleId={null} openControl={openControl} />,
+    );
+
+    expect(captured).not.toBeNull();
+    expect(captured?.items[0]).toMatchObject({ key: "control", label: "总控" });
+    expect(captured?.items.map((item) => item.key)).toContain("course:ctm");
+
+    act(() => {
+      captured?.onPick("control");
+    });
+
+    expect(openControl).toHaveBeenCalledTimes(1);
   });
 });

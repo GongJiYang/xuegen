@@ -10,10 +10,10 @@ order: 20
 
 ## 总控会话与一页面板
 
-**在哪、怎么用**：侧栏「总控」、`/总控`（`strings.commands.control`）、会话列表里选「总控」，或今天页的「总控 →」（`strings.control.open`）。它是一个按周期记的会话，标题栏写「总控 · {周期} · 计划本」（`strings.control.title` + `strings.planbook.titleSuffix`）。
+**在哪、怎么用**：侧栏「总控」、`/总控`（`strings.commands.control`）、会话列表里选「总控」，或今天页的「总控 →」（`strings.control.open`）。它不再按周期记，只认设置 `controlSessions` 里的 `control` 键；标题栏有周期时写「总控 · {周期} · 计划本」（`strings.control.title` + `strings.planbook.titleSuffix`），没有周期时写「总控」（`navStrings.today`）。
 **会发生什么**：打开后左半是一整页面板：状态行，然后「今天」「本周 / 本月」「领域」，下面「总进度 / 书房 / 卡片」三列（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:146-262`）；右半是动态和输入区。面板数据都从本地数据通道读，打开页面不调模型；只有点按钮才发消息。标题栏「和总控聊 / 收起聊天」（`strings.planbook.chatShow`/`chatHide`）收起或展开右栏（`apps/desktop/src/renderer/skins/bear/shell.tsx:210-214`）。
 **规则与限制**：
-- 一个周期一个总控会话，记在设置 `controlSessions` 里；没开过就新建，已经就是这个会话时只把光标放回输入框（`apps/desktop/src/renderer/core/board/use-control-session.ts:66-83`）。
+- 总控会话记在设置 `controlSessions` 的 `control` 键里，没有学习周期也能进；没开过就新建，已经就是这个会话时只把光标放回输入框。旧数据里别的键（`C1` 等）按文件名最新的一把认出当前总控，换新时连同换下的文件一起记进 `past-control:`，不丢会话（`apps/desktop/src/renderer/core/board/use-control-session.ts`）。
 - 总控会话里没有「课程与计划」抽屉，⌘1–⌘5 不生效；面板上的「技能与设置 / 新卡片 / 打开书房 →」把对应工具开成弹框（`apps/desktop/src/renderer/skins/bear/shell.tsx:113-124`）。
 - 面板数据来自 `cycle.overview`、`cycle.day`、`cycle.month`、`subjects.list`、`shelf.list`、`cards.stats`、`anki.status` 等；每个 kind 在 `apps/desktop/src/main/data/handler.ts` 里分派到脚本，界面不直接写库（`apps/desktop/src/main/data/handler.ts:129-279`）。
 - 总控里可以让学根查网页、搜论文：联网工具（`mcp__fetch__*`、`mcp__tavily__*`、`mcp__arxiv__*`）在总控、问答会话和自由会话里放行（`apps/desktop/src/agent/guard/web-tools.ts:3,13-15`）。要把论文收进书房，学根先问你一句再下载（`skills/reading/SKILL.md:59`）；课程会话和书的会话不联网。

@@ -202,8 +202,23 @@ describe("sessionTabs", () => {
     expect(sessionTabs(input({ courseStartedOn: {} })).map((tab) => tab.label)).toEqual(["总控 · C1"]);
   });
 
-  it("no tabs outside every cycle", () => {
-    expect(sessionTabs(input({ cycleId: null }))).toEqual([]);
+  it("没有周期也有总控标签，今天的课和当前会话照旧列出", () => {
+    const tabs = sessionTabs(input({ cycleId: null }));
+    expect(tabs.map((tab) => tab.label)).toEqual(["总控", "离散 D4", "CTM D1"]);
+    expect(tabs[0]).toMatchObject({ key: "control", kind: "control", active: true });
+  });
+
+  it("没有周期也保留当前打开的会话标签", () => {
+    const tabs = sessionTabs(
+      input({
+        cycleId: null,
+        isControl: false,
+        currentFile: F_OLD,
+        courseStartedOn: {},
+        rows: [row(F_OLD, { slug: "sedgewick", tag: "算法", title: "D3 Ch2 §2.3：有效论证" })],
+      }),
+    );
+    expect(tabs.map((tab) => tab.label)).toEqual(["总控", "算法 D3"]);
   });
 
   it("opens today's newest session of the course when the remembered file is not in the list", () => {

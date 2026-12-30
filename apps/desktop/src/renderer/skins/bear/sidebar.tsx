@@ -12,6 +12,7 @@ import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { strings } from "../../core/strings.js";
 import { filterCanvases, SidebarCanvases } from "./sidebar-canvases.js";
 import { SidebarSearch } from "./sidebar-search.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
@@ -205,11 +206,14 @@ export function BearSidebar(props: {
           </div>
         )}
       </div>
-      {!collapsed && cycle !== undefined && (
-        <div className="bear-side-cycle">
-          <b>{cycle.value}</b> {cycle.sub}
-        </div>
-      )}
+      {!collapsed &&
+        cycle !== undefined &&
+        cycle.value !== "" &&
+        cycle.value !== strings.panel.tileNoCycle && (
+          <div className="bear-side-cycle">
+            <b>{cycle.value}</b> {cycle.sub}
+          </div>
+        )}
       <div className="bear-side-foot">
         <Item
           label={navStrings.skills}

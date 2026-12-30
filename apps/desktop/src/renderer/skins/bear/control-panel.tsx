@@ -218,6 +218,7 @@ export function ControlPanel(props: ControlPanelProps) {
                   )
                 }
                 tomorrow={props.tomorrow}
+                dayNote={props.dayNote}
                 onOpenDay={props.onOpenDay}
                 onOpenAnki={props.onOpenAnki}
               />
@@ -249,6 +250,7 @@ export function ControlPanel(props: ControlPanelProps) {
             month={props.month}
             todayCard={null}
             tomorrow={null}
+            dayNote={props.dayNote}
             onOpenDay={props.onOpenDay}
             onOpenAnki={props.onOpenAnki}
             marks={props.changes?.marks ?? null}

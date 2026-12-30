@@ -664,6 +664,30 @@ describe("BearSidebar 角标与周期", () => {
     expect(cycle?.textContent).toContain("预计 12-29 收尾");
   });
 
+  it("没有周期时底部不画周期那一行，读取中也不画空行", () => {
+    const noCycle = renderSidebar({
+      tiles: [{ key: "cycle", value: strings.panel.tileNoCycle, sub: "", warn: false }],
+    });
+    expect(noCycle.container.querySelector(".bear-side-cycle")).toBeNull();
+    cleanup();
+    const loading = renderSidebar({
+      tiles: [{ key: "cycle", value: "", sub: "", warn: false }],
+    });
+    expect(loading.container.querySelector(".bear-side-cycle")).toBeNull();
+  });
+
+  it("没有周期时「总控」能点", async () => {
+    const onToday = vi.fn();
+    renderSidebar({
+      sidebarView: view({ onToday }),
+      tiles: [{ key: "cycle", value: "", sub: "", warn: false }],
+    });
+    const today = screen.getByTitle(navStrings.today);
+    expect(today.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(today);
+    expect(onToday).toHaveBeenCalledTimes(1);
+  });
+
   it("收起时没有角标和周期", () => {
     const { container } = renderSidebar({ collapsed: true, tiles });
     expect(container.querySelector(".bear-side-badge")).toBeNull();

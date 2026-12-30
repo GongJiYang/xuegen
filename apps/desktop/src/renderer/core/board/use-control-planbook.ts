@@ -25,6 +25,7 @@ import { usePlanChanges } from "./use-plan-changes.js";
 import { useNextCycle } from "./use-next-cycle.js";
 import type { ControlFeedView, PlanChangesView } from "../../skins/contract.js";
 import { strings } from "../strings.js";
+import { boardStrings } from "./strings.js";
 import { useState } from "react";
 import { digestTodayPrompt } from "./control-prompts.js";
 import { openAccompany } from "./accompany.js";
@@ -112,7 +113,9 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
   const bookNames = bookShorts(reading.shelf.list.state.status === "ready" ? reading.shelf.list.state.value : null);
   const tomorrow =
     cycle.tomorrow.state.status === "ready" ? tomorrowLine(cycle.tomorrow.state.value, bookNames) : null;
-  const { showCard, ...props } = planbookProps(plan.plan, plan.card, tomorrow, todayKey());
+  const hasCycle =
+    cycle.today.state.status !== "ready" || cycle.today.state.value.cycle !== null;
+  const { showCard, ...props } = planbookProps(plan.plan, plan.card, tomorrow, todayKey(), hasCycle);
   // The 今日卡 Anki row and the week grid's 「打开 →」 run the same action: open
   // the cards tool.
   // The 今天 block's date: null is today; a week / month cell click shows that day.
@@ -247,6 +250,10 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     routine: panel.routine,
     onRoutineEdit: routine.edit,
     day: panel.day,
+    dayNote:
+      shownDay === null && !hasCycle
+        ? boardStrings.planbook.todayEmptyNote
+        : strings.planbook.otherDayNote,
     // The right block pages with the plan (‹ 今天 ›); until a paged week loads,
     // this week from the panel stands in.
     week: props.week ?? panel.week,

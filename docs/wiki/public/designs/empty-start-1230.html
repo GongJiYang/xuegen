@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空库里从零开始学</title>
+<style>:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-4:#e8e8e7;--gray-6:#e6e6e4;--rule:#d9d9d6;--gray-8:#bcbcb8;--soft:#63635f;--ink:#1f2124;--card:#fff;--pane:#fff;--shell:#ebebe8;--accent-3:#e9f4fe;--accent-9:#1aa3ff;--accent-11:#0a65a0;--done:#2f7a50;--danger:#b3261e;--s1:#2a78d6;--s2:#1baf7a;--s3:#eda100;--shadow-2:0 8px 24px rgb(0 0 0/.12);--shadow-3:0 16px 40px -12px rgb(0 0 0/.35);color-scheme:light}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-4:#2a2a29;--gray-6:#2e2e2c;--rule:#3e3e3b;--gray-8:#62625f;--soft:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--pane:#1e1f20;--shell:#131314;--accent-3:#0f2a3d;--accent-11:#6cc3ff;--done:#6cc092;--danger:#f2766b;--s1:#3987e5;--s2:#199e70;--s3:#c98500;--shadow-2:0 8px 24px rgb(0 0 0/.45);--shadow-3:0 16px 40px -12px rgb(0 0 0/.7);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1472px;padding:24px 16px 48px;background:var(--gray-1);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:32px 0 8px}p{margin:0 0 12px}.lead,li{max-width:64em}li{margin-bottom:8px}ul,ol{padding-left:20px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}button:focus-visible,#cv:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}button:disabled{cursor:default}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;max-width:1160px}td,th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--gray-6)}
+.sb{flex:none;width:260px;padding:16px 8px;font-size:13px;overflow:hidden}.sb.nar{width:76px;padding:16px 18px}
+.sb small{display:flex;justify-content:space-between;padding:16px 8px 4px;font-size:13px;line-height:20px;color:var(--soft)}
+.sb button,.sb .r{display:flex;gap:8px;align-items:center;width:100%;height:32px;padding:0 8px;border-radius:8px;text-align:left;overflow:hidden}.sb button:hover{background:var(--gray-4)}.sb .on{background:var(--gray-4)}
+.sb .k{padding-left:32px;font-size:12px;height:28px}.sb .t{flex:1;overflow:hidden;text-overflow:ellipsis}.sb .d{color:var(--soft)}.sb .g{color:var(--accent-11);font-weight:500}.sb i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}.sb.nar button{width:40px;justify-content:center;margin-bottom:8px;background:var(--gray-4);font-weight:600}.sb.nar .on{outline:1px solid var(--gray-8)}
+.gh,.pri,.sec{flex:none;height:28px;padding:0 10px;border-radius:8px;font-size:13px;line-height:20px}.gh{color:var(--soft)}.gh:hover,.sec:hover{background:var(--gray-3);color:var(--ink)}.sec{border:1px solid var(--rule);background:var(--card)}.pri{background:var(--accent-11);color:var(--card);font-weight:600}.pri:hover{filter:brightness(1.1)}.pri:disabled{background:var(--gray-3);color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;max-width:1160px}.two figure{margin:0}.two figcaption{color:var(--soft);margin-bottom:4px}.two .sb{width:260px;border-radius:16px;background:var(--shell);padding:8px}.tc{padding:12px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--card);max-width:480px}.tc div{display:flex;align-items:center;gap:12px;padding:6px 0}.tc span{flex:1}
+.opt{margin-bottom:8px}.opt b{font-weight:600}.tag{margin-left:8px;color:var(--accent-11);font-weight:500}
+.two figcaption{min-height:20px;margin-bottom:8px}.two .sb{overflow:visible}
+.pane{padding:16px 20px;border:1px solid var(--rule);border-radius:12px;background:var(--pane)}
+.ln1{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--gray-6)}.ln1:last-child{border:0}.ln1 .t{flex:1;min-width:0}.ln1 .d,.d{color:var(--soft)}
+.note{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;background:var(--gray-3);font-size:13px}.note .t{flex:1}
+.lk{color:var(--accent-11);font-size:13px;font-weight:500}.lk:hover{text-decoration:underline}
+.say{max-width:42em;margin-top:8px}#sw{position:absolute;right:24px;top:24px}
+.card{margin-top:12px;padding:12px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--card)}.card p{margin:4px 0 0}
+.kids[hidden],.old[hidden]{display:none}.chev{display:inline-block;width:12px}
+
+.app{display:flex;gap:0;padding:8px;border-radius:16px;background:var(--shell);max-width:1160px;min-height:470px}
+.app .main{flex:1;min-width:0;border-radius:12px;background:var(--pane);padding:16px 20px;display:flex;flex-direction:column;gap:16px;position:relative}
+.app .main[hidden]{display:none}
+.sb .off{color:var(--gray-8)}
+.start{border:1px solid var(--rule);border-radius:8px;padding:16px 20px;background:var(--card)}
+.start h3{margin:0 0 4px;font-size:16px;line-height:24px}.start form{display:flex;gap:8px;margin-top:12px;max-width:440px}
+.f{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}.f:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}
+.start .pri,.mid .pri,.mid .sec{height:32px}
+.box{margin-top:auto;border:1px solid var(--rule);border-radius:16px;padding:12px 16px;color:var(--soft);background:var(--gray-3)}
+.dots{background-image:radial-gradient(var(--rule) 1px,transparent 1px);background-size:20px 20px}
+.mid{margin:auto;text-align:center;background:var(--pane);padding:16px 24px;border-radius:12px}.mid h3{margin:0 0 4px;font-size:18px;line-height:26px}.mid div{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.mat{width:min(360px,100%);margin:auto;padding:12px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--card)}
+.steps{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}.steps .sec[aria-pressed=true]{background:var(--gray-4);font-weight:600}
+.err{color:var(--danger);font-size:13px;margin:8px 0 0;min-height:20px}
+.chip{display:inline-flex;gap:8px;padding:4px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);font-size:13px;margin-bottom:8px}
+@media(max-width:760px){.app .sb{display:none}}</style></head><body>
+<button class="sec" id="sw" type="button">深色</button>
+<h1>空库里从零开始学</h1>
+<p class="lead">打开学根，写一个科目名，放进 PDF，点「讲这节」。不需要周期，也不需要先排课。侧栏的样子不改，留给 #678。</p>
+
+<h2>整条路，可以点着走</h2>
+<div class="steps" id="steps"><button class="sec" data-s="0" aria-pressed="true">1 第一次打开</button><button class="sec" data-s="1" aria-pressed="false">2 科目建好了</button><button class="sec" data-s="2" aria-pressed="false">3 放进 PDF</button></div>
+<div class="app">
+<div class="sb"><button id="ctl" class="on">总控</button><button>计划本</button><button>地图</button><button>书房</button><button>每日必做</button><small>画布 <span>＋</span></small><small>科目 <button id="plus" type="button" aria-label="新建科目" style="width:28px;height:20px;justify-content:center">＋</button></small><input class="f" id="sideName" placeholder="科目名" aria-label="科目名" hidden style="width:100%"><button id="subj" hidden></button></div>
+<div class="main" data-p="0"><span>总控</span><div class="start"><h3>从一个科目开始</h3><span class="d">写上想学什么，建好就打开它的画布，把书放进去就能学。</span><form id="form"><input class="f" id="name" placeholder="科目名，比如 操作系统" aria-label="科目名"><button class="pri" type="submit">新建科目</button></form><p class="err" id="err" role="status"></p></div><div class="box">问学根，或输入 / 查看功能</div></div>
+<div class="main dots" data-p="1" hidden><span class="nm"></span><div class="mid"><h3>想学什么，放进来</h3><span class="d">书、论文、网页都行；把文件拖到这里</span><div><button class="pri" id="pick" type="button">从电脑选</button><button class="sec" type="button">从学房选</button><button class="sec" type="button">贴网址</button></div></div></div>
+<div class="main dots" data-p="2" hidden><span class="nm"></span><div class="mat"><span class="d">资料 · 书</span><br><b>放进来的那本书</b><div class="ln1"><span class="t">第 1 章</span><button class="sec" type="button">讲这节</button></div><div class="ln1"><span class="t">第 2 章</span><button class="sec" type="button">讲这节</button></div><div class="ln1"><span class="t">第 3 章</span><button class="sec" type="button">讲这节</button></div></div></div>
+</div>
+<p class="say">第 2、3 步的画布是现在就有的，这次不改。新做的是第 1 步，和「建好就打开画布」。</p>
+
+<h2>① 还没有科目时，总控里放什么</h2>
+<div class="two">
+<figure><figcaption>A 直接在这里建<span class="tag">推荐</span></figcaption><div class="pane"><div class="start"><h3>从一个科目开始</h3><span class="d">写上想学什么，建好就打开它的画布，把书放进去就能学。</span><form onsubmit="return false"><input class="f" placeholder="科目名，比如 操作系统" aria-label="科目名"><button class="pri" type="button">新建科目</button></form></div></div>
+<p class="say">第一眼就知道做什么。有了科目以后这张卡就不再出现。</p></figure>
+<figure><figcaption>B 只写一句话</figcaption><div class="pane"><p class="d" style="margin:0">还没有科目。点左边「科目」旁的 ＋ 建一个，或者直接说想学什么。</p></div>
+<p class="say">改得最少。但窄窗口里侧栏默认收着，看不到那个 ＋。</p></figure></div>
+
+<h2>② 侧栏「科目」旁的 ＋</h2>
+<div class="two">
+<figure><figcaption>A 建真的科目，建好就打开画布<span class="tag">推荐</span></figcaption><div class="sb"><button class="">总控</button><button>计划本</button><button>地图</button><button>书房</button><button>每日必做</button><small>画布 <span>＋</span></small><small>科目 <span>＋</span></small><button class="on"><span class="t">操作系统</span></button></div>
+<p class="say">和总控里那个按钮做同一件事。以前建的文件夹都留着，照样能改名、删除；在 #678 之前不能再建新的空文件夹。</p></figure>
+<figure><figcaption>B 照旧建文件夹，只改名字</figcaption><div class="sb"><button class="">总控</button><button>计划本</button><button>地图</button><button>书房</button><button>每日必做</button><small>画布 <span>＋</span></small><small>科目 <span>新建文件夹 ＋</span></small><button><span class="t"><span class="chev">›</span> 操作系统</span><span class="d">⋯</span></button></div>
+<p class="say">不会再误会，但侧栏里就没有建科目的地方，只能去总控建。</p></figure></div>
+
+<h2>③ 把 PDF 拖进总控对话</h2>
+<div class="two">
+<figure><figcaption>A 这次不做<span class="tag">推荐</span></figcaption><div class="pane"><div class="box">问学根，或输入 / 查看功能</div></div>
+<p class="say">放 PDF 的地方就是科目画布，能拖也能选文件。想让总控排课，还是贴文件路径。总控以后做什么还没定（#677），定了再补。</p></figure>
+<figure><figcaption>B 拖进来变成一个附件</figcaption><div class="pane"><div class="box"><span class="chip">操作系统.pdf <span class="d">✕</span></span><br>帮我把这本书排成计划</div></div>
+<p class="say">适合一上来就要排课的人。要多做一块，发版会晚一些。</p></figure></div>
+
+<h2>跟着一起改的</h2>
+<ul><li>没有周期也能进总控，打开学根就停在这里。总控不再按周期记，周期退掉以后（#693）不用再改一遍。</li>
+<li>没有周期时，侧栏底部不写周期那一行，今天卡不再出现「这天只能看」。</li>
+<li>名字空着不建；和已有科目同名，就打开已有的那个。没建成，名字留在框里，下面写原因。</li></ul>
+<h2>这次不做</h2>
+<ul><li>科目改名、删除、文件夹和右键菜单：#678。</li><li>不排课也能点「学完了」、留学习记录：#693。做完之前，没排课的科目能讲、能问，但没有「学完了」。</li></ul>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];let title="操作系统";
+function go(n){all(".app .main").forEach(e=>e.hidden=e.dataset.p!==String(n));all("#steps button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===String(n)));$("#subj").hidden=n===0;$("#subj").textContent=title;$("#subj").className=n?"on":"";$("#ctl").className=n?"":"on";all(".nm").forEach(e=>e.textContent=title);$("#sideName").hidden=true}
+function make(v){if(!v.trim()){$("#err").textContent="先写一个科目名";$("#name").focus();return}$("#err").textContent="";title=v.trim();go(1)}
+$("#form").onsubmit=e=>{e.preventDefault();make($("#name").value)};
+$("#plus").onclick=()=>{$("#sideName").hidden=false;$("#sideName").focus()};
+$("#sideName").onkeydown=e=>{if(e.key==="Enter"&&e.target.value.trim())make(e.target.value);if(e.key==="Escape")e.target.hidden=true};
+$("#pick").onclick=()=>go(2);$("#ctl").onclick=()=>go(0);$("#subj").onclick=()=>go(1);
+all("#steps button").forEach(b=>b.onclick=()=>go(Number(b.dataset.s)));
+$("#sw").onclick=()=>{const d=document.documentElement.toggleAttribute("data-dark");$("#sw").textContent=d?"浅色":"深色"};
+</script></body></html>

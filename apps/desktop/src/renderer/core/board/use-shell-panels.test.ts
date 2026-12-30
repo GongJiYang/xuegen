@@ -76,7 +76,6 @@ describe("useShellPanels — 改计划发到总控", () => {
     } as CourseSummary;
     const input = {
       control: { sendInControl, openControl: vi.fn() },
-      cycleId: "C1",
       controller: { sendCommand: vi.fn() },
       sessionList: { view: {} },
     } as unknown as ShellPanelsArgs;
@@ -91,5 +90,17 @@ describe("useShellPanels — 改计划发到总控", () => {
 
     expect(sendInControl).toHaveBeenCalledWith(editPlanPrompt(course, " 少一点 "));
     expect(sendInControl.mock.calls[0]?.[0]).toContain("修改「CTM 7 周」的学习计划");
+  });
+
+  it("总控入口不看周期，直接接到 control.openControl", () => {
+    const openControl = vi.fn();
+    const input = {
+      control: { sendInControl: vi.fn(), openControl },
+      controller: { sendCommand: vi.fn() },
+      sessionList: { view: {} },
+    } as unknown as ShellPanelsArgs;
+    const { result } = renderHook(() => useShellPanels(input));
+    const panels = result.current as unknown as { onOpenControl: (() => void) | null };
+    expect(panels.onOpenControl).toBe(openControl);
   });
 });

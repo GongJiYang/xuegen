@@ -35,7 +35,7 @@ export interface SessionTabsDeps {
   openCourseTab(slug: string): void;
 }
 
-export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
+export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView {
   const {
     controller,
     settings,
@@ -115,13 +115,10 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
   );
 
   return useMemo(
-    () =>
-      cycleId === null
-        ? null
-        : {
-            items: tabs.map(({ key, label, active, busy }) => ({ key, label, active, busy })),
-            onPick,
-          },
-    [cycleId, tabs, onPick],
+    () => ({
+      items: tabs.map(({ key, label, active, busy }) => ({ key, label, active, busy })),
+      onPick,
+    }),
+    [tabs, onPick],
   );
 }

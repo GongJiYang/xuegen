@@ -66,6 +66,7 @@ import { useSkin } from "./skins/use-skin.js";
 import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
+import { navStrings } from "./core/nav/strings.js";
 import { useBookSession } from "./core/shelf-book/use-book-session.js";
 import { readingCourse, sessionHeaderOf, sessionKind } from "./core/board/session-kind.js";
 import { canTrashAfterArticle } from "./core/content/article-saved.js";
@@ -86,7 +87,7 @@ function readQuery(): { skin: string | null } {
 
 export function App() {
   const { skin: querySkin } = readQuery();
-  const { settings, update, apply } = useSettings();
+  const { settings, update, apply, loading: settingsLoading } = useSettings();
 
   const courses = useCourses();
   const reading = useReading();
@@ -138,11 +139,11 @@ export function App() {
   } = useCourseSessions(controller, settings, update, courses, resume, activeCourse, setActiveCourse, () => setFocusRequest((value) => value + 1), courseTodayMap);
   const cycleId = cycle.today.state.status === "ready" ? cycle.today.state.value.cycle : null;
   // The 总控 session has no course page: it is refreshed on release/skill edits instead.
-  const openIsControl = isControlSession(settings, cycleId, openSessionFile);
+  const openIsControl = isControlSession(settings, openSessionFile);
   const agentReady = controller.agentStatus === "ready" && !controller.disabled;
   const handoff = useHandoff();
-  const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
-    () => setFocusRequest((value) => value + 1), controller.agentStatus === "ready", cycle.today.state.status === "loading", handoff.handoff);
+  const control = useControlSession(controller, settings, update, setActiveCourse,
+    () => setFocusRequest((value) => value + 1), controller.agentStatus === "ready", settingsLoading, handoff.handoff);
   const studyCourse = (slug: string, lesson?: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course, lesson); };
   const [focusMode, setFocusMode] = useState(false);
   const stopFocus = useCallback(() => setFocusMode(false), []);
@@ -262,7 +263,6 @@ export function App() {
     onFocusHandled: () => setPendingFocus(null),
     controller,
     control,
-    cycleId,
     sessionList,
     handleResume,
     handleStudy,
@@ -284,12 +284,11 @@ export function App() {
 
   const shellProps: ShellProps = {
     tabs,
-    sessionTitle:
-      control.cycle
-        ? // The planbook owns this session's left side, so the title says so:
-          // 「总控 · C1 · 计划本」 (design `plan2.jsx`).
-          strings.control.title(control.cycle) + strings.planbook.titleSuffix
-        : (oldCourseTitle ?? kind.title),
+    sessionTitle: control.isControl
+      ? cycleId !== null
+        ? strings.control.title(cycleId) + strings.planbook.titleSuffix
+        : navStrings.today
+      : (oldCourseTitle ?? kind.title),
     sessionLesson,
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
