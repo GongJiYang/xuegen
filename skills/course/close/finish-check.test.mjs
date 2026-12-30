@@ -15,7 +15,7 @@ const SCHEDULE = [
   "<!-- xuegen:schedule:end -->",
 ].join("\n");
 
-function pageWith(record = "") {
+function pageWith(record = "", extra = {}) {
   return [
     "<!-- xuegen:course-state -->",
     "",
@@ -25,6 +25,8 @@ function pageWith(record = "") {
     "",
     SCHEDULE,
     "",
+    ...(extra.thisWeek === undefined ? [] : ["## This Week", "", extra.thisWeek, ""]),
+    ...(extra.today === undefined ? [] : ["## Today", "", extra.today, ""]),
     "## Learning Record",
     "",
     ...(record === "" ? [] : [record, ""]),
@@ -193,6 +195,45 @@ test("finish-record：整段替换成（收课：…）→ 通过；骨架没动
   const extraProblems = finishRecordProblems(withExtra);
   assert.equal(extraProblems.length, 1);
   assert.match(extraProblems[0].detail, /不能新加记录/);
+});
+
+test("finish-record：Today 还写着更早的日期 → 报一条；换成学完那天 → 通过", () => {
+  const oldToday = "日期：2026-12-14\n\n- [ ] 讲 §5.1";
+  const newToday = "日期：2026-12-29\n\n- [x] 讲 §5.1";
+  const base = pageWith(SKELETON, { today: oldToday });
+  const wrong = runFinishRecordCheck({ base, staged: pageWith(FILLED, { today: oldToday }), record: "2026-12-29-01" });
+  const problems = finishRecordProblems(wrong);
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].detail, "Today 还写着 2026-12-14，要换成 2026-12-29 学完的这一节");
+  const right = runFinishRecordCheck({ base, staged: pageWith(FILLED, { today: newToday }), record: "2026-12-29-01" });
+  assert.deepEqual(finishRecordProblems(right), []);
+});
+
+test("finish-record：This Week 还是旧的一周 → 报一条；换成新一周 → 通过", () => {
+  const oldWeek = "W1 · 命题逻辑｜日期范围：2026-12-22 ~ 2026-12-28";
+  const newWeek = "W2 · 归纳法｜日期范围：2026-12-29 ~ 2027-01-04";
+  const base = pageWith(SKELETON, { thisWeek: oldWeek });
+  const wrong = runFinishRecordCheck({ base, staged: pageWith(FILLED, { thisWeek: oldWeek }), record: "2026-12-29-01" });
+  const problems = finishRecordProblems(wrong);
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].detail, "This Week 还是 2026-12-22 ~ 2026-12-28 那一周，要换成新的一周（brief.week）");
+  const right = runFinishRecordCheck({ base, staged: pageWith(FILLED, { thisWeek: newWeek }), record: "2026-12-29-01" });
+  assert.deepEqual(finishRecordProblems(right), []);
+});
+
+test("finish-record：没有 Today 和 This Week 的课程页 → 通过", () => {
+  const result = runFinishRecordCheck({ base: pageWith(SKELETON), staged: pageWith(FILLED), record: "2026-12-29-01" });
+  assert.deepEqual(finishRecordProblems(result), []);
+});
+
+test("finish-record：旧的 stage 不带 --record → 不查 Today 和 This Week", () => {
+  const oldToday = "日期：2026-12-14";
+  const oldWeek = "W1 · 命题逻辑｜日期范围：2026-12-22 ~ 2026-12-28";
+  const result = runCheck({
+    base: pageWith(SKELETON, { today: oldToday, thisWeek: oldWeek }),
+    staged: pageWith(FILLED, { today: oldToday, thisWeek: oldWeek }),
+  });
+  assert.deepEqual(finishRecordProblems(result), []);
 });
 
 test("finish-kept：旧的 end 骨架没有这三种行，删掉或改写不报 finish-kept", () => {

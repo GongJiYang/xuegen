@@ -1,5 +1,6 @@
 import { doneIdsInLines } from "../done-ids.mjs";
-import { newLessonIdsOf, readSchedule } from "../course-schedule.mjs";
+import { isValidDate, newLessonIdsOf, readSchedule } from "../course-schedule.mjs";
+import { findSection, parseCourse } from "../course-parse.mjs";
 import { isCloseHeading, recordIdOf } from "../record-summary.mjs";
 import {
   halfLearnedValue,
@@ -113,6 +114,40 @@ export function checkFinishKept(manifest, staged, current) {
   return problems;
 }
 
+function checkCourseDates(text, slug, recordDate, problems, courseRel) {
+  const parsed = parseCourse(text, slug);
+  const todaySection = findSection(parsed.sections, "Today");
+  if (todaySection !== undefined) {
+    for (const line of todaySection.lines) {
+      const match = /^\s*(?:-\s+)?日期\s*[:：]\s*(\d{4}-\d{2}-\d{2})/.exec(line);
+      if (match === null || !isValidDate(match[1])) continue;
+      if (match[1] < recordDate) {
+        problems.push({
+          path: courseRel,
+          kind: "finish-record",
+          detail: `Today 还写着 ${match[1]}，要换成 ${recordDate} 学完的这一节`,
+        });
+      }
+      break;
+    }
+  }
+  const weekSection = findSection(parsed.sections, "This Week");
+  if (weekSection !== undefined) {
+    for (const line of weekSection.lines) {
+      const match = /日期范围\s*[:：]\s*(\d{4}-\d{2}-\d{2})\s*[~～至]\s*(\d{4}-\d{2}-\d{2})/.exec(line);
+      if (match === null || !isValidDate(match[1]) || !isValidDate(match[2])) continue;
+      if (recordDate > match[2]) {
+        problems.push({
+          path: courseRel,
+          kind: "finish-record",
+          detail: `This Week 还是 ${match[1]} ~ ${match[2]} 那一周，要换成新的一周（brief.week）`,
+        });
+      }
+      break;
+    }
+  }
+}
+
 export function checkFinishRecord(manifest, staged, current) {
   if (typeof manifest.record !== "string") return [];
   const record = manifest.record;
@@ -172,6 +207,13 @@ export function checkFinishRecord(manifest, staged, current) {
       kind: "finish-record",
       detail: `这条记录要改成（收课：…）、不再是「小结待写」：${record}`,
     });
+  }
+  const courseText = stagedTexts.get(courseRel) ?? current.get(courseRel)?.text;
+  if (typeof courseText === "string") {
+    const dateMatch = /^(\d{4}-\d{2}-\d{2})/.exec(record);
+    if (dateMatch !== null && isValidDate(dateMatch[1])) {
+      checkCourseDates(courseText, slug, dateMatch[1], problems, courseRel);
+    }
   }
   return problems;
 }

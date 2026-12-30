@@ -376,10 +376,36 @@ function formalBlockFor(stagedText: string, record: string): string {
   ].join("\n");
 }
 
+function weekRangeOf(date: string): { from: string; to: string } {
+  const day = new Date(`${date}T00:00:00Z`);
+  const offset = (day.getUTCDay() + 6) % 7;
+  const from = new Date(day.getTime() - offset * 86_400_000);
+  const to = new Date(from.getTime() + 6 * 86_400_000);
+  const fmt = (value: Date): string => value.toISOString().slice(0, 10);
+  return { from: fmt(from), to: fmt(to) };
+}
+
+function updateTodayAndWeek(page: string, record: string): string {
+  const date = record.slice(0, 10);
+  let out = page.replace(
+    /^(\s*(?:-\s+)?日期\s*[：:]\s*)\d{4}-\d{2}-\d{2}/m,
+    `$1${date}`,
+  );
+  out = out.replace(
+    /日期范围\s*[：:]\s*(\d{4}-\d{2}-\d{2})\s*[~～至]\s*(\d{4}-\d{2}-\d{2})/g,
+    (all, from: string, to: string) => {
+      if (date >= from && date <= to) return all;
+      const range = weekRangeOf(date);
+      return `日期范围：${range.from} ~ ${range.to}`;
+    },
+  );
+  return out;
+}
+
 async function editAll(fixture: Fixture, staging: string, record: string, extras: boolean): Promise<string> {
   const pageFile = join(staging, "wiki", "courses", `${SLUG}.md`);
   const original = await readFile(pageFile, "utf8");
-  const updated = replaceRecordBlock(original, record, formalBlockFor(original, record));
+  const updated = updateTodayAndWeek(replaceRecordBlock(original, record, formalBlockFor(original, record)), record);
   await writeFile(pageFile, updated);
   if (extras) {
     const concept = join(staging, CONCEPT_REL);
