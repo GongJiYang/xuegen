@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// 做计划 · 课程层草稿：估课次、体检、列出、丢弃，并按「路线」写 wiki/cycles/route.md 的 ## 资料。
-// 草稿放 <库根>/wiki/plans/.drafts/<slug>.json；读书 / 课表、写草稿由 plan-intake 技能（Claude）负责。
-// 只写「按路线」这一种去处；「现在就学」「只放进书房」接受后由技能走现有建课 / 加书流程。
-//   node plan-draft.mjs list   <库根> [--today YYYY-MM-DD] [--json]
-//   node plan-draft.mjs show   <库根> <slug> [--today YYYY-MM-DD] [--json]
-//   node plan-draft.mjs accept <库根> <slug> [--today YYYY-MM-DD] [--json]
-//   node plan-draft.mjs drop   <库根> <slug> [--json]
-// 无第三方依赖；jj 提交复用 course 技能的 jj.mjs。
 import { readFile, readdir, writeFile, unlink } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -310,7 +302,7 @@ function draftFile(vault, slug) {
   return join(draftsDir(vault), `${slug}.json`);
 }
 
-async function loadReport(vault, slug, ctx) {
+async function loadReport(vault, slug, ctx, place = null) {
   let text;
   try {
     text = await readFile(draftFile(vault, slug), "utf8");
@@ -318,23 +310,24 @@ async function loadReport(vault, slug, ctx) {
     throw new Error(`没有草稿 ${slug}`);
   }
   const draft = parseDraft(text, slug);
-  let toc = draft.toc ?? null;
+  const effective = place === null ? draft : { ...draft, place };
+  let toc = effective.toc ?? null;
   let missingShelf = null;
-  if (toc === null && draft.source.shelf !== null) {
+  if (toc === null && effective.source.shelf !== null) {
     try {
-      const page = await readFile(join(vault, "wiki", "shelf", `${draft.source.shelf}.md`), "utf8");
+      const page = await readFile(join(vault, "wiki", "shelf", `${effective.source.shelf}.md`), "utf8");
       toc = parseToc(page);
     } catch {
-      missingShelf = draft.source.shelf;
+      missingShelf = effective.source.shelf;
       toc = [];
     }
   }
-  const report = draftReport({ ...draft, toc }, ctx);
+  const report = draftReport({ ...effective, toc }, ctx);
   if (missingShelf !== null) {
     const message = `书房里没有 ${missingShelf}`;
     report.problems.splice(report.lessons.length === 0 ? 1 : 0, 0, message);
   }
-  return { slug, ...draft, report };
+  return { slug, ...effective, report };
 }
 
 async function currentCycle(vault, today) {
@@ -457,7 +450,7 @@ function usage() {
     "用法：",
     "  node plan-draft.mjs list   <库根> [--today YYYY-MM-DD] [--json]",
     "  node plan-draft.mjs show   <库根> <slug> [--today YYYY-MM-DD] [--json]",
-    "  node plan-draft.mjs accept <库根> <slug> [--today YYYY-MM-DD] [--json]",
+    "  node plan-draft.mjs accept <库根> <slug> [--place route] [--today YYYY-MM-DD] [--json]",
     "  node plan-draft.mjs drop   <库根> <slug> [--json]",
     "",
     "草稿放 <库根>/wiki/plans/.drafts/<slug>.json。accept 只写「按路线」：",
@@ -465,6 +458,7 @@ function usage() {
     "「现在就学」「只放进书房」由 plan-intake 技能接手。",
     "",
     "选项：",
+    "  --place route       accept 时把草稿当 place: route 体检和写入（不先改草稿；routeCycle 要有）",
     "  --today YYYY-MM-DD  注入「今天」（测试用），默认本地日期",
     "  --json              输出机器可读结果",
   ].join("\n");
@@ -482,6 +476,13 @@ function parseArgs(argv) {
       i += 1;
     } else if (token.startsWith("--today=")) {
       options.today = token.slice("--today=".length);
+    } else if (token === "--place") {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith("--")) fail("--place 需要值", 2);
+      options.place = value;
+      i += 1;
+    } else if (token.startsWith("--place=")) {
+      options.place = token.slice("--place=".length);
     } else if (token.startsWith("--")) {
       fail(`未知选项：${token}`, 2);
     } else {
@@ -529,7 +530,10 @@ async function commandShow(vault, slug, options, today) {
 
 async function commandAccept(vault, slug, options, today) {
   const cycle = await currentCycle(vault, today);
-  const entry = await loadReport(vault, slug, { today, cycle });
+  const entry = await loadReport(vault, slug, { today, cycle }, options.place ?? null);
+  if (options.place === "route" && (entry.routeCycle === null || entry.routeCycle === undefined || entry.routeCycle === "")) {
+    fail("这份草稿没有写路线里的周期，不能按路线记");
+  }
   const report = entry.report;
   if (report.problems.length > 0) {
     for (const problem of report.problems) process.stderr.write(`plan-draft: ${problem}\n`);
@@ -597,6 +601,10 @@ async function main() {
   }
   const command = raw[0];
   const { positional, options } = parseArgs(raw.slice(1));
+  if (options.place !== undefined) {
+    if (command !== "accept") fail("--place 只能给 accept", 2);
+    if (options.place !== "route") fail(`--place 只认 route：${options.place}`, 2);
+  }
   if (options.today !== undefined && !isDate(String(options.today))) {
     fail(`--today 日期非法：${options.today}`, 2);
   }

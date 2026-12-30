@@ -92,8 +92,8 @@ order: 10
 ## 课程草稿卡
 
 **在哪、怎么用**：总控对话末尾会出现一张课程草稿卡，四行表：科目、放在哪、课次、排期；放在哪可以三选一（按路线 / 现在就学 / 只放进书房），主按钮跟着变成「接受，记进路线」「接受，建课」或「接受，放进书房」（`apps/desktop/src/renderer/skins/bear/plan-draft-card.tsx:15-80`、`core/plan-draft/strings.ts`）。
-**会发生什么**：表下面是三个动作：主按钮接受并交给学根写库；「改一下再说」只把光标放到输入框；「不要了」丢掉这张草稿。草稿有问题时按钮不可点，并列出问题（`plan-draft-card.tsx:72-80`）。卡里带「还没写进库」，确认后才改库。
-**规则与限制**：卡画在总控对话里的动态草稿列表（`apps/desktop/src/renderer/skins/bear/slots.tsx:204-205`）；文案表在 `core/plan-draft/strings.ts`；接受后发一条带 `plan-accept` 标记的消息；只读展示，接受前不改库。
+**会发生什么**：表下面是三个动作：选「按路线」点主按钮时直接写库，不管草稿原来放在哪；选「现在就学」或「只放进书房」点主按钮时把一句带 `plan-accept` 标记的话发回总控，交给学根写库；「改一下再说」只把光标放到输入框；「不要了」丢掉这张草稿。草稿有问题时按钮不可点，并列出问题（`plan-draft-card.tsx:72-80`）。卡里带「还没写进库」，确认后才改库。
+**规则与限制**：卡画在总控对话里的动态草稿列表（`apps/desktop/src/renderer/skins/bear/slots.tsx:204-205`）；文案表在 `core/plan-draft/strings.ts`；选「现在就学」或「只放进书房」接受后发一条带 `plan-accept` 标记的消息；只读展示，接受前不改库。
 
 **背后是谁**：视图 [core/plan-draft/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/plan-draft/)；界面 [bear/plan-draft-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-draft-card.tsx)、[bear/slots.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/slots.tsx)；数据是课程草稿；技能 [skills/plan-intake](https://github.com/GongJiYang/xuegen/blob/desktop/skills/plan-intake/SKILL.md)。
 **相关**：[学根代发指令折叠](#学根代发指令折叠) · [会话与标签页](/sessions) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

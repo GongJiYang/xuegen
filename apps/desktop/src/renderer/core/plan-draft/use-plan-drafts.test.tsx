@@ -25,6 +25,8 @@ const ROUTE: PlanDraft = {
 };
 
 const NOW: PlanDraft = { ...ROUTE, slug: "now-course", title: "现在这门", place: "now", routeCycle: null };
+const PROBABILITY_NOW: PlanDraft = { ...ROUTE, slug: "probability-now", title: "概率论入门", place: "now", routeCycle: "C2" };
+const OS_SHELF: PlanDraft = { ...ROUTE, slug: "os-shelf", title: "操作系统导论", place: "shelf", routeCycle: "C4" };
 
 function mockData(drafts: PlanDraft[]) {
   clientMock.data.mockImplementation((request: { kind: string }) => {
@@ -73,18 +75,22 @@ describe("usePlanDrafts", () => {
     expect(result.current?.cards.map((card) => card.slug)).toEqual(["sisper", "now-course"]);
   });
 
-  it("按路线且草稿是路线：直接写库，成功后重读", async () => {
-    mockData([ROUTE]);
+  it.each([
+    ["route", ROUTE],
+    ["now", PROBABILITY_NOW],
+    ["shelf", OS_SHELF],
+  ])("按路线（草稿原来是 %s）：直接写库，成功后重读", async (_label, draft) => {
+    mockData([draft]);
     const send = vi.fn();
     const { result } = render({ send });
     await waitFor(() => expect(result.current?.cards).toHaveLength(1));
 
     await act(async () => {
-      result.current?.onAccept("sisper", "route");
+      result.current?.onAccept(draft.slug, "route");
       await Promise.resolve();
     });
 
-    expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "plan.draftAccept", slug: "sisper" }));
+    expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "plan.draftAccept", slug: draft.slug }));
     expect(send).not.toHaveBeenCalled();
     const draftsCalls = clientMock.data.mock.calls.filter(([request]) => request.kind === "plan.drafts");
     expect(draftsCalls.length).toBeGreaterThanOrEqual(2);
@@ -107,37 +113,41 @@ describe("usePlanDrafts", () => {
     expect(clientMock.data.mock.calls.some(([request]) => request.kind === "plan.draftAccept")).toBe(false);
   });
 
-  it("草稿是现在就学，即使选按路线也交给学根", async () => {
-    mockData([{ ...ROUTE, place: "now" }]);
+  it("草稿是路线，选现在就学：照旧发带 plan-accept 标记的话，不调 plan.draftAccept", async () => {
+    mockData([ROUTE]);
     const send = vi.fn();
     const { result } = render({ send });
     await waitFor(() => expect(result.current?.cards).toHaveLength(1));
 
     await act(async () => {
-      result.current?.onAccept("sisper", "route");
+      result.current?.onAccept("sisper", "now");
       await Promise.resolve();
     });
 
     expect(send).toHaveBeenCalledTimes(1);
+    const text = send.mock.calls[0]?.[0] as string;
+    expect(text.endsWith("⟦xuegen:plan-accept|sisper|计算理论导引（Sipser）⟧")).toBe(true);
     expect(clientMock.data.mock.calls.some(([request]) => request.kind === "plan.draftAccept")).toBe(false);
   });
 
-  it("接受失败时 error 以「没改成：」开头", async () => {
-    mockData([ROUTE]);
+  it("按路线写库失败：卡上出「没改成：…」，不发消息", async () => {
+    mockData([PROBABILITY_NOW]);
     clientMock.data.mockImplementation((request: { kind: string }) =>
       request.kind === "plan.drafts"
-        ? Promise.resolve({ ok: true, data: [ROUTE] })
+        ? Promise.resolve({ ok: true, data: [PROBABILITY_NOW] })
         : Promise.resolve({ ok: false, code: "unknown", error: "撞课了" }),
     );
-    const { result } = render();
+    const send = vi.fn();
+    const { result } = render({ send });
     await waitFor(() => expect(result.current?.cards).toHaveLength(1));
 
     await act(async () => {
-      result.current?.onAccept("sisper", "route");
+      result.current?.onAccept(PROBABILITY_NOW.slug, "route");
       await Promise.resolve();
     });
 
-    expect(result.current?.error).toEqual({ slug: "sisper", message: "没改成：撞课了" });
+    expect(result.current?.error).toEqual({ slug: PROBABILITY_NOW.slug, message: "没改成：撞课了" });
+    expect(send).not.toHaveBeenCalled();
     expect(result.current?.busy).toBeNull();
   });
 

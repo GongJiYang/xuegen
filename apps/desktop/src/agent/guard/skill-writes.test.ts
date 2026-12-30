@@ -105,6 +105,7 @@ const SKILL_PATHS: Record<SkillName, readonly SkillEntry[]> = {
   "plan-intake": [
     ["raw/books", "read"],
     ["raw/library/<x>", "read"],
+    ["wiki/cycles", "read"],
     ["wiki/cycles/route.md", "tool"],
     ["wiki/plans/.drafts/<x>.json", "write", ["control"]],
     ["wiki/plans/.routes/<x>.json", "write", ["control"]],

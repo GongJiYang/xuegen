@@ -1,11 +1,3 @@
-/**
- * 「课程草稿」那几张卡的状态：草稿列表 → 卡的视图，加上接受 / 丢掉的进行中与失败。
- *
- * 数据走 `plan.drafts`（要 `today`），学根写完草稿、回答一结束就重读。按路线且
- * 草稿本来就是路线时直接 `plan.draftAccept` 写库；其余去处交给学根接着做。
- * 没有草稿就不出卡（返回 `undefined`，皮肤不画那一块）。
- */
-
 import { useRef, useState } from "react";
 import type { PlanDraftPlace } from "@shared/plan-draft.js";
 import * as client from "../client.js";
@@ -63,7 +55,7 @@ export function usePlanDrafts(input: PlanDraftsInput): PlanDraftsPanel | undefin
     onAccept: (slug: string, place: PlanDraftPlace) => {
       const draft = drafts.value.find((item) => item.slug === slug);
       if (draft === undefined || "error" in draft) return;
-      if (place === "route" && draft.place === "route") {
+      if (place === "route") {
         acceptDirect(slug);
         return;
       }

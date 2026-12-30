@@ -504,6 +504,94 @@ test("accept now：退出码 1、route 不变、草稿还在", async () => {
   assert.equal(existsSync(join(vault, "wiki", "plans", ".drafts", "now-draft.json")), true);
 });
 
+test("accept --place route：草稿 place: now 有 routeCycle → 按路线写库并删草稿", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft({
+    title: "操作系统导论",
+    source: { type: "book", ref: "raw/library/os/os.pdf", shelf: null },
+    subject: { id: "operating-systems", name: "操作系统", new: true, layer: "B 计算系统", why: "书名、目录" },
+    place: "now",
+    routeCycle: "C2",
+    lessons: [{ id: "D1", title: "一", from: 1, to: 20 }],
+  });
+  await writeDraft(vault, "os-plan", draft);
+
+  const out = await jsonP(["accept", vault, "os-plan", "--place", "route", "--today", "2026-11-06"]);
+  assert.equal(out.ok, true);
+  assert.equal(out.place, "route");
+  assert.equal(out.subject, "操作系统");
+  const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+  assert.match(text, /\| 操作系统 \| C2 \| 操作系统导论· raw\/library\/os\/os\.pdf \| 书里的习题 \| 约 1 次课 \|/);
+  assert.equal(existsSync(join(vault, "wiki", "plans", ".drafts", "os-plan.json")), false);
+});
+
+test("accept --place=route：草稿 place: shelf 有 routeCycle → 按路线写库并删草稿", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft({
+    title: "概率论入门",
+    source: { type: "book", ref: "raw/library/probability/prob.pdf", shelf: null },
+    subject: { id: "probability", name: "概率论", new: true, layer: "A 数学与理论基础", why: "书名、目录" },
+    place: "shelf",
+    routeCycle: "C3",
+    lessons: [{ id: "D1", title: "一", from: 1, to: 20 }],
+  });
+  await writeDraft(vault, "prob-plan", draft);
+
+  const out = await jsonP(["accept", vault, "prob-plan", "--place=route", "--today", "2026-11-06"]);
+  assert.equal(out.ok, true);
+  assert.equal(out.place, "route");
+  const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+  assert.match(text, /\| 概率论 \| C3 \| 概率论入门· raw\/library\/probability\/prob\.pdf \| 书里的习题 \| 约 1 次课 \|/);
+  assert.equal(existsSync(join(vault, "wiki", "plans", ".drafts", "prob-plan.json")), false);
+});
+
+test("accept --place route：routeCycle 是 null 退出码 1，route 和草稿都不动", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft({
+    title: "线性代数入门",
+    place: "now",
+    routeCycle: null,
+    lessons: [{ id: "D1", title: "一", from: 1, to: 20 }],
+  });
+  const file = await writeDraft(vault, "linalg-plan", draft);
+  const before = await readFile(file, "utf8");
+
+  const result = await p(["accept", vault, "linalg-plan", "--place", "route", "--today", "2026-11-06"], { expectFail: true });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /这份草稿没有写路线里的周期，不能按路线记/);
+  assert.equal(await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8"), ROUTE);
+  assert.equal(await readFile(file, "utf8"), before);
+});
+
+test("accept --place now：退出码 2，route 和草稿都不动", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const file = await writeDraft(vault, "route-plan", baseDraft({ lessons: [{ id: "D1", title: "一", from: 1, to: 20 }] }));
+  const before = await readFile(file, "utf8");
+
+  const result = await p(["accept", vault, "route-plan", "--place", "now", "--today", "2026-11-06"], { expectFail: true });
+  assert.equal(result.code, 2);
+  assert.equal(await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8"), ROUTE);
+  assert.equal(await readFile(file, "utf8"), before);
+});
+
+test("drop 带 --place：退出码 2，草稿还在", async () => {
+  const vault = await makeVault();
+  const file = await writeDraft(vault, "keep-plan", baseDraft());
+  const before = await readFile(file, "utf8");
+
+  const result = await p(["drop", vault, "keep-plan", "--place", "route"], { expectFail: true });
+  assert.equal(result.code, 2);
+  assert.equal(await readFile(file, "utf8"), before);
+});
+
 // ---- 9：CLI drop ----
 
 test("drop：不存在的 slug 输出 dropped false、退出码 0", async () => {

@@ -6,7 +6,7 @@ export function planDraftArgs(vault: string, request: PlanDraftRequest): string[
     case "plan.drafts":
       return ["list", vault, "--today", request.today, "--json"];
     case "plan.draftAccept":
-      return ["accept", vault, request.slug, "--today", request.today, "--json"];
+      return ["accept", vault, request.slug, "--place", "route", "--today", request.today, "--json"];
     case "plan.draftDrop":
       return ["drop", vault, request.slug, "--json"];
   }
