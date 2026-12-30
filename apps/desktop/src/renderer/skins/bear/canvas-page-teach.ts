@@ -77,7 +77,7 @@ export function useCanvasPageTeach({
   live: LiveView;
   viewportRef: RefObject<HTMLDivElement | null>;
   setView: (view: CanvasView) => void;
-  reload: () => void;
+  reload: () => Promise<CanvasDoc | null>;
   ahead: boolean;
   showToast: (message: string) => void;
   apply: (patch: CanvasPatch) => void;

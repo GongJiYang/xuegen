@@ -11,6 +11,7 @@ import { useCanvasPageMaterial } from "./canvas-page-material.js";
 import { useCanvasPageActions } from "./canvas-page-actions.js";
 import { useCanvasPageToast } from "./canvas-page-parts.js";
 import { useCanvasPageStackActions } from "./canvas-page-stack.js";
+import { useCanvasPageUndo } from "./canvas-page-undo.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useVaultReload } from "../../core/board/reload-registry.js";
 import { invalidateFoldRecords } from "../../core/canvas/use-fold-record.js";
@@ -94,6 +95,7 @@ export function useCanvasPageCanvasSetup({
   const apply = store.apply;
   const applyStep = store.applyStep;
   const undoStep = store.undoStep;
+  const redoStep = store.redoStep;
   const latestRef = useRef({ doc, sizes, far, apply, live, setView, setSelected });
   useEffect(() => {
     latestRef.current = { doc, sizes, far, apply, live, setView, setSelected };
@@ -232,6 +234,20 @@ export function useCanvasPageCanvasSetup({
     getView: live.get,
     setView,
     viewportRef,
+  });
+  useCanvasPageUndo({
+    canvasId,
+    doc,
+    viewportRef,
+    viewOnly,
+    undoStep,
+    redoStep,
+    markMoving: stackActions.markMoving,
+    showToast,
+    selected,
+    setSelected,
+    selectedLink,
+    setSelectedLink,
   });
 
   const toggleFold = useCallback(

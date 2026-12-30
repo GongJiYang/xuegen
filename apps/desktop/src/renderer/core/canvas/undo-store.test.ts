@@ -3,6 +3,7 @@ import type { StepChange } from "./undo-step.js";
 import {
   clearUndoStore,
   pushRedoStep,
+  recordAddedNode,
   recordStep,
   removeUndoStep,
   sealSteps,
@@ -85,6 +86,15 @@ describe("undo-store 步骤记录", () => {
     clearUndoStore("a");
     expect(selectUndoStep("a")).toBeNull();
     expect(selectUndoStep("b")?.id).toBe(b);
+  });
+
+  it("recordAddedNode 按画布 id 记放资料加入节点一步，不影响别的画布", () => {
+    const id = recordAddedNode("a", "m1");
+    expect(id).not.toBeNull();
+    const step = selectUndoStep("a");
+    expect(step?.kind).toBe("material");
+    expect(step?.changes).toEqual([{ type: "node-add", id: "m1" }]);
+    expect(selectUndoStep("b")).toBeNull();
   });
 
   it("按 id 能取出中间一步，不改变顺序", () => {

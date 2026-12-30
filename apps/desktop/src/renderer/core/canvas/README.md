@@ -9,8 +9,11 @@
 | `canvas-study.ts` | 画布学习栏纯函数：只取 `xuegen.lesson` 等于在学课次的卡，按讲的顺序出术语（中英文合并去重、库里有的带英文定义、带第一次出现的卡 id）、这节课（按 `lessons[键].sections` 列讲课计划、讲过带卡 id 没讲为空、没对上原书的块、没有书按主题一块）和检查理解（每张带 `想一想` 的卡题目第一行、最近批改结果 还没答 / 对 / 再想想 与 n / m）。 |
 | `study-strings.ts` | 画布学习栏新增文案：空时的说明、没对上原书的那句、检查理解三种状态。 |
 | `study-store.ts` | 画布学习栏开合记在 localStorage 的 `xuegen.canvas.study.hidden`，默认收起，和旧上课的 `xuegen.pin.hidden` 分开。 |
-| `undo-step.ts` | 撤回重做纯函数：`diffStep` 只看补丁碰到的节点和连线算改动列表（移动、颜色、文字、形状、连线、删节点带线和讲课进度、加笔记），宽高 / 浮上 / 展开收起 / 标题 / 插件不算；`revertStep` 按当前文档算撤回补丁，当前值不等于后值就跳过，新建笔记已有 `xuegen.teach` 或有出去的 `flow` 线整步不做，放回收起卡要看那一课次还有 `finish`；`removeNodePatch` / `restoreNodePatch` 带着讲课进度删卡放回并与新进度合并；重做由撤回补丁前后再 `diffStep` 得到。 |
-| `undo-store.ts` | 画布撤回重做步骤的内存 store：按画布记 undo / redo 各最多 100 步，换画布回来还在，不写 localStorage 和文件；记新一步清空 redo；同一条笔记连着改字合成一步，改回原样不留空步；`sealSteps` 封住合并，撤回重做也封；每一步有 id，可按 id 取中间一步；留了测试用清空函数。 |
+| `undo-step.ts` | 撤回重做纯函数：`diffStep` 只看补丁碰到的节点和连线算改动列表（移动、颜色、文字、形状、连线、删节点带线和讲课进度、加笔记、放资料），宽高 / 浮上 / 展开收起 / 标题 / 插件不算；`label` / `text` 没有值和空字符串当同一个值，撤回写 `""`；`revertStep` 按当前文档算撤回补丁，当前值不等于后值就跳过，新建笔记或资料已有 `xuegen.teach` 或有出去的 `flow` 线整步不做，放回收起卡要看那一课次还有 `finish`；`removeNodePatch` / `restoreNodePatch` 带着讲课进度删卡放回并与新进度合并；重做由撤回补丁前后再 `diffStep` 得到。 |
+| `undo-store.ts` | 画布撤回重做步骤的内存 store：按画布记 undo / redo 各最多 100 步，换画布回来还在，不写 localStorage 和文件；记新一步清空 redo；同一条笔记连着改字合成一步，改回原样不留空步；`sealSteps` 封住合并，撤回重做也封；每一步有 id，可按 id 取中间一步；`recordAddedNode` 按画布 id 记放资料加入了节点一步（`reused` 由调用方跳过）；留了测试用清空函数。 |
+| `undo-teach.ts` | 讲课进度随删卡保存和放回：`captureStoredTeach` / `removeNodePatch` 删卡时从课次或资料进度里拿掉这张卡，`restoreNodePatch` 放回时和这期间新写的进度合在一起（不覆盖新卡）；`mergeTeachCard` 按原位置插回。 |
+| `use-canvas-undo.ts` | 撤回重做接线：`applyStep` 应用补丁后按前后文档 `diffStep` 记一步；撤回和重做共用一条路，`revertStep` 补丁交给 `applyPatch` 后 `changed` 为 false 也报 `blocked`，成功才把反向改动记进另一侧；可按 id 撤回中间一步。 |
+| `undo-shortcut.ts` | 撤回重做快捷键纯函数：`undoShortcutOf` 认 ⌘Z / Ctrl+Z 为撤回、加 Shift 为重做、带 Alt 不算、字母大小写都认；`isTextTarget` 判断焦点是否在 `input` / `textarea` / `select` / `[contenteditable]` 里（`contenteditable="false"` 不算）。 |
 | `use-canvas-doc.ts` | 单张画布：加载状态（idle / loading / ready / missing / error）、本地立即应用补丁（读回来之前的改动先攒着，读回来叠加上去再写回）、一次一个按顺序发送、文字补丁 500ms 防抖、失败停在队首可重试、换 id / 卸载 / pagehide 立刻 flush、旧画布回应按 ticket 丢弃、两次读交错回来只认后发的那次；`reload()` 强制重读（放资料 / 拆目录成功后用）。 |
 | `doc-view.ts` | 翻译层纯函数：`docToState` 把文档转成 `CanvasState`；`actionToPatch` 把 `CanvasAction` 转成 `CanvasPatch`（含测量尺寸写回）；随机 `note:` / `edge:` id。 |
 | `material-view.ts` | 资料卡纯函数：从节点读资料字段、按格式 / 页数 / 网址判断「书 / 论文 / 网页 / 文章」、节数与页数小字（单节 / `needs-model` / `no-text` 不写节数，网页写「网页」，PDF 只写页数）、三层小节分组、PDF 页码小字、占位卡标题。 |
@@ -42,7 +45,7 @@
 | `why-place.ts` | 理由小卡摆位纯函数：线上中点先试上下、再试左右对齐空当两侧，避开曲线和两头卡、线上字（留 8px），都放不下按碰线点数和重叠面积兜底；平移缩放保持已选位置种类；小标锚点夹进可见区；按视图换算连线和标签取样矩形。 |
 | `node-tool-place.ts` | 选中卡和连线工具条摆位纯函数：卡露出可见区宽不到 120 或高不到 60、线中点不在可见区时不出；左右按露出部分居中并夹进画布（留 8），上下依次试上方、下方、贴顶部那一行下面，避开标题、右上角浮条和其他浮层（找资料小卡除外）。 |
 | `learning-store.ts` | 「正在学的那张」按画布记在 localStorage。 |
-| `view-mode.ts` | 查看模式开没开只存这一处：上课画布与画布页分开记在 localStorage 的 `xuegen.canvas.viewMode.lesson` / `.page`，读写包 try/catch，坏值当没开，默认关；`useViewMode` 用 `useSyncExternalStore`；`useViewModeShortcut` 处理 ⌘L，焦点在输入框里也管用，有弹框或画布被 hidden 时不管，同类画布共用。 |
+| `view-mode.ts` | 查看模式开没开只存这一处：上课画布与画布页分开记在 localStorage 的 `xuegen.canvas.viewMode.lesson` / `.page`，读写包 try/catch，坏值当没开，默认关；`useViewMode` 用 `useSyncExternalStore`；`useViewModeShortcut` 处理 ⌘L，焦点在输入框里也管用，有弹框或画布被 hidden 时不管，同类画布共用；`SHORTCUT_BLOCKERS` 导出给撤回快捷键共用一份。 |
 | `page-far.ts` | 画布页远看纯函数：按实际卡片宽高给讲解卡、回答卡、资料卡、概念卡算标题与正文行数。 |
 | `concept-view.ts` | 概念卡纯函数：元信息（小节 · 课次 · 页码；课次最多显示 12 字，全文进 `title`）、当前页定义 / 正文（展开正文去掉开头只有来源说明的 `[[courses/…]]` 引用块，提问用的原文不变）/ `[[…]]` 链接解析、相关概念匹配（只列本画布上的卡）、按章分组轮流 `1..4` 色号、资料小节到概念卡的对应、资料卡信息、有日期时按同一天同一门课找会话（同一天多次用课次区分，分不出用最近一次，日期对不上不显示）、日期为空才按课程 + 课次找最近一次。 |
 | `concept-strings.ts` | 概念卡与科目页画布按钮的全部文案（元信息、展开 / 收起、看原书、看那节课的对话、缺页、相关 N、学过、放好了 / 补上了 / 正在放…）。 |

@@ -119,6 +119,10 @@ export function pushUndoStep(canvasId: string, kind: StepKind, changes: readonly
   return step.id;
 }
 
+export function recordAddedNode(canvasId: string, id: string): string | null {
+  return recordStep(canvasId, "material", [{ type: "node-add", id }]);
+}
+
 export function sealSteps(canvasId: string): void {
   historyOf(canvasId).sealed = true;
 }

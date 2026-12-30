@@ -10,10 +10,11 @@ import { expandFoldForNodePatch } from "@shared/canvas-fold.js";
 import { aiLinksByNode, type AiLinkInfo, type WhyBadgeRect } from "../../core/canvas/link-view.js";
 import { getLinkArrivals, subscribeLink } from "../../core/canvas/link-store.js";
 import { viewportSize } from "./canvas-view-parts.js";
+import { undoToastStep } from "./canvas-page-undo.js";
 
 const EMPTY_FRESH: ReadonlySet<string> = new Set();
 
-export function useCanvasPageLinkReload(canvasId: string, reload: () => void): ReadonlySet<string> {
+export function useCanvasPageLinkReload(canvasId: string, reload: () => Promise<CanvasDoc | null>): ReadonlySet<string> {
   const reloadRef = useRef(reload);
   useEffect(() => {
     reloadRef.current = reload;
@@ -90,7 +91,7 @@ export function useCanvasPageLinks({
   undoStep: CanvasDocStore["undoStep"];
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
-  reload: () => void;
+  reload: () => Promise<CanvasDoc | null>;
   viewOnly?: boolean | undefined;
 }): CanvasPageLinks {
   const freshEdges = useCanvasPageLinkReload(canvasId, reload);
@@ -151,8 +152,12 @@ export function useCanvasPageLinks({
       const stepId = applyStepRef.current({ removeEdges: [id] }, "link");
       selectLink(null);
       showToastRef.current(canvasStrings.linkRemoved, () => {
-        if (stepId !== null) undoStepRef.current(stepId);
-        clearToastRef.current();
+        undoToastStep({
+          undoStep: undoStepRef.current,
+          stepId,
+          showToast: showToastRef.current,
+          clearToast: clearToastRef.current,
+        });
       });
     },
     [selectLink],

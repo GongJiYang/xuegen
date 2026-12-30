@@ -1,4 +1,5 @@
 import { useCallback, type RefObject } from "react";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
 import * as client from "../../core/client.js";
 import type { PlacementRect } from "../../core/canvas/material-placement.js";
 import { requestMaterialSplit } from "../../core/canvas/material-split-request.js";
@@ -25,7 +26,7 @@ export function useCanvasPageMaterial({
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
   setView: (view: CanvasView) => void;
-  reload: () => void;
+  reload: () => Promise<CanvasDoc | null>;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   obstacles: readonly PlacementRect[];
   visibleInsets: CanvasInsets;

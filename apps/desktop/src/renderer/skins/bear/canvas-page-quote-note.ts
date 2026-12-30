@@ -5,6 +5,7 @@ import { clip } from "@shared/clip.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { undoToastStep } from "./canvas-page-undo.js";
 
 function movePatch(moves: readonly AnswerPlacementMove[]): CanvasNodePatch[] {
   return moves.map((move) => ({
@@ -59,11 +60,13 @@ export function useCanvasPageQuoteNote({
       setSelected(noteId);
       setFocusTextarea(noteId);
       showToast(canvasStrings.noteAdded, () => {
-        if (stepId !== null) {
-          const result = undoStep(stepId);
-          if (result !== null) markMoving(result.movedIds);
-        }
-        clearToast();
+        undoToastStep({
+          undoStep,
+          stepId,
+          showToast,
+          clearToast,
+          markMoving,
+        });
       });
     },
     [doc, applyStep, undoStep, markMoving, showToast, clearToast, setSelected, setFocusTextarea],

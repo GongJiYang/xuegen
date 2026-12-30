@@ -14,6 +14,7 @@ import { CANVAS_PAGE_SCALE_MIN, fitAll, type CanvasView } from "../../core/lesso
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
 import { viewportSize } from "./canvas-view-parts.js";
+import { undoToastStep } from "./canvas-page-undo.js";
 
 const MOVE_TRANSITION_MS = 220;
 const VIEW_PAD = 40;
@@ -134,11 +135,13 @@ export function useCanvasPageStackActions({
       };
       const stepId = applyStep(patch, "tidy");
       showToast(message, () => {
-        if (stepId !== null) {
-          const result = undoStep(stepId);
-          if (result !== null) markMoving(result.movedIds);
-        }
-        clearToast();
+        undoToastStep({
+          undoStep,
+          stepId,
+          showToast,
+          clearToast,
+          markMoving,
+        });
       });
     },
     [applyStep, undoStep, clearToast, markMoving, showToast],

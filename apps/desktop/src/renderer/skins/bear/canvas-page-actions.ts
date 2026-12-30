@@ -8,6 +8,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { removeNodePatch, type StepKind } from "../../core/canvas/undo-step.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { undoToastStep } from "./canvas-page-undo.js";
 
 function sizeExtra(
   action: CanvasAction,
@@ -133,8 +134,12 @@ export function useCanvasPageActions({
         stepId === null
           ? undefined
           : (): void => {
-              undoStepRef.current(stepId);
-              clearToast();
+              undoToastStep({
+                undoStep: undoStepRef.current,
+                stepId,
+                showToast,
+                clearToast,
+              });
             };
       const kind = node?.xuegen.kind;
       if (kind === "fold") {
