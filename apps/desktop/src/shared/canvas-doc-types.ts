@@ -155,6 +155,7 @@ export interface CanvasListItem {
   nodes: number;
   home?: true;
   learning?: CanvasLearningRef;
+  finished?: string[];
   broken?: true;
 }
 
