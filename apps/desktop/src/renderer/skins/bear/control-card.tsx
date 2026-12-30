@@ -138,9 +138,11 @@ function Row({
     row.action?.kind === "undoShelf" ||
     row.action?.kind === "routineUncheck";
   const buttonText =
-    row.button !== null && row.action?.kind === "study" && studyRoute !== null
-      ? studyRoute.labelOf(row.action.slug, row.action.lesson, row.button)
-      : row.button;
+    row.button === null
+      ? null
+      : row.action?.kind === "study" && studyRoute !== null
+        ? studyRoute.labelOf(row.action.slug, row.action.lesson, row.button)
+        : row.button;
   const act = (): void => {
     if (row.action?.kind === "study" && studyRoute?.study(row.action.slug, row.action.lesson) === true) return;
     onAction(row);
@@ -188,7 +190,7 @@ function Row({
             </button>
           )}
           {/* A checkbox row's own action is the box; only undo / 摘几句 keep a button. */}
-          {row.button !== null && (check === null || undo || row.action?.kind === "extract") && (
+          {buttonText !== null && (check === null || undo || row.action?.kind === "extract") && (
             <button
               type="button"
               className="bear-cc-btn"

@@ -47,6 +47,7 @@ export function ShellCanvasToast({
 export interface ShellCanvasFoldersInput {
   canvasSubjects: string[];
   canvasLearning: Record<string, CanvasLearningRef | null>;
+  canvasFinished: Record<string, string[]>;
   openSubjectCanvas: (subjectId: string) => void;
 }
 
@@ -153,10 +154,16 @@ export function useShellCanvas(
 
   const canvasSubjects = [...new Set(items.flatMap((item) => item.broken !== true && item.home === true && item.subject !== null ? [item.subject] : []))];
   const canvasLearning: Record<string, CanvasLearningRef | null> = {};
-  for (const subject of canvasSubjects) canvasLearning[subject] = pickSubjectHomeCanvas(items, subject)?.learning ?? null;
+  const canvasFinished: Record<string, string[]> = {};
+  for (const subject of canvasSubjects) {
+    const home = pickSubjectHomeCanvas(items, subject);
+    canvasLearning[subject] = home?.learning ?? null;
+    if (home?.finished !== undefined) canvasFinished[subject] = home.finished;
+  }
   const foldersInput: ShellCanvasFoldersInput = {
     canvasSubjects,
     canvasLearning,
+    canvasFinished,
     openSubjectCanvas: subjectOpen.open,
   };
 

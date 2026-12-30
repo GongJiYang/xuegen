@@ -107,9 +107,9 @@ export function TodayPanel({
   const resumeOriginal = resume && startedToday[resume.course.slug] ? strings.today.backToCourse : strings.today.resume;
   const resumeLabel = !agentReady
     ? strings.today.preparing
-    : resume
-      ? (studyRoute?.labelOf(resume.course.slug, undefined, resumeOriginal) ?? resumeOriginal)
-      : resumeOriginal;
+    : resume === null || studyRoute === null
+      ? resumeOriginal
+      : studyRoute.labelOf(resume.course.slug, undefined, resumeOriginal);
   const startResume = (): void => {
     if (resume && studyRoute?.study(resume.course.slug) === true) return;
     onResume();
@@ -124,9 +124,11 @@ export function TodayPanel({
             {strings.today.nextSession}
             <Rich text={resume.nextSession ?? strings.today.nextSessionUnset} />
           </p>
-          <button type="button" className="bear-link" disabled={!agentReady} onClick={startResume}>
-            {resumeLabel}
-          </button>
+          {resumeLabel !== null && (
+            <button type="button" className="bear-link" disabled={!agentReady} onClick={startResume}>
+              {resumeLabel}
+            </button>
+          )}
         </div>
       ) : (
         <p className="bear-muted">{strings.today.resumeEmpty}</p>

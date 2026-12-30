@@ -244,7 +244,7 @@ function CourseRow({
   const [change, setChange] = useState<string | null>(null);
   const studyRoute = useStudyRouteView();
   const originalLabel = started ? strings.progress.backToCourse : strings.progress.study;
-  const studyLabel = studyRoute?.labelOf(course.slug, undefined, originalLabel) ?? originalLabel;
+  const studyLabel = studyRoute === null ? originalLabel : studyRoute.labelOf(course.slug, undefined, originalLabel);
   const percent = course.overall.total > 0 ? Math.round((course.overall.done / course.overall.total) * 100) : 0;
 
   function submitChange(): void {
@@ -358,9 +358,7 @@ function CourseRow({
             >
               {change === null ? strings.progress.editPlan : strings.progress.cancel}
             </button>
-            <button type="button" className="bear-link" onClick={onStudy}>
-              {studyLabel}
-            </button>
+            {studyLabel !== null && <button type="button" className="bear-link" onClick={onStudy}>{studyLabel}</button>}
           </div>
         </div>
       </AccordionContent>

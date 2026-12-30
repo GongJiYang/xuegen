@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CanvasDoc, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import { foldNodeOf } from "@shared/canvas-fold.js";
 import { LESSON_TARGET } from "@shared/canvas-teach.js";
 import * as client from "../../core/client.js";
 import { todayKey } from "../../core/today.js";
@@ -173,6 +174,17 @@ export function useCanvasPageLesson({
     const timer = setTimeout(() => {
       handledRequestRef.current = request.nonce;
       consumeRequest?.(request.nonce);
+      if (request.view === true) {
+        const key = `${request.course}/${request.lesson}`;
+        const fold = foldNodeOf(doc, key);
+        if (fold !== null && fold.xuegen.open === false) {
+          focusCard(fold.id, doc);
+          return;
+        }
+        const progress = lessonProgressOf(doc, key);
+        if (progress.last !== null) focusCard(progress.last, doc);
+        return;
+      }
       if (!teachOn) {
         showToast(courseLineStrings.teachOffHint);
         return;
@@ -180,7 +192,7 @@ export function useCanvasPageLesson({
       onStudyLesson(request.course, request.lesson);
     }, 0);
     return () => clearTimeout(timer);
-  }, [request, doc.xuegen.subject, teachOn, onStudyLesson, showToast, consumeRequest]);
+  }, [request, doc, doc.xuegen.subject, teachOn, onStudyLesson, focusCard, showToast, consumeRequest]);
 
   const onStopLesson = useCallback((): void => {
     const currentDoc = docRef.current;
