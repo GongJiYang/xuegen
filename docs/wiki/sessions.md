@@ -112,14 +112,15 @@ order: 100
 **背后是谁**：开新会话 [core/chat/useChat.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/useChat.ts)、[core/board/use-course-sessions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-course-sessions.ts:386-392)；命令 [core/commands/run-command.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/commands/run-command.ts:43)；角色与写权限 [agent/guard/roles.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/roles.ts)、[agent/guard/vault-paths.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/vault-paths.ts)（`rulePaths`）。
 **相关**：[标题栏的会话列表](#标题栏的会话列表) · [书的会话](#书的会话) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
-## 旧会话提示（「这是 X 的会话 → 开今天的课」）
+## 旧会话提示（「这是 X 的对话，只留着看」）
 
-**在哪、怎么用**：打开某门课记住的会话、而它是今天以前创建的，对话栏顶部出一条通知：`strings.notice.staleSession` 写成「这是 MM-DD 的「课程名」会话。」+「开今天的课 →」（`strings.notice.staleSessionAction`），右侧「关闭」（`strings.chat.dismiss`）。
-**会发生什么**：点「开今天的课 →」就在今天的新会话里开这一节课；点「关闭」只隐藏当前这一条通知，不切会话。这条通知只读，不写库、不调模型。
+**在哪、怎么用**：打开任何一次今天以前创建的课程会话，对话栏顶部出一条通知，右侧「关闭」（`strings.chat.dismiss`）。Bear 写「这是 MM-DD 的「科目名」对话，只留着看。」（这一节已学完或认不出是哪一节）或「这是 MM-DD 的「科目名」对话，这节还没上完，可以在这里上完。」（这节还没学完），右边都是「去画布 →」（`strings.notice.staleCourseAction`）；点了打开这科画布，不开始讲课。课名用科目名；这门课没有科目时整条照旧：「这是 MM-DD 的「课程名」会话。」+「开今天的课 →」（`strings.notice.staleSession` / `staleSessionAction`）。别的皮肤保持原样。
+**会发生什么**：点「去画布 →」打开这科画布，不开始讲课；没有科目时点「开今天的课 →」就在今天的新会话里开这一节课。点「关闭」只隐藏当前这一条通知，不切会话。这条通知只读，不写库、不调模型。
 **规则与限制**：
-- 只对**课程会话**触发：要求 `activeCourse` 与当前会话文件对得上，并且会话文件名的日期早于今天（`apps/desktop/src/renderer/core/board/session-freshness.ts:37-48`、`apps/desktop/src/renderer/core/board/use-session-freshness.ts:108-122`）。自由、领域、总控、书的会话不触发。
-- 日期来自会话文件名里的时间戳（`session-freshness.ts:7,24-31`），文案里只显示到 MM-DD（`use-session-freshness.ts:121`）。
-- 它与 60% 存档点的提示由同一个 hook 决定，同一时刻只出一条通知（`use-session-freshness.ts:117-152`）。
+- 只对**课程会话**触发：会话文件名的日期早于今天，且当前是课程（`activeCourse` 或会话角色是课程；`apps/desktop/src/renderer/core/board/session-freshness.ts`、`use-session-freshness.ts`）。不再要求是这门课记住的那个会话。自由、领域、总控、书的会话不触发；没有课程不提示。
+- 日期来自会话文件名里的时间戳（`session-freshness.ts`），文案里只显示到 MM-DD；学没学完由 `lessonDoneOf` 看，认不出课次也按「只留着看」。
+- 核心层在 `NoticeItem` 的 `staleCourse` 字段带上 `{ slug, day, lessonDone, subject }`，Bear 在 `bear-notices.tsx` 换文字和动作；别的皮肤用原文字和动作。
+- 它与 60% 存档点的提示由同一个 hook 决定，同一时刻只出一条通知。
 
 **背后是谁**：纯函数判定 [core/board/session-freshness.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/session-freshness.ts)；接线 [core/board/use-session-freshness.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-session-freshness.ts)；通知条 [bear/slots.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/slots.tsx)（`Notice`）、[bear/shell.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell.tsx:254-275)；数据来自 `courses.list` 与会话文件。
 **相关**：[对话区 · 通知条](/chat#通知条) · [课程会话的开场卡与题目](#课程会话开场卡与题目) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

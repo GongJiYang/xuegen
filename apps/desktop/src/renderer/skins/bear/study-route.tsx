@@ -3,7 +3,7 @@ import type { CanvasLearningRef } from "@shared/canvas-doc.js";
 import type { CourseLessonSessions } from "@shared/protocol.js";
 import { useCourseToday } from "../../core/board/use-course-today.js";
 import type { CourseTodayMap } from "../../core/board/course-today.js";
-import { studyRouteOf, studyRouteStrings, type StudyRoute } from "../../core/board/study-route.js";
+import { openCourseCanvas, studyRouteOf, studyRouteStrings, type StudyRoute } from "../../core/board/study-route.js";
 import { currentLessonOf } from "../../core/board/current-lesson.js";
 import { lessonIdOfSession } from "../../core/board/lesson-sessions.js";
 import { lessonSessionFile } from "../../core/board/lesson-session-file.js";
@@ -152,18 +152,6 @@ export function useShellStudyRoute({
     [canvasFinishedMap, courseFiles, courseLessonSessions, courseToday, domains, learningMap, props, today],
   );
 
-  const openCanvas = useCallback(
-    (slug: string): boolean => {
-      const subject = subjectFor(slug, courseNameOf(props, courseToday, slug), domains ?? null);
-      if (subject === null) return false;
-      cancel();
-      cancelSubject();
-      openSubject(subject.id);
-      return true;
-    },
-    [cancel, cancelSubject, courseToday, domains, openSubject, props],
-  );
-
   const study = useCallback(
     (slug: string, lesson?: string): boolean => {
       const route = routeOf(slug, lesson);
@@ -254,7 +242,7 @@ export function useShellStudyRoute({
       pending,
       consume,
       study,
-      openCanvas,
+      openCanvas: (slug) => openCourseCanvas(slug, courseNameOf(props, courseToday, slug), domains ?? null, cancel, cancelSubject, openSubject),
       routeOf,
       labelOf: (slug, lesson, original) => {
         const route = routeOf(slug, lesson);
@@ -266,7 +254,7 @@ export function useShellStudyRoute({
         return route.studying ? studyRouteStrings.again : studyRouteStrings.study;
       },
     }),
-    [pending, consume, study, openCanvas, routeOf],
+    [pending, consume, study, cancel, cancelSubject, courseToday, domains, openSubject, props, routeOf],
   );
 
   return { view, cancel, study };

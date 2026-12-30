@@ -30,10 +30,6 @@ export function sessionDay(file: string | null, tzOffsetMinutes: number): string
   return localDayOf(Date.UTC(y!, mo! - 1, d!, h!, mi!, s!, ms!), tzOffsetMinutes);
 }
 
-/**
- * The open course session was created before today: returns that course and
- * the session's day, else null.
- */
 export function staleCourseSession(
   activeCourse: string | null,
   openSessionFile: string | null,

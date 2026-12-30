@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { AskContext } from "../../core/chat/ask-context.js";
+import { lessonCanvasEntry } from "../../core/lesson-views/registry.js";
 import { LearningContext } from "../../core/settings/learning-context.js";
 import { Thread } from "./slots.js";
 
@@ -15,7 +16,14 @@ vi.mock("../../core/lesson-article/request.js", () => ({
 }));
 vi.mock("./canvas-view.js", () => ({ CanvasView: () => null }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  lessonCanvasEntry.on = true;
+});
+
+afterEach(() => {
+  lessonCanvasEntry.on = false;
+  cleanup();
+});
 
 function cardView(): LessonCardView {
   return { n: 1, title: "第 1 张", covers: [], paragraphs: ["正文"], terms: [] };

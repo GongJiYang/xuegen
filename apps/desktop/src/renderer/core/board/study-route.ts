@@ -75,3 +75,19 @@ export function studyRouteOf(input: StudyRouteInput): StudyRoute {
   if (openedToday && !studying) return { kind: "old", lessonId, opened: true };
   return { kind: "canvas", subjectId: subject.id, lessonId, studying };
 }
+
+export function openCourseCanvas(
+  slug: string,
+  courseName: string,
+  domains: Parameters<typeof subjectFor>[2],
+  cancel: () => void,
+  cancelSubject: () => void,
+  openSubject: (subjectId: string) => void,
+): boolean {
+  const subject = subjectFor(slug, courseName, domains);
+  if (subject === null) return false;
+  cancel();
+  cancelSubject();
+  openSubject(subject.id);
+  return true;
+}

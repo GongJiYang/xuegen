@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
-import { studyRouteOf } from "./study-route.js";
+import { openCourseCanvas, studyRouteOf } from "./study-route.js";
 
 const TODAY = "2026-12-29";
 
@@ -258,5 +258,25 @@ describe("studyRouteOf", () => {
       lessonId: "D9",
       studying: false,
     });
+  });
+});
+
+describe("openCourseCanvas", () => {
+  it("打开这科画布，不开始讲课；没有科目返回 false", () => {
+    const cancel = vi.fn();
+    const cancelSubject = vi.fn();
+    const openSubject = vi.fn();
+    const domains = domainsFor(["math"]);
+    expect(openCourseCanvas("math", "离散数学", domains, cancel, cancelSubject, openSubject)).toBe(true);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancelSubject).toHaveBeenCalledTimes(1);
+    expect(openSubject).toHaveBeenCalledWith("discrete-math");
+    cancel.mockClear();
+    cancelSubject.mockClear();
+    openSubject.mockClear();
+    expect(openCourseCanvas("other", "别的课", domains, cancel, cancelSubject, openSubject)).toBe(false);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(cancelSubject).not.toHaveBeenCalled();
+    expect(openSubject).not.toHaveBeenCalled();
   });
 });

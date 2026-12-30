@@ -27,14 +27,12 @@ import { useRoutine } from "./core/board/use-routine.js";
 import { useCalendar } from "./core/board/use-calendar.js";
 import { useCycle } from "./core/board/use-cycle.js";
 import { useCourseToday } from "./core/board/use-course-today.js";
-import { lessonDoneOf } from "./core/board/course-today.js";
 import { useSubjects } from "./core/board/use-subjects.js";
 import { isControlSession, useControlSession } from "./core/board/use-control-session.js";
 import { useControlPlanbook } from "./core/board/use-control-planbook.js";
 import { useHandoff } from "./core/board/use-handoff.js";
 import { useChatColumn } from "./core/board/use-chat-column.js";
 import { useSessionList } from "./core/board/use-session-list.js";
-import { currentSessionLessonId } from "./core/board/session-lesson.js";
 import { useActiveTool } from "./core/board/use-active-tool.js";
 import { useSessionTabs } from "./core/board/use-session-tabs.js";
 import { useDomainSession, domainTabTitle } from "./core/board/use-domain-session.js";
@@ -69,7 +67,7 @@ import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
 import { useBookSession } from "./core/shelf-book/use-book-session.js";
-import { readingCourse, sessionKind } from "./core/board/session-kind.js";
+import { readingCourse, sessionHeaderOf, sessionKind } from "./core/board/session-kind.js";
 import { canTrashAfterArticle } from "./core/content/article-saved.js";
 import { useTermWiring, TermScope } from "./core/terms/use-term-wiring.js";
 
@@ -203,11 +201,9 @@ export function App() {
   const chat = useChatColumn();
   const activity = useTurnActivity(controller.messages, controller.streaming, controller.thinking);
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
-  const sessionCourse = readingCourse(activeCourse, controller.sessionRole);
+  const { course: sessionCourse, lesson: sessionLesson, lessonDone, oldCourseTitle } = sessionHeaderOf({ messages: controller.messages, preface: controller.preface, sessionFile: controller.sessionFile, role: controller.sessionRole, activeCourse, groups: sessionList.view.groups, tabs, courseTitles, subjects: domainSession.subjects, courseToday: courseTodayMap, courseLessonSessions: settings.courseLessonSessions });
   const nextLesson = useNextLesson(sessionCourse, closeCount(controller.messages, controller.streaming));
   const onWrapUp = useCallback(() => { if (sessionCourse) compact.open([{ slug: sessionCourse, title: courseTitles[sessionCourse] ?? sessionCourse }]); }, [sessionCourse, courseTitles, compact]);
-  const sessionLesson = sessionCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[sessionCourse] ?? sessionCourse);
-  const lessonDone = sessionCourse !== null && sessionLesson !== null && lessonDoneOf(courseTodayMap, sessionCourse, sessionLesson) === true;
   const slash = useSlash(controller.commands, settings.disabledSkills, sessionCourse !== null, controller.sessionRole?.kind === "domain", controller.messages, lessonDone);
   const freshness = useSessionFreshness(controller, courses, activeCourse, openSessionFile, settings,
     handleStudy, handleContinueFresh, openIsControl, courseTodayMap, domainSession.subjects, sessionLesson);
@@ -293,7 +289,7 @@ export function App() {
         ? // The planbook owns this session's left side, so the title says so:
           // 「总控 · C1 · 计划本」 (design `plan2.jsx`).
           strings.control.title(control.cycle) + strings.planbook.titleSuffix
-        : kind.title,
+        : (oldCourseTitle ?? kind.title),
     sessionLesson,
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
