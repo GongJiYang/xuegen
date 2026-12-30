@@ -54,7 +54,11 @@ function CanvasFoldNodeView({
   const [showRecord, setShowRecord] = useState(false);
   const recordRef = useRef<HTMLDivElement | null>(null);
   const makingRef = useRef(false);
+  const makingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = record.recordStatus?.pending === true;
+  useEffect(() => () => {
+    if (makingTimerRef.current !== null) clearTimeout(makingTimerRef.current);
+  }, []);
   useEffect(() => {
     if (far || !visible || info.record === null) return;
     if (finish.phase === "none" && pending) onCheckFold?.(info.lessonKey);
@@ -97,6 +101,11 @@ function CanvasFoldNodeView({
   const makeCards = (): void => {
     if (makingRef.current || agentReady !== true || info.cardsPrompt === null || onMakeCards === undefined) return;
     makingRef.current = true;
+    if (makingTimerRef.current !== null) clearTimeout(makingTimerRef.current);
+    makingTimerRef.current = setTimeout(() => {
+      makingRef.current = false;
+      makingTimerRef.current = null;
+    }, 1000);
     onMakeCards(info.slug, info.cardsPrompt);
   };
   const canMakeCards =

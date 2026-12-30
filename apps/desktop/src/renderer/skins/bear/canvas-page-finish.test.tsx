@@ -2351,6 +2351,11 @@ describe("收起来的卡：学到哪、还差什么、下次从哪开始", () =
     expect(text).toContain("这一节在画布上讲了：");
     expect(text).toContain(`学习记录：wiki/courses/math.md 的 ${record}`);
     expect(text).toContain("⟦xuegen:cards|math|math⟧");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    });
+    fireEvent.click(button);
+    expect(onMakeCards).toHaveBeenCalledTimes(2);
   });
 
   it("制卡：学习记录还没写好或没有学习记录时不显示", async () => {
