@@ -22,7 +22,7 @@ export type CommandEffect =
 export type { ToolFocus };
 
 /** Resolve a command string to its effect. */
-export function commandEffect(command: string): CommandEffect {
+export function commandEffect(command: string, cardsSession = false): CommandEffect {
   switch (command) {
     case "/制卡":
       // 说明 is 「把这次学到的内容起草成卡片」: it must ask 学根 to draft, not
@@ -31,6 +31,7 @@ export function commandEffect(command: string): CommandEffect {
     case "/总结":
       return { kind: "prompt", text: withActionMarker(strings.commands.summarizePrompt, "summary") };
     case "/收课":
+      if (cardsSession) return { kind: "none" };
       return { kind: "prompt", text: withActionMarker(strings.commands.endTodayPrompt, "close") };
     case "/总结成文":
       return { kind: "prompt", text: withActionMarker(drawStrings.articlePrompt, "article") };

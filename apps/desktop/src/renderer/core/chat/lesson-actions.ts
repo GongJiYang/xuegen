@@ -19,6 +19,7 @@ import { splitActionMarker, withActionMarker } from "./action-marker.js";
 import { endStrings } from "./end-strings.js";
 import { hasAnswer } from "./has-answer.js";
 import { wrapUpOf } from "./wrap-up.js";
+import { isCanvasCardsSession } from "./cards-session.js";
 
 export interface LessonAction {
   label: string;
@@ -63,6 +64,7 @@ export function lessonActions(
   next: string | null = null,
   busy = false,
 ): LessonAction[] {
+  if (isCanvasCardsSession(messages)) return [];
   if (!activeCourse) return [];
   if (!hasAnswer(messages)) return [];
 

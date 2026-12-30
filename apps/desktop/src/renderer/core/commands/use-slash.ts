@@ -8,7 +8,8 @@
  */
 
 import { useCallback, useMemo, useState } from "react";
-import type { CommandInfo } from "@shared/protocol.js";
+import type { ChatMessage, CommandInfo } from "@shared/protocol.js";
+import { isCanvasCardsSession } from "../chat/cards-session.js";
 import {
   allCommands,
   groupCommands,
@@ -44,14 +45,16 @@ export function useSlash(
   disabledSkills: readonly string[] = [],
   inCourse = true,
   readOnly = false,
+  messages: readonly ChatMessage[] = [],
 ): SlashState {
+  const cardsSession = isCanvasCardsSession(messages);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
 
   const all = useMemo(
-    () => allCommands(agentCommands, disabledSkills, inCourse, readOnly),
-    [agentCommands, disabledSkills, inCourse, readOnly],
+    () => allCommands(agentCommands, disabledSkills, inCourse, readOnly, cardsSession),
+    [agentCommands, disabledSkills, inCourse, readOnly, cardsSession],
   );
   const commands = useMemo(() => rankCommands(all, query), [all, query]);
   const groups = useMemo(() => groupCommands(commands), [commands]);

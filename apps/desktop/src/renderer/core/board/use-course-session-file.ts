@@ -1,19 +1,12 @@
 import { useEffect, useRef } from "react";
-import type { ChatMessage, DesktopSettings } from "@shared/protocol.js";
-import { splitActionMarker } from "../chat/action-marker.js";
+import type { DesktopSettings } from "@shared/protocol.js";
+import { isCanvasCardsSession } from "../chat/cards-session.js";
 import type { ChatController } from "../chat/useChat.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import { todayKey } from "../today.js";
 import { lessonSessionOf, withLessonSession } from "./lesson-sessions.js";
 import { aheadLessonIds, lessonIdFromMessages, lessonIdFromPreface } from "./session-lesson.js";
 import { isOldSession } from "./session-freshness.js";
-
-function isCanvasCardsSession(messages: readonly ChatMessage[]): boolean {
-  const first = messages.find((message) => message.role === "user");
-  if (first === undefined) return false;
-  const marker = splitActionMarker(first.markdown);
-  return marker.action === "cards" && marker.slug !== null;
-}
 
 export function useCourseSessionFile(
   controller: ChatController,
