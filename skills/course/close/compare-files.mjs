@@ -106,8 +106,8 @@ export function archiveState(before, snap, slug) {
   return { moved, movedTo, files };
 }
 
-export function conceptState(before, snap, subject) {
-  if (subject === null) return { pages: [] };
+function conceptChanges(before, snap, subject) {
+  if (subject === null) return [];
   const prefix = `wiki/knowledge/concepts/${subject}/`;
   const paths = new Set();
   for (const path of before.tree.keys()) if (path.startsWith(prefix) && path.endsWith(".md")) paths.add(path);
@@ -120,7 +120,33 @@ export function conceptState(before, snap, subject) {
     const action = oldText === null ? "new" : newText === null ? "removed" : "modified";
     pages.push({ path, action, sources: newText === null ? false : checkConceptPage(newText) === null });
   }
-  return { pages };
+  return pages;
+}
+
+function conceptTargetOf(path) {
+  return path.replace(/^wiki\//, "").replace(/\.md$/, "");
+}
+
+function hasLinkTarget(text, path) {
+  const target = conceptTargetOf(path);
+  for (const match of text.matchAll(/\[\[([^\]\n]+)\]\]/g)) {
+    const value = match[1].split("|")[0].split("#")[0].trim();
+    if (value === target) return true;
+  }
+  return false;
+}
+
+export function conceptState(before, snap, subject, { otherContent = false } = {}) {
+  const pages = conceptChanges(before, snap, subject);
+  if (!otherContent) return { pages };
+  const active = pages.filter((page) => page.action !== "removed");
+  const present = active.length > 0;
+  const indexText = textOf(snap, "wiki/index.md") ?? "";
+  return {
+    present,
+    sources: present && active.every((page) => page.sources),
+    indexed: present && active.every((page) => hasLinkTarget(indexText, page.path)),
+  };
 }
 
 export function addedLines(beforeText, afterText) {
@@ -138,12 +164,23 @@ export function addedLines(beforeText, afterText) {
   return added.join("\n");
 }
 
-export function indexLogState(before, snap) {
+export function indexLogState(before, snap, { otherContent = false, subject = null } = {}) {
   const beforeIndex = textOf(before, "wiki/index.md") ?? "";
   const afterIndex = textOf(snap, "wiki/index.md") ?? "";
   const beforeLog = textOf(before, "wiki/log.md") ?? "";
   const afterLog = textOf(snap, "wiki/log.md") ?? "";
   const logKept = checkAppendOnly(beforeLog, afterLog) === null;
+  if (otherContent) {
+    const added = addedLines(beforeIndex, afterIndex);
+    const newPages = conceptChanges(before, snap, subject).filter((page) => page.action === "new");
+    return {
+      index: { kept: checkNoDeletedLines(beforeIndex, afterIndex) === null },
+      log: { kept: logKept, appended: logKept && afterLog.length > beforeLog.length },
+      newPagesIndexed: newPages.every((page) =>
+        added.split("\n").some((line) => hasLinkTarget(line, page.path)),
+      ),
+    };
+  }
   return {
     index: { kept: checkNoDeletedLines(beforeIndex, afterIndex) === null, added: addedLines(beforeIndex, afterIndex) },
     log: { kept: logKept, appended: logKept ? afterLog.slice(beforeLog.length) : null },
@@ -216,6 +253,7 @@ export function othersState(before, snap, slug, subject) {
     path.startsWith(`wiki/courses/${slug}/records/`) ||
     path.startsWith(`wiki/courses/${slug}/lectures/`) ||
     path.startsWith(`wiki/courses/${slug}/snapshots/`) ||
+    path.startsWith("wiki/canvases/") ||
     (conceptPrefix !== null && path.startsWith(conceptPrefix)) ||
     path === "wiki/index.md" ||
     path === "wiki/log.md" ||

@@ -23,7 +23,7 @@ node course-close.mjs recover <库> --workspace <工作区> [--json]
 node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]
 ```
 
-- `compare-finish`：只读比较旧的「下课」和新的「学完了」写库结果，`node compare-finish.mjs <点之前的库> <走旧的以后的库> <走新的以后的库> --slug <slug> --lesson <课次> [--json]`，逐项比，只有列在清单里的有意不同算通过。
+- `compare-finish`：只读比较旧的「下课」和新的「学完了」写库结果，`node compare-finish.mjs <点之前的库> <走旧的以后的库> <走新的以后的库> --slug <slug> --lesson <课次> [--other-content] [--json]`，逐项比，只有列在清单里的有意不同算通过；两边讲的内容本来就不一样时加 `--other-content`（知识点页、索引和日志、AI 写的节放宽比法）。
 - `stage`：收课暂存（`--json`）另返回 `brief`：今天这节 `lesson`、下一节 `next`、本周 `week`、周期第几周 `cycleWeek`、新记录标题 `recordId`、`records.archiveAfterThis`（这次收完要不要归档）、课后读候选 `afterRead.sections`（主课才有；这节各小节页码范围，收课只写今天讲到的页、日期今天）、概念目录 `concepts`（已有哪些页）。收课直接用它，不再自己翻课程页、周期页或别的课去推算；`brief` 为 null（`briefError`）时才自己读。可选 `--today`。建暂存目录，按库内相对路径写时复制课程页、`wiki/index.md`、`wiki/log.md`、当月 records（存在才复制）；写 `manifest.json` 记基线 sha256。同一门课有未提交暂存时拒绝（slug 前缀相同的别门课不算）。`--kind plan` 开计划暂存：复制范围同上，外加科目页 `wiki/subjects/<科目>.md`（存在才复制）。`--new`（只能和 `--kind plan` 一起用）开新建课程暂存：课程页必须不存在（存在报「这门课已存在」），暂存里不放课程页，只复制 `index.md`、`log.md` 与科目页；`--subject` 必填（小写字母/数字/连字符）。`--record <YYYY-MM-DD-NN>`（只能和 `--kind close` 一起用）补写画布上「学完了」写下的那条「小结待写」骨架：在课程页或已归档的 records 里找到这条（找不到、或标题已经不是「小结待写」就报错，暂存不留下；找到归档里的会把那份 records 一起复制进暂存），把编号记进 `manifest.record`。此时 `brief.lesson` 是这条记录自己讲的那节，清单与课后读候选按它取，`brief.next` 是学完它以后的下一节，`brief.recordId` 就是这条记录的编号，`records.archiveAfterThis` 按不新增记录算，另给 `brief.record: { id, heading, done, unanswered, left }` 说明这条现在写着什么。
 - 画布上点「学完了」以后的后台补写（`stage --record`）照 `references/canvas-finish.md` 做。
 - `add`：把库里已存在的页（如要补的概念页）复制进暂存并记基线。改已有页之前必须先 add。

@@ -106,6 +106,13 @@ export const INTENTIONAL_DIFFERENCES = [
     old: { "record-lines": "收课时翻原书核对，对不上的写「更正」" },
     new: { "record-lines": "用每张卡讲时的审核结果，没对照过的写一句「第 n 张没有对照原书」" },
   },
+  {
+    id: "canvases",
+    when: "新流程在画布上学完",
+    why: "画布是新流程自己的文件，旧流程没有，不比 wiki/canvases/",
+    old: { canvases: [] },
+    new: { canvases: ["wiki/canvases/"] },
+  },
 ];
 function resolveTokens(value, context) {
   if (typeof value === "string" && value.startsWith("@@")) {
@@ -153,7 +160,7 @@ function makeItem(id, oldValue, newValue, context) {
   return item;
 }
 
-export async function compareFinish(beforeRoot, oldRoot, newRoot, { slug, lesson }) {
+export async function compareFinish(beforeRoot, oldRoot, newRoot, { slug, lesson, otherContent = false }) {
   const before = snapshot(beforeRoot);
   const oldSnap = snapshot(oldRoot);
   const newSnap = snapshot(newRoot);
@@ -165,7 +172,7 @@ export async function compareFinish(beforeRoot, oldRoot, newRoot, { slug, lesson
   const addedOld = addedRecords(before, oldSnap, slug);
   const addedNew = addedRecords(before, newSnap, slug);
   const recordDate = recordDateOf(addedNew) ?? recordDateOf(addedOld);
-  const lessonInfo = scheduleContext(before, slug, lesson);
+  const lessonInfo = scheduleContext(before, slug, lesson, recordDate);
   const context = {
     lesson,
     lessonDate: lessonInfo.lessonDate,
@@ -181,11 +188,23 @@ export async function compareFinish(beforeRoot, oldRoot, newRoot, { slug, lesson
   values.push(["record-lines", recordLinesState(before, oldSnap, slug, lesson), recordLinesState(before, newSnap, slug, lesson)]);
   values.push(["next", nextState(oldSnap, slug, lesson, today), nextState(newSnap, slug, lesson, today)]);
   values.push(["schedule", scheduleText(oldSnap, slug), scheduleText(newSnap, slug)]);
-  values.push(["sections", sectionState(before, oldSnap, slug), sectionState(before, newSnap, slug)]);
+  values.push([
+    "sections",
+    sectionState(before, oldSnap, slug, { otherContent }),
+    sectionState(before, newSnap, slug, { otherContent }),
+  ]);
   values.push(["after-read", afterReadAdded(before, oldSnap, slug), afterReadAdded(before, newSnap, slug)]);
   values.push(["archive", archiveState(before, oldSnap, slug), archiveState(before, newSnap, slug)]);
-  values.push(["concepts", conceptState(before, oldSnap, subject), conceptState(before, newSnap, subject)]);
-  values.push(["index-log", indexLogState(before, oldSnap), indexLogState(before, newSnap)]);
+  values.push([
+    "concepts",
+    conceptState(before, oldSnap, subject, { otherContent }),
+    conceptState(before, newSnap, subject, { otherContent }),
+  ]);
+  values.push([
+    "index-log",
+    indexLogState(before, oldSnap, { otherContent, subject }),
+    indexLogState(before, newSnap, { otherContent, subject }),
+  ]);
   values.push(["subject", subjectState(before, oldSnap, subject), subjectState(before, newSnap, subject)]);
   values.push([
     "lecture",
@@ -217,7 +236,7 @@ export function tableText(result) {
 }
 
 function usage() {
-  return "用法：node compare-finish.mjs <点之前的库> <走旧的以后的库> <走新的以后的库> --slug <slug> --lesson <课次> [--json]";
+  return "用法：node compare-finish.mjs <点之前的库> <走旧的以后的库> <走新的以后的库> --slug <slug> --lesson <课次> [--other-content] [--json]";
 }
 
 function fail(message) {
@@ -232,6 +251,10 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--json") {
       flags.json = true;
+      continue;
+    }
+    if (arg === "--other-content") {
+      flags.otherContent = true;
       continue;
     }
     if (arg.startsWith("--")) {
@@ -262,6 +285,7 @@ if (isMain()) {
     const result = await compareFinish(resolve(positional[0]), resolve(positional[1]), resolve(positional[2]), {
       slug: flags.slug,
       lesson: flags.lesson,
+      otherContent: flags.otherContent === true,
     });
     process.stdout.write(`${flags.json ? `${JSON.stringify(result, null, 2)}\n` : `${tableText(result)}\n`}`);
     if (!result.ok) process.exitCode = 1;

@@ -21,7 +21,17 @@ export function scheduleText(snap, slug) {
   }
 }
 
-export function sectionState(before, snap, slug) {
+function fieldNamesOf(lines) {
+  const out = new Set();
+  for (const line of lines) {
+    const text = line.trim().replace(/^[-*]\s+/, "");
+    const match = /^([^：:]+?)\s*[：:]/.exec(text);
+    if (match !== null) out.add(match[1].trim());
+  }
+  return out;
+}
+
+export function sectionState(before, snap, slug, { otherContent = false } = {}) {
   const text = courseText(snap, slug) ?? "";
   const oldText = courseText(before, slug) ?? "";
   const current = parseCourse(text, slug);
@@ -38,7 +48,21 @@ export function sectionState(before, snap, slug) {
   const others = {};
   for (const section of current.sections) {
     if (covered.has(section.name) || section.name.startsWith("计划表")) continue;
-    others[section.name] = section.lines.join("\n");
+    const oldSection = previous.sections.find((item) => item.name === section.name);
+    if (!otherContent) {
+      others[section.name] = section.lines.join("\n");
+      continue;
+    }
+    if (section.name === "Key Facts") {
+      const oldFields = fieldNamesOf(oldSection?.lines ?? []);
+      const nowFields = fieldNamesOf(section.lines);
+      others[section.name] = {
+        missing: [...oldFields].filter((name) => !nowFields.has(name)).sort(),
+      };
+      continue;
+    }
+    const oldLines = oldSection === undefined ? null : oldSection.lines.join("\n");
+    others[section.name] = section.lines.join("\n") !== oldLines;
   }
   return { updated, others };
 }
@@ -99,12 +123,21 @@ export function nextState(snap, slug, lesson, today) {
 export function recordState(before, snap, slug, lesson) {
   const added = addedRecords(before, snap, slug);
   const knownIds = knownLessonIdsOf(courseText(snap, slug) ?? "");
-  const ids = added.map((item) => recordIdOf(item.block.heading)).filter((id) => id !== null).sort();
-  const headings = added.map((item) => item.block.heading);
-  const closeForLesson =
-    added.length > 0 &&
-    added.every((item) => isCloseHeading(item.block.heading) && lessonOfRecordBlock(item.block, knownIds) === lesson);
-  return { count: added.length, ids, headings, closeForLesson };
+  const records = added
+    .map((item) => {
+      const id = recordIdOf(item.block.heading);
+      if (id === null) return null;
+      return {
+        id,
+        close: isCloseHeading(item.block.heading),
+        lesson: lessonOfRecordBlock(item.block, knownIds),
+      };
+    })
+    .filter((item) => item !== null)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const ids = records.map((item) => item.id);
+  const closeForLesson = records.length > 0 && records.every((item) => item.close && item.lesson === lesson);
+  return { count: added.length, ids, records, closeForLesson };
 }
 
 export function recordLinesState(before, snap, slug, lesson) {
@@ -174,7 +207,7 @@ export async function lectureState(before, snap, slug, subject, lesson, added) {
   };
 }
 
-export function scheduleContext(snap, slug, lesson) {
+export function scheduleContext(snap, slug, lesson, today = null) {
   const text = courseText(snap, slug) ?? "";
   let schedule;
   try {
@@ -184,9 +217,14 @@ export function scheduleContext(snap, slug, lesson) {
   }
   if (schedule === null) return { lessonDate: null, next: null, nextDate: null };
   const lessons = schedule.rows.filter((row) => row.kind === "new");
-  const index = lessons.findIndex((row) => row.id === lesson);
-  const current = index === -1 ? null : lessons[index];
-  const next = index === -1 ? null : lessons[index + 1] ?? null;
+  const current = lessons.find((row) => row.id === lesson) ?? null;
+  const recordsDir = join(snap.root, "wiki", "courses", slug, "records");
+  const done = new Set(completedIds(text, { recordsDir }));
+  done.add(lesson);
+  const view = lessonToday(schedule, done, today ?? current?.date ?? null, {
+    partial: partialLessonIds(text, { recordsDir }),
+  });
+  const next = view.defaultLesson;
   return {
     lessonDate: current === null ? null : current.date,
     next: next === null ? null : next.id,
