@@ -393,6 +393,36 @@ describe("buildFolders", () => {
     expect(withoutSlug[0]?.rows.map((item) => [item.file, item.lesson, item.topic])).toEqual([["n2", null, ""]]);
   });
 
+  it("不知道是哪门课的旧课，按同名短标签归科目；短名对上两门课就进「其他」", () => {
+    const row = (file: string, slug: string | null) => ({
+      file,
+      time: "09:00",
+      kind: "course" as const,
+      slug,
+      tag: "离散",
+      title: "D1",
+      count: 1,
+      question: null,
+      current: false,
+    });
+    const build = (rows: ReturnType<typeof row>[]) =>
+      buildFolders({
+        groups: [{ date: "2026-11-17", label: "今天", rows }],
+        courses: [],
+        courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+        domains: domains(),
+        custom: [],
+      });
+    const one = build([row("n1", "epp"), row("n2", null)]);
+    expect(one.find((folder) => folder.key === "subject:discrete")?.rows.map((item) => [item.file, item.lesson])).toEqual([
+      ["n1", "D1"],
+      ["n2", "D1"],
+    ]);
+    expect(one.find((folder) => folder.key === "other")).toBeUndefined();
+    const two = build([row("n1", "epp"), row("n2", null), row("n3", "rosen")]);
+    expect(two.find((folder) => folder.key === "other")?.rows.map((item) => item.file)).toEqual(["n2"]);
+  });
+
   it("今天的课用 courseRows 的 topic 作短主题，没给时为空", () => {
     const withTopic = buildFolders({
       groups: [],

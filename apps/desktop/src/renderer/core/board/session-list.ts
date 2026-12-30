@@ -146,7 +146,7 @@ function promptLessonId(body: string): string | null {
   if (at >= 0) {
     const tail = body.slice(at);
     const found =
-      /(?:^|[：:（(\s])(第\s*\d+\s*讲|(?:R\d+-)?D\d+)(?=\s|[（(：:·、，,]|$)/u.exec(tail)?.[1] ?? null;
+      /(?:^|[：:（(）)\s])(第\s*\d+\s*讲|(?:R\d+-)?D\d+)(?=\s|[（(：:·、，,]|$)/u.exec(tail)?.[1] ?? null;
     if (found !== null) {
       const id = lessonIdToken(found);
       if (id !== null) return id;

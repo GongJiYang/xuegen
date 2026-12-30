@@ -11,6 +11,7 @@ import type { SessionsView } from "../../skins/contract.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import { compareText } from "../../../shared/text-order.js";
 import { navStrings } from "./strings.js";
+import { coursesByTag } from "./course-by-tag.js";
 import {
   lessonContentOf,
   shortTopic,
@@ -191,8 +192,11 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     }
   }
 
+  const slugByTag = coursesByTag(input.groups);
   for (const group of input.groups) {
-    for (const row of group.rows) {
+    for (const listed of group.rows) {
+      const row =
+        listed.kind === "course" && listed.slug === null ? { ...listed, slug: slugByTag(listed.tag) } : listed;
       const folderRow: FolderRow = {
         file: row.file,
         title: row.title,

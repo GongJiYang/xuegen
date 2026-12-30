@@ -465,6 +465,25 @@ describe("sessionGroups — opening prompt lesson id", () => {
     expect(row?.title).toBe(`${id} 主题`);
   });
 
+  it.each([
+    ["2026-12-23（周三）D2：先补上 D1 缺的那一类改写，再进 Ch2", "D2"],
+    ["2026-12-23(周三)第 4 讲：先回忆 D1 的两处", "第 4 讲"],
+  ])("takes the lesson right after the date, not one mentioned later: %s", (start, id) => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-12-23T10-00-00-000Z_ctm.jsonl",
+          Date.UTC(2026, 11, 23, 10),
+          withActionMarker(`开始今天的 CTM，下次起点：${start}`, "open", { slug: "ctm", title: "CTM" }),
+          null,
+          2,
+        ),
+      ],
+      ctx({ courseSessions: {} }),
+    )[0]?.rows[0];
+    expect(row?.title).toBe(id);
+  });
+
   it("keeps the opening action title when the unpinned opening names no lesson", () => {
     const row = sessionGroups(
       [
