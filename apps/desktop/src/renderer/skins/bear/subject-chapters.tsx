@@ -63,7 +63,10 @@ function LessonMarkView(props: {
       type="button"
       className={`bear-sp-lesson is-${mark.state}`}
       disabled={!agentReady || onStudyLesson === undefined}
-      onClick={() => onStudyLesson?.(course.slug, mark.id)}
+      onClick={() => {
+        if (studyRoute?.study(course.slug, mark.id) === true) return;
+        onStudyLesson?.(course.slug, mark.id);
+      }}
     >
       <span className={`bear-sp-mark is-${mark.state}`}>{markText(mark)}</span>
       <span className="bear-sp-go">{label}</span>

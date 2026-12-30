@@ -132,7 +132,12 @@ export function useShellStudyRoute({
   const study = useCallback(
     (slug: string, lesson?: string): boolean => {
       const route = routeOf(slug, lesson);
-      if (route.kind !== "canvas") return false;
+      if (route.kind === "old") return false;
+      if (route.kind === "open") {
+        cancel();
+        openSubject(route.subjectId);
+        return true;
+      }
       const current = pendingRef.current;
       if (
         current !== null &&
@@ -156,7 +161,7 @@ export function useShellStudyRoute({
       openSubject(route.subjectId);
       return true;
     },
-    [failure, openSubject, page, routeOf],
+    [cancel, failure, openSubject, page, routeOf],
   );
 
   useEffect(() => {
@@ -192,7 +197,10 @@ export function useShellStudyRoute({
       routeOf,
       labelOf: (slug, lesson, original) => {
         const route = routeOf(slug, lesson);
-        if (route.kind === "old") return original;
+        if (route.kind === "old") return route.opened ? studyRouteStrings.finishOld : original;
+        if (route.kind === "open") {
+          return route.loading ? studyRouteStrings.study : studyRouteStrings.open;
+        }
         return route.studying ? studyRouteStrings.again : studyRouteStrings.study;
       },
     }),

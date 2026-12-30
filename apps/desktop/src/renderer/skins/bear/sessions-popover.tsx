@@ -23,6 +23,7 @@ import type { OtherSessionsView } from "../../core/other-sessions/view.js";
 import { otherSessionsStrings } from "../../core/other-sessions/strings.js";
 import { strings } from "../../core/strings.js";
 import { ControlBot } from "./control-bot.js";
+import { useStudyRouteView } from "./study-route.js";
 
 /** One 「时间 · tag · 标题 · N 条」 row, shared by the popover and the calendar's 这天的会话. */
 export function SessionRowButton({
@@ -68,13 +69,18 @@ function CourseRow({ row, onOpen }: { row: OpenCourseRow; onOpen(slug: string): 
  */
 function OpenCourses({ rows, onOpen }: { rows: OpenCourseRow[]; onOpen(slug: string): void }) {
   const [more, setMore] = useState(false);
+  const studyRoute = useStudyRouteView();
+  const pick = (slug: string): void => {
+    if (studyRoute?.study(slug) === true) return;
+    onOpen(slug);
+  };
   const cycle = rows.filter((row) => row.group === "cycle");
   const other = rows.filter((row) => row.group === "other");
   return (
     <section className="bear-sessions-courses">
-      <h5 className="bear-sessions-day">{strings.sessions.openCourse}</h5>
+      <h5 className="bear-sessions-day">学一门课</h5>
       {cycle.map((row) => (
-        <CourseRow key={row.slug} row={row} onOpen={onOpen} />
+        <CourseRow key={row.slug} row={row} onOpen={pick} />
       ))}
       {other.length > 0 && (
         <button
@@ -88,7 +94,7 @@ function OpenCourses({ rows, onOpen }: { rows: OpenCourseRow[]; onOpen(slug: str
       )}
       {more &&
         other.map((row) => (
-          <CourseRow key={row.slug} row={row} onOpen={onOpen} />
+          <CourseRow key={row.slug} row={row} onOpen={pick} />
         ))}
     </section>
   );
