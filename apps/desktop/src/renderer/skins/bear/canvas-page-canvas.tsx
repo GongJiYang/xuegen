@@ -39,6 +39,7 @@ export function CanvasPageCanvas({
   courseLessonSessions,
   onStudyCourse,
   agentReady,
+  onMakeCards,
   hideTitle = false,
   onCanvasChanged,
 }: {
@@ -55,6 +56,7 @@ export function CanvasPageCanvas({
   courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
   hideTitle?: boolean | undefined;
   onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
@@ -72,6 +74,8 @@ export function CanvasPageCanvas({
     fitAllRequest,
     viewOnly,
     onStudyCourse,
+    agentReady,
+    onMakeCards,
     onCanvasChanged,
   });
   const {

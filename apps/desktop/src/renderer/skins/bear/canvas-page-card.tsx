@@ -75,6 +75,8 @@ export interface CanvasPageCardProps {
   onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
   onCheckFold?: ((key: string) => void) | undefined;
   onFoldNotify?: ((message: string) => void) | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
+  agentReady?: boolean | undefined;
   viewOnly?: boolean | undefined;
   sectionConcepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
@@ -128,6 +130,8 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   onRetryFold,
   onCheckFold,
   onFoldNotify,
+  onMakeCards,
+  agentReady,
   viewOnly = false,
   sectionConcepts,
   onShowConcept,
@@ -169,6 +173,8 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             onRetryFold={onRetryFold}
             onCheckFold={onCheckFold}
             onNotify={onFoldNotify}
+            onMakeCards={onMakeCards}
+            agentReady={agentReady}
           />
         ) : materialOf(node) !== null ? (
           <MaterialNode

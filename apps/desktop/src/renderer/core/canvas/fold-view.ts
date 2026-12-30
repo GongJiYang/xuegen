@@ -6,6 +6,7 @@ import type { CanvasSize } from "../lesson-canvas/layout-scroll.js";
 import type { CanvasInsets, CanvasView } from "../lesson-canvas/viewport.js";
 import { rectIntersectsArea } from "./ask-view.js";
 import { canvasStrings } from "./strings.js";
+import { foldCardsPrompt } from "./fold-cards.js";
 import { lessonCardMetaMap } from "./teach-view.js";
 
 export interface FoldBinding {
@@ -15,6 +16,8 @@ export interface FoldBinding {
   onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
   onCheckFold?: ((key: string) => void) | undefined;
   onNotify?: ((message: string) => void) | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
+  agentReady?: boolean | undefined;
 }
 
 export interface FoldCardInfo {
@@ -27,6 +30,7 @@ export interface FoldCardInfo {
   lessonKey: string;
   slug: string;
   record: string | null;
+  cardsPrompt: string | null;
 }
 
 export function visibleFoldIdsOf(
@@ -83,6 +87,7 @@ function infoOf(
     count,
   ].filter((part) => part !== "").join(" · ");
   const at = fold.xuegen.lesson.indexOf("/");
+  const prompt = foldCardsPrompt(doc, fold.xuegen.lesson);
   return {
     head,
     title: entry?.topic ?? "",
@@ -93,6 +98,7 @@ function infoOf(
     lessonKey: fold.xuegen.lesson,
     slug: at < 0 ? fold.xuegen.lesson : fold.xuegen.lesson.slice(0, at),
     record: entry?.finish?.record ?? null,
+    cardsPrompt: prompt === "" ? null : prompt,
   };
 }
 

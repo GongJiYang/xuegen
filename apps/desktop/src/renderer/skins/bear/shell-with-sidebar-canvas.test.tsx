@@ -19,6 +19,7 @@ import {
   type CanvasTrashEntry,
 } from "@shared/canvas-doc.js";
 import { buildConceptNode } from "@shared/canvas-concept.js";
+import { buildFoldNode } from "@shared/canvas-fold.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import type { ShellProps } from "../contract.js";
@@ -178,6 +179,19 @@ beforeEach(() => {
       return Promise.resolve({ ok: false, code: "unknown", error: "no openSubject" });
     }
     if (kind === "course.today") return Promise.resolve({ ok: true, data: subjectToday });
+    if (kind === "course.recordStatus") return Promise.resolve({
+      ok: true,
+      data: {
+        exists: true,
+        pending: false,
+        done: false,
+        verified: false,
+        left: null,
+        summary: null,
+        text: null,
+        feedback: null,
+      },
+    });
     if (kind === "canvas.read") {
       const id = request.id as string;
       const error = readErrors.get(id);
@@ -472,6 +486,61 @@ describe("ShellWithSidebar 画布页", () => {
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a-2");
     await screen.findByDisplayValue("甲");
+  });
+
+  it("收起来的卡点「制卡」把提示词发给这门课的会话并切到会话页", async () => {
+    const doc = emptyCanvasDoc({ title: "画布", subject: "subject-a", now: NOW });
+    const key = "math/D10";
+    const withFold: CanvasDoc = {
+      ...doc,
+      nodes: [
+        buildFoldNode({
+          id: "fold-1",
+          lesson: key,
+          topic: "强归纳",
+          open: false,
+          at: NOW,
+          x: 100,
+          y: 100,
+        }),
+      ],
+      rest: emptyRest(),
+      xuegen: {
+        ...doc.xuegen,
+        learning: key,
+        lessons: {
+          [key]: {
+            course: "math",
+            lesson: "D10",
+            courseTitle: "离散数学",
+            topic: "强归纳",
+            sections: [],
+            missing: [],
+            at: NOW,
+            finish: { record: "2026-12-28-01", at: NOW, undoable: true },
+          },
+        },
+      },
+    };
+    docs.set("c", withFold);
+    listItems = [{ id: "c", title: "画布", subject: "subject-a", created: NOW, updated: NOW, nodes: 1 }];
+    const onCourseRequest = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...props({
+          sessions: { ...props().sessions, onCourseRequest },
+        })}
+      />,
+    );
+    await userEvent.click(await screen.findByTitle("画布"));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    const make = await screen.findByRole("button", { name: canvasStrings.foldMakeCards });
+    await userEvent.click(make);
+    await waitFor(() => expect(onCourseRequest).toHaveBeenCalledTimes(1));
+    const [slug, text] = onCourseRequest.mock.calls[0]!;
+    expect(slug).toBe("math");
+    expect(text).toContain("/skill:wiki-save 按「课程卡」起草 离散数学 D10（强归纳）的卡");
+    await waitFor(() => expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false));
   });
 
   it("画布概念卡点「看那节课的对话」跳到会话页并把文件交给 onPick", async () => {

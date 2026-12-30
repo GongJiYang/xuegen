@@ -2330,6 +2330,113 @@ describe("收起来的卡：学到哪、还差什么、下次从哪开始", () =
     expect(within(farFold).queryByRole("radiogroup", { name: endArticle.amount })).toBeNull();
   });
 
+  it("制卡：写好了才有，带说明，点一次只发一次", async () => {
+    const record = "2026-12-28-17";
+    recordStatusOverrides.set(record, { verified: true, summary: SUMMARY, text: "正文" });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120, true));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const onMakeCards = vi.fn();
+    const { container } = renderPage({ onMakeCards });
+    const fold = await foldEl(container);
+    await waitFor(() => expect(fold.textContent).toContain(canvasStrings.foldVerified));
+    const button = within(fold).getByRole("button", { name: canvasStrings.foldMakeCards });
+    expect(button.getAttribute("title")).toBe(canvasStrings.foldMakeCardsHint);
+    expect(button.classList.contains("bear-btn-secondary")).toBe(true);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onMakeCards).toHaveBeenCalledTimes(1);
+    const [slug, text] = onMakeCards.mock.calls[0]!;
+    expect(slug).toBe("math");
+    expect(text).toContain("/skill:wiki-save 按「课程卡」起草 math D10（D10 主题）的卡");
+    expect(text).toContain("这一节在画布上讲了：");
+    expect(text).toContain(`学习记录：wiki/courses/math.md 的 ${record}`);
+    expect(text).toContain("⟦xuegen:cards|math|math⟧");
+  });
+
+  it("制卡：学习记录还没写好或没有学习记录时不显示", async () => {
+    const pending = "2026-12-28-18";
+    recordStatusOverrides.set(pending, { pending: true });
+    docs.set("a", foldOnly("D10", pending, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const onMakeCards = vi.fn();
+    const first = renderPage({ onMakeCards });
+    const fold = await foldEl(first.container);
+    await waitFor(() => expect(recordStatusReads.length).toBeGreaterThan(0));
+    await waitFor(() => expect(fold.textContent).toContain(canvasStrings.foldWriting));
+    expect(within(fold).queryByRole("button", { name: canvasStrings.foldMakeCards })).toBeNull();
+    first.unmount();
+    resetFoldRecords();
+    const missing = "2026-12-28-19";
+    recordStatusOverrides.set(missing, { exists: false });
+    docs.set("a", foldOnly("D10", missing, "fold-2", 100, 120));
+    const second = renderPage({ onMakeCards });
+    const missingFold = await foldEl(second.container);
+    await waitFor(() => expect(recordStatusReads.length).toBeGreaterThan(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(within(missingFold).queryByRole("button", { name: canvasStrings.foldMakeCards })).toBeNull();
+  });
+
+  it("制卡：没有会话接口、单独画布、查看模式、缩得很小时不显示，agentReady 为假不能点", async () => {
+    const record = "2026-12-28-20";
+    recordStatusOverrides.set(record, {
+      verified: true,
+      summary: SUMMARY,
+      text: "正文",
+      feedback: { amount: "刚好", level: "吃力" },
+    });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const noInterface = renderPage();
+    const firstFold = await foldEl(noInterface.container);
+    await waitFor(() => expect(firstFold.textContent).toContain(canvasStrings.foldVerified));
+    expect(within(firstFold).queryByRole("button", { name: canvasStrings.foldMakeCards })).toBeNull();
+    noInterface.unmount();
+    resetFoldRecords();
+
+    const standalone = foldOnly("D10", record, "fold-2", 100, 120);
+    standalone.xuegen.subject = null;
+    docs.set("a", standalone);
+    const onMakeCards = vi.fn();
+    const ownCanvas = renderPage({ onMakeCards });
+    const ownFold = await foldEl(ownCanvas.container);
+    await waitFor(() => expect(ownFold.textContent).toContain(canvasStrings.foldVerified));
+    expect(within(ownFold).queryByRole("button", { name: canvasStrings.foldMakeCards })).toBeNull();
+    ownCanvas.unmount();
+    resetFoldRecords();
+
+    docs.set("a", foldOnly("D10", record, "fold-3", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.viewMode.page", "1");
+    const view = renderPage({ onMakeCards });
+    const viewFold = await foldEl(view.container);
+    await waitFor(() => expect(viewFold.textContent).toContain(canvasStrings.foldVerified));
+    expect(within(viewFold).queryByRole("button", { name: canvasStrings.foldMakeCards })).toBeNull();
+    view.unmount();
+    resetFoldRecords();
+    window.localStorage.removeItem("xuegen.canvas.viewMode.page");
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.3 }));
+    const far = renderPage({ onMakeCards });
+    const farFold = await foldEl(far.container);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(within(farFold).queryByRole("button", { name: canvasStrings.foldMakeCards })).toBeNull();
+    far.unmount();
+    resetFoldRecords();
+
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const notReady = renderPage({ onMakeCards, agentReady: false });
+    const notReadyFold = await foldEl(notReady.container);
+    await waitFor(() => expect(notReadyFold.textContent).toContain(canvasStrings.foldVerified));
+    const disabled = within(notReadyFold).getByRole("button", {
+      name: canvasStrings.foldMakeCards,
+    }) as HTMLButtonElement;
+    expect(disabled.disabled).toBe(true);
+    fireEvent.click(disabled);
+    expect(onMakeCards).not.toHaveBeenCalled();
+  });
+
   it("30 张收起来的卡、屏幕里 3 张：只读 3 条", async () => {
     const nodes: CanvasDocNode[] = [];
     const lessons: Record<string, CanvasLessonEntry> = {};

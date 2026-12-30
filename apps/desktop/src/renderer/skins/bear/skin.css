@@ -6395,6 +6395,9 @@
   gap: 16px;
   margin: 0 40px 16px;
 }
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-foot .bear-fold-cards {
+  margin-left: auto;
+}
 [data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-state {
   margin: 0 40px 12px;
   font-size: var(--fs-2);

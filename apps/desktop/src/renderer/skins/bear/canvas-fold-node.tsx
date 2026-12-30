@@ -24,6 +24,8 @@ export interface CanvasFoldNodeProps {
   onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
   onCheckFold?: ((key: string) => void) | undefined;
   onNotify?: ((message: string) => void) | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
+  agentReady?: boolean | undefined;
 }
 
 function CanvasFoldNodeView({
@@ -39,6 +41,8 @@ function CanvasFoldNodeView({
   onRetryFold,
   onCheckFold,
   onNotify,
+  onMakeCards,
+  agentReady,
 }: CanvasFoldNodeProps): JSX.Element {
   const finish = useFinishState(canvasId, info.lessonKey);
   const record = useFoldRecord({
@@ -49,6 +53,7 @@ function CanvasFoldNodeView({
   });
   const [showRecord, setShowRecord] = useState(false);
   const recordRef = useRef<HTMLDivElement | null>(null);
+  const makingRef = useRef(false);
   const pending = record.recordStatus?.pending === true;
   useEffect(() => {
     if (far || !visible || info.record === null) return;
@@ -89,6 +94,18 @@ function CanvasFoldNodeView({
   const toggleRecord = (): void => {
     setShowRecord((value) => !value);
   };
+  const makeCards = (): void => {
+    if (makingRef.current || agentReady !== true || info.cardsPrompt === null || onMakeCards === undefined) return;
+    makingRef.current = true;
+    onMakeCards(info.slug, info.cardsPrompt);
+  };
+  const canMakeCards =
+    !far &&
+    !viewOnly &&
+    written &&
+    status !== null &&
+    info.cardsPrompt !== null &&
+    onMakeCards !== undefined;
   return (
     <NodeFrame
       id={node.id}
@@ -201,6 +218,20 @@ function CanvasFoldNodeView({
                 {showRecord ? canvasStrings.foldRecordHide : canvasStrings.foldRecordShow}
               </button>
             )}
+            {canMakeCards && (
+              <button
+                type="button"
+                className="bear-btn bear-btn-secondary bear-fold-cards"
+                title={canvasStrings.foldMakeCardsHint}
+                disabled={agentReady !== true}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  makeCards();
+                }}
+              >
+                {canvasStrings.foldMakeCards}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -221,7 +252,9 @@ export function foldNodePropsEqual(left: CanvasFoldNodeProps, right: CanvasFoldN
     left.onToggle === right.onToggle &&
     left.onRetryFold === right.onRetryFold &&
     left.onCheckFold === right.onCheckFold &&
-    left.onNotify === right.onNotify
+    left.onNotify === right.onNotify &&
+    left.onMakeCards === right.onMakeCards &&
+    left.agentReady === right.agentReady
   );
 }
 

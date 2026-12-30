@@ -172,4 +172,6 @@ export const canvasStrings = {
   foldRecordShow: "看学习记录",
   foldRecordHide: "收起学习记录",
   foldSummaryLabels: { reached: "学到哪", left: "还差什么", next: "下次从哪开始" },
+  foldMakeCards: "制卡",
+  foldMakeCardsHint: "起草这节的卡，先给你看，确认后才写",
 } as const;

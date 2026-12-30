@@ -36,6 +36,8 @@ export function useCanvasPageCanvasSetup({
   fitAllRequest,
   viewOnly,
   onStudyCourse,
+  agentReady,
+  onMakeCards,
   onCanvasChanged,
 }: {
   canvasId: string;
@@ -45,6 +47,8 @@ export function useCanvasPageCanvasSetup({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   viewOnly: boolean;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
+  agentReady?: boolean | undefined;
+  onMakeCards?: ((slug: string, text: string) => void) | undefined;
   onCanvasChanged?: (() => void) | undefined;
 }) {
   const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
@@ -247,6 +251,7 @@ export function useCanvasPageCanvasSetup({
     [revealNode],
   );
 
+  const subject = doc.xuegen.subject;
   const fold = useMemo<FoldBinding>(
     () => ({
       foldInfos,
@@ -255,8 +260,10 @@ export function useCanvasPageCanvasSetup({
       onRetryFold: retryFold,
       onCheckFold: checkFold,
       onNotify: showToast,
+      onMakeCards: subject === null ? undefined : onMakeCards,
+      agentReady,
     }),
-    [foldInfos, toggleFold, foldVisibleIds, retryFold, checkFold, showToast],
+    [foldInfos, toggleFold, foldVisibleIds, retryFold, checkFold, showToast, subject, onMakeCards, agentReady],
   );
 
   return {

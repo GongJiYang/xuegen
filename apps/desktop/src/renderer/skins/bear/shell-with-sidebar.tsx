@@ -265,6 +265,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                   <CanvasPage {...canvas.page}
                     sessionGroups={props.sessions.groups} onOpenSession={openSession}
                     onStudyCourse={onStudyLesson} agentReady={props.panels.today.agentReady}
+                    onMakeCards={props.sessions.onCourseRequest === undefined ? undefined : (slug, text) => {
+                      props.sessions.onCourseRequest?.(slug, text);
+                      setPage("session");
+                    }}
                     onCanvasChanged={canvases.reload}
                     hideTitle={canvasSubjectId !== null} />
                 ) : view.todayActive ? (

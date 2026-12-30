@@ -1,11 +1,19 @@
 import { useEffect, useRef } from "react";
-import type { DesktopSettings } from "@shared/protocol.js";
+import type { ChatMessage, DesktopSettings } from "@shared/protocol.js";
+import { splitActionMarker } from "../chat/action-marker.js";
 import type { ChatController } from "../chat/useChat.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import { todayKey } from "../today.js";
 import { lessonSessionOf, withLessonSession } from "./lesson-sessions.js";
 import { aheadLessonIds, lessonIdFromMessages, lessonIdFromPreface } from "./session-lesson.js";
 import { isOldSession } from "./session-freshness.js";
+
+function isCanvasCardsSession(messages: readonly ChatMessage[]): boolean {
+  const first = messages.find((message) => message.role === "user");
+  if (first === undefined) return false;
+  const marker = splitActionMarker(first.markdown);
+  return marker.action === "cards" && marker.slug !== null;
+}
 
 export function useCourseSessionFile(
   controller: ChatController,
@@ -16,6 +24,7 @@ export function useCourseSessionFile(
 ): void {
   const watched = useRef({ slug: activeCourse, file: controller.sessionFile });
   const ready = controller.messages.length > 0 || controller.preface !== null || controller.streaming;
+  const cardsSession = isCanvasCardsSession(controller.messages);
   useEffect(() => {
     const file = controller.sessionFile;
     const previous = watched.current;
@@ -38,6 +47,10 @@ export function useCourseSessionFile(
       return;
     }
     if (!ready) return;
+    if (cardsSession) {
+      watched.current = { slug: activeCourse, file };
+      return;
+    }
     const lesson =
       lessonIdFromMessages(controller.messages) ??
       (controller.messages.length === 0 ? lessonIdFromPreface(controller.preface) : null);
@@ -81,6 +94,7 @@ export function useCourseSessionFile(
     settings.courseLessonSessions,
     settings.courseSessions,
     update,
+    cardsSession,
     isPending,
     ready,
   ]);

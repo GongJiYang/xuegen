@@ -595,6 +595,29 @@ describe("sessionGroups — lessons from another month", () => {
   });
 });
 
+describe("sessionGroups — canvas cards session", () => {
+  it("names it 制卡 and leaves the course's lesson session mapping alone", () => {
+    const file = `${DIR}/2026-11-08T13-00-00-000Z_cards.jsonl`;
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T13-00-00-000Z_cards.jsonl",
+          Date.UTC(2026, 10, 8, 13, 0),
+          withActionMarker("起草这一节的卡", "cards", { slug: "epp", title: "离散" }),
+          null,
+          2,
+        ),
+      ],
+      ctx({
+        courseSessions: { epp: COURSE },
+        courseLessonSessions: { epp: { day: "2026-11-08", lessons: { D2: COURSE } } },
+      }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "course", slug: "epp", tag: "离散", title: "制卡" });
+    expect(row?.file).toBe(file);
+  });
+});
+
 describe("mergeLessons", () => {
   it("keeps the earlier month first and concatenates a shared date", () => {
     const older = { "2026-10-01": [{ course: "epp", id: "D1", content: "旧" }] };

@@ -92,6 +92,31 @@ describe("useCourseSessionFile", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("does not rewrite courseSessions for a canvas cards session", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const earlier = stampFor("2026-12-15", 12);
+    const cards = "/home/sessions/cards.jsonl";
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseSessions: { ctm: earlier },
+      courseLessonSessions: { ctm: { day: "2026-12-15", lessons: { D6: earlier } } },
+    };
+    const update = vi.fn<(patch: SettingsPatch) => void>();
+    const chat = controller(earlier, []);
+    const { rerender } = renderHook(() => useCourseSessionFile(chat, settings, update, "ctm"));
+    chat.sessionFile = cards;
+    chat.messages = [
+      user(withActionMarker("起草", "cards", { slug: "ctm", title: "CTM" })),
+      assistant("a1"),
+    ];
+    rerender();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("remembers a session started today once it has messages", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 9));
