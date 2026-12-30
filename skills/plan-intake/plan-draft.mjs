@@ -146,7 +146,14 @@ export function parseDraft(text, name = "草稿") {
   if (data.practice !== null && data.practice !== undefined && !PRACTICES.includes(data.practice)) {
     throw new Error(`${name} 的 practice 不认识：${data.practice}`);
   }
-  return data;
+  const gaps = data.gaps ?? [];
+  if (!Array.isArray(gaps) || gaps.some((gap) => typeof gap !== "string")) {
+    throw new Error(`${name} 的 gaps 必须是字符串数组`);
+  }
+  const { new: isNew = false, layer = null, why = "" } = subject;
+  if (typeof (why ?? "") !== "string") throw new Error(`${name} 的 subject.why 必须是字符串`);
+  const { routeCycle = null, deadline = null, practice = null } = data;
+  return { ...data, subject: { ...subject, new: isNew === true, layer, why: why ?? "" }, routeCycle, deadline, practice, gaps };
 }
 
 function sectionPages(section) {

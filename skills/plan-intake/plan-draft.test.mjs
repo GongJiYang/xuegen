@@ -599,3 +599,40 @@ test("drop：不存在的 slug 输出 dropped false、退出码 0", async () => 
   const out = await jsonP(["drop", vault, "no-such-draft"]);
   assert.deepEqual(out, { ok: true, slug: "no-such-draft", dropped: false });
 });
+
+test("list：草稿省掉可空字段时补齐，界面拿到的形状不缺", async () => {
+  const vault = await makeVault();
+  for (const [slug, id, name] of [["networks-now", "networks", "计算机网络"], ["algebra-now", "algebra", "线性代数"]]) {
+    await writeDraft(vault, slug, {
+      title: name,
+      source: { type: "book", ref: `raw/books/${id}.pdf`, shelf: null },
+      subject: { id, name },
+      place: "now",
+      days: ["sat"],
+      lessons: [{ title: "一", from: 1, to: 20 }],
+    });
+  }
+  const drafts = await jsonP(["list", vault, "--today", "2026-11-06"]);
+  assert.equal(drafts.length, 2);
+  for (const draft of drafts) {
+    assert.deepEqual(draft.gaps, []);
+    assert.equal(draft.routeCycle, null);
+    assert.equal(draft.deadline, null);
+    assert.equal(draft.practice, null);
+    assert.equal(draft.subject.new, false);
+    assert.equal(draft.subject.layer, null);
+    assert.equal(draft.subject.why, "");
+    assert.deepEqual(draft.report.problems, []);
+  }
+});
+
+test("list：gaps 不是字符串数组时这份草稿报错，别的草稿照常列出", async () => {
+  const vault = await makeVault();
+  await writeDraft(vault, "a-bad", baseDraft({ gaps: "不学：第 8 章" }));
+  await writeDraft(vault, "b-bad", baseDraft({ gaps: [{ chapter: 8 }] }));
+  await writeDraft(vault, "c-good", baseDraft({ gaps: ["不学：第 8 章（用户不要）"] }));
+  const drafts = await jsonP(["list", vault, "--today", "2026-11-06"]);
+  assert.match(drafts[0].error, /gaps 必须是字符串数组/);
+  assert.match(drafts[1].error, /gaps 必须是字符串数组/);
+  assert.deepEqual(drafts[2].gaps, ["不学：第 8 章（用户不要）"]);
+});
