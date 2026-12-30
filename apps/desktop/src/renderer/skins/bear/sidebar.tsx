@@ -188,6 +188,7 @@ export function BearSidebar(props: {
               customApi={customApi}
               onOpenSubject={props.onOpenSubject}
               subjectId={props.subjectId ?? null}
+              filtering={filtering}
             />
           ))}
         {!collapsed && (
@@ -202,6 +203,7 @@ export function BearSidebar(props: {
                 customApi={customApi}
                 onOpenSubject={props.onOpenSubject}
                 subjectId={props.subjectId ?? null}
+                filtering={filtering}
               />
             ))}
             <button

@@ -5374,7 +5374,11 @@
 [data-skin="bear"] .bear-side-caret { color:var(--faint); transition:transform var(--dur-1) var(--ease-out); }
 [data-skin="bear"] .bear-side-caret:not([data-open]) { transform:rotate(-90deg); }
 [data-skin="bear"] .bear-side-folder-kids { margin-left:15px; border-left:1px solid var(--hairline); padding-left:6px; }
+[data-skin="bear"] .bear-side-folder-headrow[data-solo] > .bear-side-folder-head { padding-left:26px; }
 [data-skin="bear"] .bear-side-sub { padding-left:6px; height:28px; font-size:var(--fs-1); color:var(--soft); gap:6px; }
+[data-skin="bear"] .bear-side-past-head { color:var(--soft); }
+[data-skin="bear"] .bear-side-past-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+[data-skin="bear"] .bear-side-past-kids { margin-left:12px; }
 [data-skin="bear"] .bear-side-sub.is-on { color:var(--ink); font-weight:400; }
 [data-skin="bear"] .bear-side-lesson { color:var(--ink); flex:none; font-variant-numeric:tabular-nums; }
 [data-skin="bear"] .bear-side-bookicon { flex: none; color: var(--faint); margin-right: 4px; }
