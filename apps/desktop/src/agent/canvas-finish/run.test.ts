@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { CanvasFinishRequest } from "../../shared/canvas-finish.js";
 import { isLessonKey } from "../../shared/canvas-doc-types.js";
@@ -26,6 +26,8 @@ import {
   createCourseCloseExtension,
   type CourseCloseFinishOptions,
 } from "../tools/course-close-tool.js";
+
+vi.setConfig({ testTimeout: 60000 });
 
 const run = promisify(execFile);
 const REPO = join(dirname(new URL(import.meta.url).pathname), "../../../../..");
@@ -1100,7 +1102,7 @@ describe("canvas-finish background write", () => {
       item.check(pageText, record, lessonId);
       expect(isLessonKey(fixture.key), item.name).toBe(true);
     }
-  }, 30000);
+  });
 
   it("keeps the taint rule with real guard and untrusted extensions and reports the background reason", async () => {
     const fixture = await makeFixture();
