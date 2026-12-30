@@ -64,26 +64,30 @@ export function FoldFeedback({
   };
   return (
     <div className="bear-fold-feedback" onPointerDown={(event) => event.stopPropagation()}>
-      <span>{endArticle.amount}</span>
-      <Seg
-        name={`fold-${nodeId}-amount`}
-        label={endArticle.amount}
-        options={endArticle.amounts}
-        value={amount}
-        onChange={chooseAmount}
-        disabled={saving}
-        arrowKeys
-      />
-      <span>{endArticle.difficulty}</span>
-      <Seg
-        name={`fold-${nodeId}-level`}
-        label={endArticle.difficulty}
-        options={endArticle.levels}
-        value={level}
-        onChange={chooseLevel}
-        disabled={saving}
-        arrowKeys
-      />
+      <div className="bear-fold-field">
+        <span className="bear-fold-label">{endArticle.amount}</span>
+        <Seg
+          name={`fold-${nodeId}-amount`}
+          label={endArticle.amount}
+          options={endArticle.amounts}
+          value={amount}
+          onChange={chooseAmount}
+          disabled={saving}
+          arrowKeys
+        />
+      </div>
+      <div className="bear-fold-field">
+        <span className="bear-fold-label">{endArticle.difficulty}</span>
+        <Seg
+          name={`fold-${nodeId}-level`}
+          label={endArticle.difficulty}
+          options={endArticle.levels}
+          value={level}
+          onChange={chooseLevel}
+          disabled={saving}
+          arrowKeys
+        />
+      </div>
     </div>
   );
 }

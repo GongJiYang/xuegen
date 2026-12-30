@@ -6378,6 +6378,17 @@
   font-size: var(--fs-2);
   line-height: var(--lh-2);
 }
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-field {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-label {
+  flex: none;
+  min-width: 6em;
+  color: var(--soft);
+}
 [data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-foot {
   display: flex;
   align-items: center;
