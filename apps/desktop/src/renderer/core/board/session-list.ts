@@ -17,7 +17,7 @@ import { bookStrings } from "../shelf-book/strings.js";
 import { domainQuestion } from "./domain.js";
 import { localDayOf } from "./session-freshness.js";
 import { lessonIdOfSession } from "./lesson-sessions.js";
-import { lessonIdFromTitle } from "./session-lesson.js";
+import { lessonIdFromPreface, lessonIdFromTitle } from "./session-lesson.js";
 
 /** One session row as the list shows it. */
 export interface SessionRow {
@@ -129,17 +129,31 @@ function pinHead(pin: string): string {
   return pinParts(pin).head;
 }
 
+function lessonIdToken(text: string | undefined): string | null {
+  if (text === undefined) return null;
+  const ordinal = /^\s*(第\s*\d+\s*讲)(?=$|[\s（(：:·、，,。])/u.exec(text)?.[1];
+  if (ordinal !== undefined) return ordinal;
+  return lessonIdFromTitle(text);
+}
+
 function promptLessonId(body: string): string | null {
-  const today = /今天这节[：:]\s*([^\s（(。，,]+)/u.exec(body)?.[1] ?? null;
-  if (today !== null) return lessonIdFromTitle(today);
+  const today = /今天这节[：:]\s*([^\n（(。，,]+)/u.exec(body)?.[1];
+  if (today !== undefined) {
+    const id = lessonIdToken(today);
+    if (id !== null) return id;
+  }
   const at = body.indexOf("下次起点");
   if (at >= 0) {
     const tail = body.slice(at);
-    const found = /(?:^|[：:（(\s])((?:R\d+-)?D\d+)(?=\s|[（(：:·、，,]|$)/.exec(tail)?.[1] ?? null;
-    if (found !== null) return found;
+    const found =
+      /(?:^|[：:（(\s])(第\s*\d+\s*讲|(?:R\d+-)?D\d+)(?=\s|[（(：:·、，,]|$)/u.exec(tail)?.[1] ?? null;
+    if (found !== null) {
+      const id = lessonIdToken(found);
+      if (id !== null) return id;
+    }
   }
-  const from = /从\s+([^\s（(。，,]+)(?:（[^）]*）|\([^)]*\))?\s*开始/u.exec(body)?.[1];
-  return lessonIdFromTitle(from);
+  const from = /从\s+([^\n。，,]+?)(?:（[^）]*）|\([^)]*\))?\s*开始/u.exec(body)?.[1];
+  return lessonIdToken(from);
 }
 
 /** A lesson by course + id, first on its own day and then across every loaded date. */
@@ -197,6 +211,7 @@ function rowTitle(
   kind: SessionRow["kind"],
   slug: string | null,
   body: string,
+  preface: string,
   date: string,
   ctx: SessionListContext,
   action: ActionKind | null,
@@ -230,11 +245,18 @@ function rowTitle(
     }
   }
   if (kind === "course" && meta.pin !== null) {
-    const id = promptLessonId(body) ?? pinParts(meta.pin).id;
+    const id =
+      (action === "ahead" ? lessonIdFromPreface(preface) : null) ?? promptLessonId(body) ?? pinParts(meta.pin).id;
     const lesson = slug === null ? undefined : findLesson(ctx, slug, id, date);
     return lesson ? `${id} ${lesson.content}` : id;
   }
   if (kind === "course") {
+    const opening = body.startsWith("开始今天的") || body.startsWith("继续 ");
+    const id = action === "ahead" ? lessonIdFromPreface(preface) : opening ? promptLessonId(body) : null;
+    if (id !== null) {
+      const lesson = slug === null ? undefined : findLesson(ctx, slug, id, date);
+      return lesson ? `${id} ${lesson.content}` : id;
+    }
     // No 今日要点 yet: name the opening action instead of echoing the prompt.
     if (action) return strings.actions[action];
     if (body.startsWith("开始今天的")) return strings.actions.open;
@@ -246,7 +268,8 @@ function rowTitle(
 function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
   const date = localDayOf(meta.startedAt, ctx.tzOffsetMinutes);
   const first = splitStyleTag(meta.firstUser).body;
-  const marker = splitActionMarker(splitPreface(first).preface ?? first);
+  const preface = splitPreface(first).preface ?? first;
+  const marker = splitActionMarker(preface);
   const control = ctx.controlFiles.includes(meta.file);
   // 领域标记的 slug 位是科目 id，不是课程 slug——不当成课程行（否则重开会拿到
   // 课程角色的写权限）。
@@ -290,7 +313,7 @@ function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
     kind,
     slug,
     tag,
-    title: rowTitle(meta, kind, slug, marker.body, date, ctx, marker.action, marker.courseTitle),
+    title: rowTitle(meta, kind, slug, marker.body, preface, date, ctx, marker.action, marker.courseTitle),
     // A 领域 row's own words: what the learner asked first. Sessions opened before
     // 11-15 only carried 「打开」, and `domainQuestion` answers null for them.
     question:

@@ -414,6 +414,104 @@ describe("sessionGroups — opening prompt lesson id", () => {
       title: "D6 Ch4 §4.4–4.5、§4.8：惰性求值、声明式并发的局限",
     });
   });
+
+  it("recognizes a lesson id in an unpinned opening message even when the mapping is another day", () => {
+    const newer = `${DIR}/2026-12-24T09-00-00-000Z_ctm.jsonl`;
+    const rowFor = (lessons: SessionListContext["lessons"]) =>
+      sessionGroups(
+        [
+          meta(
+            "2026-12-23T09-00-00-000Z_ctm.jsonl",
+            Date.UTC(2026, 11, 23, 9),
+            withActionMarker("开始今天的 CTM，今天这节：D10（2026-12-23）。", "open", {
+              slug: "ctm",
+              title: "CTM",
+            }),
+            null,
+            1,
+          ),
+        ],
+        ctx({
+          courseSessions: { ctm: newer },
+          courseLessonSessions: { ctm: { day: "2026-12-24", lessons: { D11: newer } } },
+          lessons,
+        }),
+      )[0]?.rows[0];
+    expect(rowFor({ "2026-12-23": [{ course: "ctm", id: "D10", content: "Ch6 递归" }] })?.title).toBe(
+      "D10 Ch6 递归",
+    );
+    expect(rowFor({})?.title).toBe("D10");
+  });
+
+  it.each(["第 3 讲", "R2-D4"])("recognizes %s in an unpinned opening message", (id) => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-12-23T10-00-00-000Z_ctm.jsonl",
+          Date.UTC(2026, 11, 23, 10),
+          withActionMarker(`开始今天的 CTM，今天这节：${id}（排在 2026-12-23）。`, "open", {
+            slug: "ctm",
+            title: "CTM",
+          }),
+          null,
+          2,
+        ),
+      ],
+      ctx({
+        courseSessions: {},
+        lessons: { "2026-12-23": [{ course: "ctm", id, content: "主题" }] },
+      }),
+    )[0]?.rows[0];
+    expect(row?.title).toBe(`${id} 主题`);
+  });
+
+  it("keeps the opening action title when the unpinned opening names no lesson", () => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-12-23T10-00-00-000Z_ctm.jsonl",
+          Date.UTC(2026, 11, 23, 10),
+          withActionMarker("开始今天的 CTM", "open", { slug: "ctm", title: "CTM" }),
+          null,
+          2,
+        ),
+      ],
+      ctx({ courseSessions: {} }),
+    )[0]?.rows[0];
+    expect(row?.title).toBe("开今天的课");
+  });
+
+  it("does not treat a D5 in a non-opening course message as the lesson", () => {
+    const file = `${DIR}/2026-12-23T10-00-00-000Z_ctm.jsonl`;
+    const row = sessionGroups(
+      [meta("2026-12-23T10-00-00-000Z_ctm.jsonl", Date.UTC(2026, 11, 23, 10), "帮我讲讲 D5 那节", null, 2)],
+      ctx({
+        courseSessions: { ctm: file },
+        lessons: { "2026-12-23": [{ course: "ctm", id: "D5", content: "集合" }] },
+      }),
+    )[0]?.rows[0];
+    expect(row?.title).toBe("帮我讲讲 D5 那节");
+  });
+
+  it("reads an unpinned 接着学下一节 message with lessonIdFromPreface", () => {
+    const file = `${DIR}/2026-12-23T10-00-00-000Z_ctm.jsonl`;
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-12-23T10-00-00-000Z_ctm.jsonl",
+          Date.UTC(2026, 11, 23, 10),
+          withActionMarker("接着学下一节 D7：照 course 技能做。", "ahead"),
+          null,
+          2,
+        ),
+      ],
+      ctx({
+        courseSessions: { ctm: file },
+        lessons: { "2026-12-23": [{ course: "ctm", id: "D7", content: "谓词" }] },
+      }),
+    )[0]?.rows[0];
+    expect(row?.title).toBe("D7 谓词");
+  });
 });
 
 describe("sessionGroups", () => {
@@ -527,7 +625,7 @@ describe("sessionGroups", () => {
     expect(groups[0]?.rows[0]?.time).toBe("07:30");
   });
 
-  it("recognizes an older lesson by its course file path and names it by the opening action", () => {
+  it("recognizes an older lesson by its course file path and names its lesson id", () => {
     const old = meta(
       "2026-11-06T14-00-00-000Z_ctm.jsonl",
       Date.UTC(2026, 10, 6, 14, 0),
@@ -539,7 +637,7 @@ describe("sessionGroups", () => {
       kind: "course",
       slug: "ctm",
       tag: "CTM",
-      title: "开今天的课",
+      title: "D1",
     });
   });
 });
