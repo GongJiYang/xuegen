@@ -15,6 +15,7 @@ import { splitActionMarker } from "../chat/action-marker.js";
 import * as client from "../client.js";
 import { dateKey } from "./use-calendar.js";
 import type { CoursesResource } from "./use-courses.js";
+import type { CourseTodayMap } from "./course-today.js";
 import { useSessionFreshness, type SessionFreshness } from "./use-session-freshness.js";
 
 // The answer-end record fetches the course list directly; the test controls what it returns.
@@ -72,6 +73,9 @@ function Harness({
   onStudy = () => undefined,
   onContinueFresh = () => undefined,
   isControl = false,
+  courseToday = null,
+  domains = null,
+  sessionLesson = null,
 }: {
   controller: ChatController;
   courses: CoursesResource;
@@ -81,6 +85,9 @@ function Harness({
   onStudy?: (course: CourseSummary) => void;
   onContinueFresh?: (slug: string, text: string) => void;
   isControl?: boolean;
+  courseToday?: CourseTodayMap | null;
+  domains?: readonly { id: string; title: string; courses?: string[] }[] | null;
+  sessionLesson?: string | null;
 }) {
   const freshness = useSessionFreshness(
     controller,
@@ -91,6 +98,9 @@ function Harness({
     onStudy,
     onContinueFresh,
     isControl,
+    courseToday,
+    domains,
+    sessionLesson,
   );
   useEffect(() => {
     captured = freshness;
@@ -128,6 +138,111 @@ describe("useSessionFreshness — stale session notice", () => {
       captured?.dismiss();
     });
     expect(captured?.notice).toBeNull();
+  });
+
+  it("carries the subject and whether the lesson is finished when the course has a subject", () => {
+    const file = stampFor(YESTERDAY);
+    const domains = [{ id: "discrete-math", title: "离散数学", courses: ["ctm"] }];
+    const courseToday = {
+      ctm: {
+        slug: "ctm",
+        title: "CTM 7 周",
+        hasSchedule: true,
+        archived: false,
+        todayLesson: null,
+        nextLesson: { id: "D6", done: false },
+        defaultLesson: null,
+        upcoming: null,
+        plannedToday: [],
+        overdue: [],
+        doneLessons: ["D5"],
+      },
+    } as unknown as CourseTodayMap;
+    const { rerender } = render(
+      <Harness
+        controller={fakeController()}
+        courses={readyCourses([course])}
+        activeCourse="ctm"
+        openSessionFile={file}
+        domains={domains}
+        courseToday={courseToday}
+        sessionLesson="D5"
+      />,
+    );
+    expect(captured?.notice?.staleCourse).toEqual({
+      slug: "ctm",
+      day: YESTERDAY,
+      lessonDone: true,
+      subject: "离散数学",
+    });
+    expect(captured?.notice?.text).toBe(strings.notice.staleSession(YESTERDAY.slice(5), "CTM 7 周"));
+
+    rerender(
+      <Harness
+        controller={fakeController()}
+        courses={readyCourses([course])}
+        activeCourse="ctm"
+        openSessionFile={file}
+        domains={domains}
+        courseToday={courseToday}
+        sessionLesson="D6"
+      />,
+    );
+    expect(captured?.notice?.staleCourse?.lessonDone).toBe(false);
+
+    rerender(
+      <Harness
+        controller={fakeController()}
+        courses={readyCourses([course])}
+        activeCourse="ctm"
+        openSessionFile={file}
+        domains={domains}
+        courseToday={courseToday}
+        sessionLesson={null}
+      />,
+    );
+    expect(captured?.notice?.staleCourse?.lessonDone).toBe(true);
+  });
+
+  it("leaves the notice without the canvas fields when the course has no subject", () => {
+    const file = stampFor(YESTERDAY);
+    render(
+      <Harness
+        controller={fakeController()}
+        courses={readyCourses([course])}
+        activeCourse="ctm"
+        openSessionFile={file}
+      />,
+    );
+    expect(captured?.notice?.staleCourse).toBeUndefined();
+  });
+
+  it("flags an old session from any earlier day even when it is not the remembered one", () => {
+    const file = stampFor(YESTERDAY);
+    render(
+      <Harness
+        controller={fakeController()}
+        courses={readyCourses([course])}
+        activeCourse="ctm"
+        openSessionFile={file}
+        settings={{ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: "/sessions/other.jsonl" } }}
+      />,
+    );
+    expect(captured?.notice?.text).toBe(strings.notice.staleSession(YESTERDAY.slice(5), "CTM 7 周"));
+  });
+
+  it("uses the course role for an old session opened with no active course", () => {
+    const file = stampFor(YESTERDAY);
+    const controller = { ...fakeController(), sessionRole: { kind: "course", slug: "ctm" } } as unknown as ChatController;
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        activeCourse={null}
+        openSessionFile={file}
+      />,
+    );
+    expect(captured?.notice?.text).toBe(strings.notice.staleSession(YESTERDAY.slice(5), "CTM 7 周"));
   });
 
   it("shows no notice for today's session", () => {

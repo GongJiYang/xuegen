@@ -20,6 +20,8 @@ import * as client from "../client.js";
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { checkpointPhase, lastMessageTime, needsRefresh, staleCourseSession } from "./session-freshness.js";
+import { lessonDoneOf, type CourseTodayMap } from "./course-today.js";
+import { subjectFor } from "../nav/folders.js";
 import { todayKey } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
 
@@ -40,6 +42,9 @@ export function useSessionFreshness(
   onContinueFresh: (slug: string, text: string) => void,
   /** The open session is the cycle's 总控 session (no course page). */
   isControl: boolean,
+  courseToday: CourseTodayMap | null = null,
+  domains: readonly { id: string; title: string; courses?: string[] }[] | null = null,
+  sessionLesson: string | null = null,
 ): SessionFreshness {
   const today = todayKey();
   const tz = new Date().getTimezoneOffset();
@@ -106,7 +111,15 @@ export function useSessionFreshness(
   ]);
 
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const stale = staleCourseSession(activeCourse, openSessionFile, settings.courseSessions, today, tz);
+  const staleSlug = activeCourse ?? (controller.sessionRole?.kind === "course" ? controller.sessionRole.slug : null);
+  const staleCourse = staleSlug ? (list.find((item) => item.slug === staleSlug) ?? null) : null;
+  const stale = staleCourseSession(staleSlug, openSessionFile, today, tz);
+  const subject =
+    stale !== null && staleCourse !== null
+      ? subjectFor(stale.slug, staleCourse.title, domains === null ? null : { domains })
+      : null;
+  const staleLessonDone =
+    sessionLesson === null || lessonDoneOf(courseToday, stale?.slug ?? "", sessionLesson) !== false;
   const percent = controller.contextUsage?.percent ?? null;
   const phase = checkpointPhase(activeCourse, openSessionFile, percent, sentFor, doneFor);
   const key = stale
@@ -116,11 +129,21 @@ export function useSessionFreshness(
       : null;
   const dismiss = useCallback(() => setDismissed(key), [key]);
   const notice: NoticeItem | null =
-    stale && course && dismissed !== key
+    stale && staleCourse && dismissed !== key
       ? {
           tone: "info",
-          text: strings.notice.staleSession(stale.day.slice(5), course.title),
-          action: { label: strings.notice.staleSessionAction, run: () => onStudy(course) },
+          text: strings.notice.staleSession(stale.day.slice(5), staleCourse.title),
+          action: { label: strings.notice.staleSessionAction, run: () => onStudy(staleCourse) },
+          ...(subject === null
+            ? {}
+            : {
+                staleCourse: {
+                  slug: stale.slug,
+                  day: stale.day,
+                  lessonDone: staleLessonDone,
+                  subject: subject.title,
+                },
+              }),
         }
       : phase === "offer" && course && dismissed !== key
         ? {

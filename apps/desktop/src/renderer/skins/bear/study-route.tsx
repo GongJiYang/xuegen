@@ -28,6 +28,7 @@ export interface StudyRouteView {
   pending: StudyStartRequest | null;
   consume(nonce: number): void;
   study(slug: string, lesson?: string): boolean;
+  openCanvas(slug: string): boolean;
   routeOf(slug: string, lesson?: string): StudyRoute;
   labelOf(slug: string, lesson: string | undefined, original: string): string | null;
 }
@@ -151,6 +152,18 @@ export function useShellStudyRoute({
     [canvasFinishedMap, courseFiles, courseLessonSessions, courseToday, domains, learningMap, props, today],
   );
 
+  const openCanvas = useCallback(
+    (slug: string): boolean => {
+      const subject = subjectFor(slug, courseNameOf(props, courseToday, slug), domains ?? null);
+      if (subject === null) return false;
+      cancel();
+      cancelSubject();
+      openSubject(subject.id);
+      return true;
+    },
+    [cancel, cancelSubject, courseToday, domains, openSubject, props],
+  );
+
   const study = useCallback(
     (slug: string, lesson?: string): boolean => {
       const route = routeOf(slug, lesson);
@@ -241,6 +254,7 @@ export function useShellStudyRoute({
       pending,
       consume,
       study,
+      openCanvas,
       routeOf,
       labelOf: (slug, lesson, original) => {
         const route = routeOf(slug, lesson);
@@ -252,7 +266,7 @@ export function useShellStudyRoute({
         return route.studying ? studyRouteStrings.again : studyRouteStrings.study;
       },
     }),
-    [pending, consume, study, routeOf],
+    [pending, consume, study, openCanvas, routeOf],
   );
 
   return { view, cancel, study };

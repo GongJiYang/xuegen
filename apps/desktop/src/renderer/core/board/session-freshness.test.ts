@@ -36,9 +36,9 @@ describe("staleCourseSession", () => {
   const y = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   const yesterdayKey = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
 
-  it("flags the course's remembered session from an earlier day", () => {
+  it("flags any course session from an earlier day", () => {
     const file = stampFor(yesterdayKey);
-    expect(staleCourseSession("ctm", file, { ctm: file }, todayKey, tz)).toEqual({
+    expect(staleCourseSession("ctm", file, todayKey, tz)).toEqual({
       slug: "ctm",
       day: yesterdayKey,
     });
@@ -46,17 +46,12 @@ describe("staleCourseSession", () => {
 
   it("is null for today's session", () => {
     const file = stampFor(todayKey);
-    expect(staleCourseSession("ctm", file, { ctm: file }, todayKey, tz)).toBeNull();
-  });
-
-  it("is null when the open file is not the remembered one", () => {
-    const file = stampFor(yesterdayKey);
-    expect(staleCourseSession("ctm", file, { ctm: "/sessions/other.jsonl" }, todayKey, tz)).toBeNull();
+    expect(staleCourseSession("ctm", file, todayKey, tz)).toBeNull();
   });
 
   it("is null without an active course", () => {
     const file = stampFor(yesterdayKey);
-    expect(staleCourseSession(null, file, { ctm: file }, todayKey, tz)).toBeNull();
+    expect(staleCourseSession(null, file, todayKey, tz)).toBeNull();
   });
 });
 

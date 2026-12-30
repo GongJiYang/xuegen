@@ -119,6 +119,7 @@ describe("Bear 今天 panel", () => {
       pending: null,
       consume: vi.fn(),
       study,
+      openCanvas: vi.fn(() => false),
       routeOf: vi.fn(),
       labelOf: vi.fn(() => "打开画布 →"),
     } as StudyRouteView;
@@ -148,6 +149,7 @@ describe("Bear 今天 panel", () => {
       pending: null,
       consume: vi.fn(),
       study: vi.fn(() => false),
+      openCanvas: vi.fn(() => false),
       routeOf: vi.fn(),
       labelOf: vi.fn((_slug: string, _lesson: string | undefined, original: string) => original),
     } as StudyRouteView;

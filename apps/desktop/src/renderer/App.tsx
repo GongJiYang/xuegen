@@ -141,8 +141,6 @@ export function App() {
   const cycleId = cycle.today.state.status === "ready" ? cycle.today.state.value.cycle : null;
   // The 总控 session has no course page: it is refreshed on release/skill edits instead.
   const openIsControl = isControlSession(settings, cycleId, openSessionFile);
-  const freshness = useSessionFreshness(controller, courses, activeCourse, openSessionFile, settings,
-    handleStudy, handleContinueFresh, openIsControl);
   const agentReady = controller.agentStatus === "ready" && !controller.disabled;
   const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
@@ -207,7 +205,10 @@ export function App() {
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
   const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages, controller.streaming));
   const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
-  const sessionLesson = activeCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[activeCourse] ?? activeCourse);
+  const sessionCourse = readingCourse(activeCourse, controller.sessionRole);
+  const sessionLesson = sessionCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[sessionCourse] ?? sessionCourse);
+  const freshness = useSessionFreshness(controller, courses, activeCourse, openSessionFile, settings,
+    handleStudy, handleContinueFresh, openIsControl, courseTodayMap, domainSession.subjects, sessionLesson);
   const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);

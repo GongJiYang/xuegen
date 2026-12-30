@@ -483,6 +483,7 @@ export interface NoticeItem {
   detail?: string;
   /** An optional button on the notice (e.g. 「开今天的课 →」). */
   action?: { label: string; run(): void };
+  staleCourse?: { slug: string; day: string; lessonDone: boolean; subject: string };
   aboveInput?: boolean;
   subtext?: string;
   buttons?: NoticeButton[];

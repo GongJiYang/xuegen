@@ -76,6 +76,7 @@ describe("Bear 「＋」 popover — 开一门课", () => {
       pending: null,
       consume: vi.fn(),
       study,
+      openCanvas: vi.fn(() => false),
       routeOf: vi.fn(),
       labelOf: vi.fn((_slug: string, _lesson: string | undefined, original: string) => original),
     } as StudyRouteView;

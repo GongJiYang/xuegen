@@ -878,6 +878,10 @@ export const strings = {
     unknownSkin: "未知皮肤，已回退到 Bare。",
     staleSession: (day: string, title: string): string => `这是 ${day} 的「${title}」会话。`,
     staleSessionAction: "开今天的课 →",
+    staleCourseOnly: (day: string, subject: string): string => `这是 ${day} 的「${subject}」对话，只留着看。`,
+    staleCourseUnfinished: (day: string, subject: string): string =>
+      `这是 ${day} 的「${subject}」对话，这节还没上完，可以在这里上完。`,
+    staleCourseAction: "去画布 →",
     checkpoint: (percent: number): string =>
       `这节课的上下文已用 ${percent}%。先把当前进度存档，再开新会话接着上。`,
     checkpointAction: "先存档 →",
