@@ -1208,6 +1208,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
       when: "today",
     });
     expect(ctm.rows.map((row) => [row.file, row.lesson, row.date, row.topic])).toEqual([
+      ["d8", "D8", "今天", "软实时编程与 Haskell"],
       ["d6", "D6", "今天", "合一、声明式并发模型"],
     ]);
     ctm.today!.open();
@@ -1225,6 +1226,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     expect(ctmBack.today).toMatchObject({ label: "D6", started: true, when: "today" });
     expect(ctmBack.rows.map((row) => [row.file, row.lesson, row.date])).toEqual([
       ["d8", "D8", "今天"],
+      ["d6", "D6", "今天"],
     ]);
     ctmBack.today!.open();
     expect(open2).toHaveBeenLastCalledWith("D6");
@@ -1274,7 +1276,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
     expect(ctm.todayRows?.map((row) => row.label)).toEqual(["D7"]);
     expect(ctm.today?.topic).toBe("惰性求值");
-    expect(ctm.rows).toEqual([]);
+    expect(ctm.rows.map((row) => row.file)).toEqual(["d6"]);
   });
 
   it("L2、第3讲 也照同样规则显示和打开", () => {
@@ -1289,6 +1291,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
     expect(ctm.today).toMatchObject({ label: "L2", started: true });
     expect(ctm.rows.map((row) => [row.file, row.lesson, row.date])).toEqual([
+      ["l2", "L2", "今天"],
       ["s3", "第3讲", "今天"],
     ]);
     ctm.today!.open();
@@ -1353,7 +1356,30 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
     expect(ctm.todayRows?.map((row) => row.label)).toEqual(["D8"]);
     expect(epp.rows.map((row) => row.file)).toEqual(["a1"]);
-    expect(ctm.rows).toEqual([]);
+    expect(ctm.rows.map((row) => row.file)).toEqual(["c1"]);
+  });
+
+  it("科目组保留今天的旧课对话，course:<slug> 组照旧拿掉", () => {
+    const rows = [ctmRow("d8", "D8 软实时编程与 Haskell", true), ctmRow("d6", "D6 合一、声明式并发模型")];
+    const subject = build({ rows, file: "d8", open: vi.fn(), lessons: { D6: "d6", D8: "d8" } });
+    expect(subject.find((folder) => folder.key === "subject:ctm-subject")?.rows.map((row) => [row.file, row.date])).toEqual([
+      ["d8", "今天"],
+      ["d6", "今天"],
+    ]);
+    const course = buildFolders({
+      groups: [{ date: TODAY, label: "今天", rows }],
+      courses: [{ key: "course:ctm", label: "CTM D8", active: true, busy: false, open: vi.fn() }],
+      courseRows: [{ slug: "ctm", label: "编程范式（CTM）" }],
+      domains: null,
+      custom: [],
+      today: TODAY,
+      courseFiles: { ctm: "d8" },
+      courseLessonSessions: { ctm: { day: TODAY, lessons: { D6: "d6", D8: "d8" } } },
+      courseToday: ctmToday() as never,
+    });
+    expect(course.find((folder) => folder.key === "course:ctm")?.rows.map((row) => [row.file, row.date])).toEqual([
+      ["d6", "今天"],
+    ]);
   });
 });
 

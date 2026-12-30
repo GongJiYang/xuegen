@@ -283,6 +283,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       if (item.topFile !== null) topFiles.set(item.slug, item.topFile);
     }
     const resolved = ownRows.map((item) => item.row);
+    const keepToday = found.key.startsWith("subject:");
     const rows =
       today === null
         ? found.rows
@@ -293,7 +294,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
               const isToday = meta.date === todayDate;
               const sameCourse = meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
               if (!isToday || !sameCourse) return true;
-              return topFiles.get(meta.slug ?? "") !== row.file;
+              return keepToday || topFiles.get(meta.slug ?? "") !== row.file;
             })
             .map((row: FolderRow) => {
               const meta = rowMeta.get(row.file);
