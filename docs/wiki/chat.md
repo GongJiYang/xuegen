@@ -145,7 +145,7 @@ order: 10
 
 ## 课程开场卡
 
-**在哪、怎么用**：开一门课的会话里，第一条消息位置有一张卡；对话还是空的时候，这张卡代替空提示出现。卡片带一个主按钮：今天第一次开是「开始上课」，从存档接着上时是「接着上次」（`apps/desktop/src/renderer/skins/bear/slots.tsx:222-233`、`core/board/intro-strings.ts:2`）。
+**在哪、怎么用**：学一门课的会话里，第一条消息位置有一张卡；对话还是空的时候，这张卡代替空提示出现。卡片带一个主按钮：今天第一次开是「开始上课」，从存档接着上时是「接着上次」（`apps/desktop/src/renderer/skins/bear/slots.tsx:222-233`、`core/board/intro-strings.ts:2`）。
 **会发生什么**：点开课时，界面先用本地已有的课程数据画卡：课程名，加三行「上次学到这里：…」或「第一次学这门课」/「这次从这里开始：…」或「由学根根据课程文件决定」/「本周 n/m」。开场提示词是**暂存**的，不点按钮不发；用户直接打字时，提示词接在第一句话前面一起发出去（`apps/desktop/src/renderer/core/board/use-course-sessions.ts:171-177,395-409`、`apps/desktop/src/renderer/core/chat/chat-controller.ts:51-60`）。如果「接着上课」记着的会话文件已经打不开，也在新会话里重新出这张卡并暂存开场提示词，点了开始上课才把新文件记回对应表（`use-course-sessions.ts` 的 `switchOnly`、`use-pending-course-file.ts`）。
 **规则与限制**：卡片来自课程的最后一条记录日期、下次起点、本周进度（`apps/desktop/src/renderer/core/board/course-intro.ts:55-67`）；「本周 n/m」只用 `courses.list` 给的那个数（有排期表的课由排期表 + 完成 id 算，界面不自己数任务框，见 #492 3/3）；三行文字的兜底顺序（`course-intro.ts:38-52`、`apps/desktop/src/renderer/core/strings.ts:203-215`）；插入位置记成 `beforeIndex`，落在开场提示词之前（`apps/desktop/src/renderer/core/board/use-course-sessions.ts:190,209`、`skins/bear/slots.tsx:122,193`）；纯本地数据（`courses.list`），不调模型、不写库。
 
