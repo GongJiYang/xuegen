@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCanvasPatch, emptyRest, CANVAS_TEXT_LIMIT, type CanvasDoc, type CanvasDocEdge, type CanvasDocNode } from "@shared/canvas-doc.js";
-import { actionToPatch, docToState, randomEdgeId, randomNoteId, restorePatch } from "./doc-view.js";
+import { actionToPatch, docToState, randomEdgeId, randomNoteId } from "./doc-view.js";
 import { makeCanvasNote, newLinkId } from "../lesson-canvas/new-note.js";
 
 function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
@@ -192,21 +192,6 @@ describe("actionToPatch", () => {
     });
     expect(actionToPatch(d, { type: "unlink", id: "edge:1" }, {})).toEqual({ removeEdges: ["edge:1"] });
     expect(actionToPatch(d, { type: "unpin", id: "note:a" }, {})).toBeNull();
-  });
-});
-
-describe("restorePatch", () => {
-  it("给出节点本身与连到它的边，不含无关边；节点不在时为空补丁", () => {
-    const a = node("note:a", { text: "甲" });
-    const b = node("note:b");
-    const c = node("note:c");
-    const e1 = edge("edge:1", "note:a", "note:b");
-    const e2 = edge("edge:2", "note:c", "note:a", "ai");
-    const e3 = edge("edge:3", "note:b", "note:c");
-    const patch = restorePatch(doc([a, b, c], [e1, e2, e3]), "note:a");
-    expect(patch.addNodes).toEqual([a]);
-    expect(patch.addEdges).toEqual([e1, e2]);
-    expect(restorePatch(doc([a]), "missing")).toEqual({});
   });
 });
 

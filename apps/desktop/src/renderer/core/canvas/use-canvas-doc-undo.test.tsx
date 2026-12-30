@@ -2,6 +2,7 @@ import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyCanvasPatch,
+  CANVAS_NODE_LIMIT,
   type CanvasDoc,
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
@@ -283,6 +284,22 @@ describe("useCanvasDoc 撤回重做", () => {
     const renamedId = actValue(() => renamed.result.current.applyStep(removeNodePatch(renamed.result.current.doc ?? makeDoc(), "c2"), "remove"));
     expect(renamedId).not.toBeNull();
     expect(actValue(() => renamed.result.current.undoStep(renamedId ?? undefined))?.status).toBe("done");
+  });
+
+  it("节点已到上限时撤回删除返回 blocked，doc 不变", async () => {
+    const { result } = await ready();
+    const id = actValue(() => result.current.applyStep(removeNodePatch(result.current.doc ?? makeDoc(), "b"), "remove"));
+    expect(id).not.toBeNull();
+    await saved(() => result.current);
+    const full = [node("a")];
+    for (let index = 1; index < CANVAS_NODE_LIMIT; index += 1) full.push(node(`f${index}`));
+    serverDoc = makeDoc(full, [], "u-full");
+    await reloadFromServer(() => result.current);
+    expect(result.current.doc?.nodes).toHaveLength(CANVAS_NODE_LIMIT);
+    const undo = actValue(() => result.current.undoStep(id ?? undefined));
+    expect(undo?.status).toBe("blocked");
+    expect(result.current.doc?.nodes).toHaveLength(CANVAS_NODE_LIMIT);
+    expect(result.current.doc?.nodes.some((item) => item.id === "b")).toBe(false);
   });
 
   it("保存还没回来就撤回：最后存下去的和界面上的一样", async () => {

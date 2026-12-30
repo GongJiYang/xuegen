@@ -58,8 +58,8 @@ function colorOf(value: string | undefined): string | null {
   return value ?? null;
 }
 
-function textOf(node: CanvasDocNode): string | null {
-  return node.text ?? null;
+function textOf(node: CanvasDocNode): string {
+  return node.text ?? "";
 }
 
 function shapeOf(node: CanvasDocNode): string | null {
@@ -67,8 +67,8 @@ function shapeOf(node: CanvasDocNode): string | null {
   return typeof shape === "string" ? shape : null;
 }
 
-function labelOf(edge: CanvasDocEdge): string | null {
-  return edge.label ?? null;
+function labelOf(edge: CanvasDocEdge): string {
+  return edge.label ?? "";
 }
 
 function deleteStored(before: CanvasDoc, afterEdges: Map<string, CanvasDocEdge>, id: string): StoredNode {
@@ -267,8 +267,8 @@ export function revertStep(doc: CanvasDoc, step: UndoStep): RevertResult {
         continue;
       }
       if (change.field === "text") {
-        if (textOf(node) !== change.after) continue;
-        mergeNodeFields(nodeFields, change.id, { id: change.id, text: change.before });
+        if (textOf(node) !== (change.after ?? "")) continue;
+        mergeNodeFields(nodeFields, change.id, { id: change.id, text: change.before ?? "" });
         done += 1;
         continue;
       }
@@ -301,8 +301,8 @@ export function revertStep(doc: CanvasDoc, step: UndoStep): RevertResult {
       continue;
     }
     const edge = currentEdges.get(change.id);
-    if (edge === undefined || labelOf(edge) !== change.after) continue;
-    mergeEdgeFields(edgeFields, change.id, { id: change.id, label: change.before });
+    if (edge === undefined || labelOf(edge) !== (change.after ?? "")) continue;
+    mergeEdgeFields(edgeFields, change.id, { id: change.id, label: change.before ?? "" });
     done += 1;
   }
   const patch: CanvasPatch = {};

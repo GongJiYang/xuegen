@@ -46,40 +46,43 @@ export function runApplyStep(
   return recordStep(deps.canvasId, kind, changes);
 }
 
-export function runUndoStep(deps: UndoDeps, id?: string | undefined): UndoOutcome | null {
-  const step = selectUndoStep(deps.canvasId, id);
+type StepDirection = "undo" | "redo";
+
+function runHistoryStep(deps: UndoDeps, direction: StepDirection, id?: string | undefined): UndoOutcome | null {
+  const step = direction === "undo" ? selectUndoStep(deps.canvasId, id) : selectRedoStep(deps.canvasId);
   if (step === null) return null;
   const before = deps.getDoc();
   if (before === null) return null;
   const result = revertStep(before, step);
+  let status = result.status;
   if (result.status !== "blocked") {
     const applied = deps.applyPatch(result.patch);
-    if (applied.changed && applied.doc !== null) {
+    if (!applied.changed || applied.doc === null) {
+      status = "blocked";
+    } else {
       const changes = diffStep(before, applied.doc, result.patch);
-      if (changes.length > 0) pushRedoStep(deps.canvasId, step.kind, changes);
+      if (changes.length > 0) {
+        if (direction === "undo") pushRedoStep(deps.canvasId, step.kind, changes);
+        else pushUndoStep(deps.canvasId, step.kind, changes);
+      }
     }
   }
-  removeUndoStep(deps.canvasId, step.id);
+  if (direction === "undo") removeUndoStep(deps.canvasId, step.id);
+  else removeRedoStep(deps.canvasId, step.id);
   sealSteps(deps.canvasId);
-  return { kind: step.kind, status: result.status, movedIds: result.movedIds };
+  return {
+    kind: step.kind,
+    status,
+    movedIds: status === "blocked" ? [] : result.movedIds,
+  };
+}
+
+export function runUndoStep(deps: UndoDeps, id?: string | undefined): UndoOutcome | null {
+  return runHistoryStep(deps, "undo", id);
 }
 
 export function runRedoStep(deps: UndoDeps): UndoOutcome | null {
-  const step = selectRedoStep(deps.canvasId);
-  if (step === null) return null;
-  const before = deps.getDoc();
-  if (before === null) return null;
-  const result = revertStep(before, step);
-  if (result.status !== "blocked") {
-    const applied = deps.applyPatch(result.patch);
-    if (applied.changed && applied.doc !== null) {
-      const changes = diffStep(before, applied.doc, result.patch);
-      if (changes.length > 0) pushUndoStep(deps.canvasId, step.kind, changes);
-    }
-  }
-  removeRedoStep(deps.canvasId, step.id);
-  sealSteps(deps.canvasId);
-  return { kind: step.kind, status: result.status, movedIds: result.movedIds };
+  return runHistoryStep(deps, "redo");
 }
 
 

@@ -7,6 +7,7 @@ import {
   type CanvasDocNode,
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
+import { isCanvasRequest } from "@shared/canvas-guard.js";
 import { diffStep, removeNodePatch, revertStep, type StepKind, type UndoStep } from "./undo-step.js";
 
 const NOW = "2026-12-22T09:00:00.000Z";
@@ -39,12 +40,32 @@ function applyOrThrow(doc: CanvasDoc, patch: CanvasPatch): CanvasDoc {
   return result.doc;
 }
 
+function guardPatch(patch: CanvasPatch): boolean {
+  return isCanvasRequest({ kind: "canvas.patch", id: "a", patch });
+}
+
+function guardRoundTrip(before: CanvasDoc, patch: CanvasPatch, kind: StepKind): CanvasDoc {
+  const after = applyOrThrow(before, patch);
+  const changes = diffStep(before, after, patch);
+  const undo = revertStep(after, { id: "s1", kind, changes });
+  expect(undo.status).toBe("done");
+  expect(guardPatch(undo.patch)).toBe(true);
+  const undone = applyOrThrow(after, undo.patch);
+  const redoChanges = diffStep(after, undone, undo.patch);
+  const redo = revertStep(undone, { id: "s2", kind, changes: redoChanges });
+  expect(redo.status).toBe("done");
+  expect(guardPatch(redo.patch)).toBe(true);
+  applyOrThrow(undone, redo.patch);
+  return after;
+}
+
 function roundTrip(before: CanvasDoc, patch: CanvasPatch, kind: StepKind): CanvasDoc {
   const after = applyOrThrow(before, patch);
   const changes = diffStep(before, after, patch);
   const step: UndoStep = { id: "s1", kind, changes };
   const undo = revertStep(after, step);
   expect(undo.status).toBe("done");
+  expect(guardPatch(undo.patch)).toBe(true);
   const undone = applyOrThrow(after, undo.patch);
   expect(undone.nodes).toEqual(before.nodes);
   expect(undone.edges).toEqual(before.edges);
@@ -52,6 +73,7 @@ function roundTrip(before: CanvasDoc, patch: CanvasPatch, kind: StepKind): Canva
   const redoStep: UndoStep = { id: "s2", kind, changes: redoChanges };
   const redo = revertStep(undone, redoStep);
   expect(redo.status).toBe("done");
+  expect(guardPatch(redo.patch)).toBe(true);
   const redone = applyOrThrow(undone, redo.patch);
   expect(redone.nodes).toEqual(after.nodes);
   expect(redone.edges).toEqual(after.edges);
@@ -147,6 +169,98 @@ describe("undo-step 基本动作往返", () => {
       "note",
     );
     expect(after.nodes.some((item) => item.id === "n1")).toBe(true);
+  });
+});
+
+describe("undo-step 补丁都过请求守卫", () => {
+  it("八种步骤的撤回和重做补丁都过 isCanvasRequest", () => {
+    const card = node("c1", {
+      x: 10,
+      y: 20,
+      xuegen: {
+        kind: "card",
+        card: { n: 1, title: "卡", covers: [], paragraphs: ["正文"], terms: [] },
+        summary: "",
+        source: { material: "m1", section: "s1", title: "节" },
+        at: NOW,
+      },
+    });
+    guardRoundTrip(makeDoc([node("a", { x: 0, y: 0 })]), { setNodes: [{ id: "a", x: 100, y: 0 }] }, "move");
+    guardRoundTrip(makeDoc([node("a"), node("b")]), { removeNodes: ["a"] }, "remove");
+    guardRoundTrip(makeDoc([node("a"), node("b")]), { addEdges: [edge("e1", "a", "b")] }, "link");
+    guardRoundTrip(makeDoc([node("a")]), { setNodes: [{ id: "a", color: "2" }] }, "color");
+    guardRoundTrip(makeDoc([node("a")]), { addNodes: [node("n1", { x: 50, y: 60 })] }, "note");
+    guardRoundTrip(makeDoc([node("a", { text: "旧" })]), { setNodes: [{ id: "a", text: "新" }] }, "edit");
+    guardRoundTrip(
+      makeDoc([node("a"), node("b")]),
+      { setNodes: [{ id: "a", x: 400, y: 0 }, { id: "b", x: 800, y: 0 }] },
+      "tidy",
+    );
+    guardRoundTrip(makeDoc([node("a")]), { addNodes: [node("m1", { xuegen: { kind: "material" } })] }, "material");
+    guardRoundTrip(
+      makeDoc([card]),
+      { setNodes: [{ id: "c1", x: 80, y: 90, xuegen: { moved: true } }] },
+      "move",
+    );
+  });
+
+  it("没有字的连线、没有 text 的笔记、没有颜色的卡、没有 moved 的讲解卡都能存下去", () => {
+    const edgeBefore = makeDoc([node("a"), node("b")], [edge("e1", "a", "b")]);
+    const edgeAfter = guardRoundTrip(edgeBefore, { setEdges: [{ id: "e1", label: "新" }] }, "link");
+    const edgeUndo = revertStep(edgeAfter, {
+      id: "s1",
+      kind: "link",
+      changes: diffStep(edgeBefore, edgeAfter, { setEdges: [{ id: "e1", label: "新" }] }),
+    });
+    expect(edgeUndo.patch.setEdges?.[0]).toMatchObject({ id: "e1", label: "" });
+
+    const bareNode = node("a");
+    delete bareNode.text;
+    const textBefore = makeDoc([bareNode]);
+    const textPatch: CanvasPatch = { setNodes: [{ id: "a", text: "新" }] };
+    const textAfter = guardRoundTrip(textBefore, textPatch, "edit");
+    const textUndo = revertStep(textAfter, {
+      id: "s1",
+      kind: "edit",
+      changes: diffStep(textBefore, textAfter, textPatch),
+    });
+    expect(textUndo.patch.setNodes?.[0]).toMatchObject({ id: "a", text: "" });
+
+    const colorBefore = makeDoc([node("a", { xuegen: { kind: "card" } })]);
+    guardRoundTrip(colorBefore, { setNodes: [{ id: "a", color: "2" }] }, "color");
+
+    const card = node("c1", {
+      x: 10,
+      y: 20,
+      xuegen: {
+        kind: "card",
+        card: { n: 1, title: "卡", covers: [], paragraphs: ["正文"], terms: [] },
+        summary: "",
+        source: { material: "m1", section: "s1", title: "节" },
+        at: NOW,
+      },
+    });
+    guardRoundTrip(makeDoc([card]), { setNodes: [{ id: "c1", x: 80, y: 90, xuegen: { moved: true } }] }, "move");
+  });
+
+  it("删除撤回只带回连到它的线，不带无关线；节点不在时撤回是空补丁", () => {
+    const before = makeDoc(
+      [node("a"), node("b"), node("c")],
+      [edge("e1", "a", "b"), edge("e2", "b", "c")],
+    );
+    const patch: CanvasPatch = { removeNodes: ["a"] };
+    const after = applyOrThrow(before, patch);
+    const undo = revertStep(after, { id: "s1", kind: "remove", changes: diffStep(before, after, patch) });
+    expect(undo.status).toBe("done");
+    expect(undo.patch.addNodes?.map((item) => item.id)).toEqual(["a"]);
+    expect(undo.patch.addEdges?.map((item) => item.id)).toEqual(["e1"]);
+    expect(guardPatch(undo.patch)).toBe(true);
+    const gone = revertStep(after, {
+      id: "s2",
+      kind: "note",
+      changes: [{ type: "node-add", id: "missing" }],
+    });
+    expect(gone).toEqual({ patch: {}, status: "blocked", movedIds: [] });
   });
 });
 

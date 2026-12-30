@@ -193,14 +193,3 @@ export function actionToPatch(doc: CanvasDoc, action: CanvasAction, extra: Actio
       return null;
   }
 }
-
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-export function restorePatch(doc: CanvasDoc, nodeId: string): CanvasPatch {
-  const node = doc.nodes.find((item) => item.id === nodeId);
-  if (node === undefined) return {};
-  const edges = doc.edges.filter((edge) => edge.fromNode === nodeId || edge.toNode === nodeId);
-  return { addNodes: [clone(node)], addEdges: clone(edges) };
-}
