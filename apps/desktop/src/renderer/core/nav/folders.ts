@@ -238,15 +238,8 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         continue;
       }
       if (row.kind === "course" && row.slug !== null) {
-        if (lessonForFile === null) {
-          draft("other", navStrings.other, false, null).rows.push(folderRow);
-          continue;
-        }
-        const parsed: FolderRow = {
-          ...folderRow,
-          lesson: lessonForFile,
-          topic: topicForFile,
-        };
+        const parsed: FolderRow =
+          lessonForFile === null ? folderRow : { ...folderRow, lesson: lessonForFile, topic: topicForFile };
         draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(parsed);
         continue;
       }

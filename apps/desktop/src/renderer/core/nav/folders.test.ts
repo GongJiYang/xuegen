@@ -319,7 +319,7 @@ describe("buildFolders", () => {
     ]);
   });
 
-  it("认不出课次的课程会话进「其他」", () => {
+  it("认不出课次的课程会话归在科目下，不进「其他」", () => {
     const folders = buildFolders({
       groups: [
         {
@@ -345,8 +345,52 @@ describe("buildFolders", () => {
       domains: null,
       custom: [],
     });
-    expect(folders.map((folder) => folder.key)).toEqual(["other"]);
+    expect(folders.map((folder) => folder.key)).toEqual(["course:ctm"]);
     expect(folders[0]?.rows.map((row) => [row.file, row.lesson, row.topic])).toEqual([["n1", null, ""]]);
+  });
+
+  it("没有科目的课也进 course:<slug>，slug 为 null 的课仍进「其他」", () => {
+    const row = (file: string, slug: string | null) => ({
+      file,
+      time: "09:00",
+      kind: "course" as const,
+      slug,
+      tag: "CTM",
+      title: "开今天的课",
+      count: 1,
+      question: null,
+      current: false,
+    });
+    const withSubject = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [row("n1", "epp")],
+        },
+      ],
+      courses: [],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: domains(),
+      custom: [],
+    });
+    expect(withSubject.find((folder) => folder.key === "subject:discrete")?.rows.map((item) => item.file)).toEqual(["n1"]);
+    expect(withSubject.find((folder) => folder.key === "other")).toBeUndefined();
+    const withoutSlug = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [row("n2", null)],
+        },
+      ],
+      courses: [],
+      courseRows: [],
+      domains: domains(),
+      custom: [],
+    });
+    expect(withoutSlug.map((folder) => folder.key)).toEqual(["other"]);
+    expect(withoutSlug[0]?.rows.map((item) => [item.file, item.lesson, item.topic])).toEqual([["n2", null, ""]]);
   });
 
   it("今天的课用 courseRows 的 topic 作短主题，没给时为空", () => {
