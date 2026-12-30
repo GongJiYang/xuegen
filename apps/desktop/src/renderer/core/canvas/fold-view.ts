@@ -14,6 +14,7 @@ export interface FoldBinding {
   visibleIds?: ReadonlySet<string> | undefined;
   onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
   onCheckFold?: ((key: string) => void) | undefined;
+  onNotify?: ((message: string) => void) | undefined;
 }
 
 export interface FoldCardInfo {
@@ -48,6 +49,13 @@ export function visibleFoldIdsOf(
     if (rectIntersectsArea(rect, view, viewport, insets)) out.add(node.id);
   }
   return out;
+}
+
+export function recordTextForDisplay(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !/^\s*!\[\[.*\]\]\s*$/.test(line))
+    .join("\n");
 }
 
 export function foldDateText(at: string): string {

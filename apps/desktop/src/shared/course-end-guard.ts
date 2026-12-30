@@ -59,6 +59,17 @@ export function isCourseEndRequest(value: Record<string, unknown>): boolean {
         /^\d{4}-\d{2}-\d{2}-\d{2}$/.test(value.record) &&
         isIsoDate(value.record.slice(0, 10))
       );
+    case "course.feedback":
+      return (
+        hasExactKeys(value, ["kind", "slug", "record", "amount", "level"]) &&
+        typeof value.slug === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
+        typeof value.record === "string" &&
+        /^\d{4}-\d{2}-\d{2}-\d{2}$/.test(value.record) &&
+        isIsoDate(value.record.slice(0, 10)) &&
+        (value.amount === "偏少" || value.amount === "刚好" || value.amount === "偏多") &&
+        (value.level === "轻松" || value.level === "正好" || value.level === "吃力")
+      );
     default:
       return false;
   }

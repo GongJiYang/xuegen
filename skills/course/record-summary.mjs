@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneIdsInLines } from "./done-ids.mjs";
-import { halfLearnedValueOf, isUnansweredLine, lessonOfRecordBlock } from "./record-lines.mjs";
+import { feedbackOfLines, halfLearnedValueOf, isUnansweredLine, lessonOfRecordBlock } from "./record-lines.mjs";
 import {
   VERIFY_ID_RE,
   firstKnownLessonId,
@@ -253,7 +253,7 @@ function blockText(block) {
 
 export function recordStatusOf(block, knownIds = null) {
   if (block === null || block === undefined) {
-    return { exists: false, pending: false, done: false, verified: false, left: null, text: null };
+    return { exists: false, pending: false, done: false, verified: false, left: null, text: null, feedback: null };
   }
   const lines = blockLines(block);
   const heading = blockHeading(block);
@@ -266,6 +266,7 @@ export function recordStatusOf(block, knownIds = null) {
     verified: !lines.some(isUnansweredLine),
     left: halfLearnedValueOf(lines),
     text: blockText(block),
+    feedback: feedbackOfLines(lines),
   };
 }
 

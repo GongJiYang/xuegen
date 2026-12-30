@@ -143,7 +143,7 @@ function uniqueStagingDir(closeDir, name) {
 /** slug 与科目 id 都会成为库内文件名，只能是 slug 形状。 */
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 
-export function stageInternal(vault, slug, workspace, { kind = "close", isNew = false, subject = null, allowPending = false, record = null } = {}) {
+export function stageInternal(vault, slug, workspace, { kind = "close", isNew = false, subject = null, allowPending = false, record = null, recordFile = null } = {}) {
   recoverInternal(workspace);
   if (kind !== "close" && kind !== "plan") fail(`--kind 只能是 close 或 plan：${kind}`);
   if (!SLUG_RE.test(slug)) fail(`slug 只能是小写字母、数字和连字符：${slug}`);
@@ -176,7 +176,7 @@ export function stageInternal(vault, slug, workspace, { kind = "close", isNew = 
       }
     }
   }
-  let recordRel = null;
+  let recordRel = recordFile;
   if (record !== null) {
     const found = findRecordInDir(vault, slug, record);
     if (found === null) fail(`没有这条学习记录：${record}`);

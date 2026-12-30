@@ -19,6 +19,7 @@ import type { CourseRecordStatus } from "@shared/course-end.js";
 import type { SubjectOutline, SubjectOutlineCourse, SubjectOutlineLesson } from "@shared/subject-outline.js";
 import { resetTeachStore } from "../../core/canvas/teach-store.js";
 import { courseLineStrings } from "../../core/canvas/course-line.js";
+import { endArticle } from "../../core/lesson-article/strings.js";
 import { getFinishState, resetFinishStore } from "../../core/canvas/finish-store.js";
 import { setPhase, stateKey } from "../../core/canvas/finish-core.js";
 import { resetFoldRecords } from "../../core/canvas/use-fold-record.js";
@@ -159,6 +160,10 @@ let recordStatusPending: boolean;
 let recordStatusExists: boolean;
 let recordStatusOverrides: Map<string, Partial<CourseRecordStatus> | "error">;
 let recordStatusReads: Array<{ slug: string; record: string }>;
+let feedbackRequests: Array<Record<string, unknown>>;
+let feedbackFailure: string | null;
+let feedbackDelay: Promise<void> | null;
+let resolveFeedbackDelay: (() => void) | null;
 let backgroundStatusState: "writing" | "idle";
 let writeMode: BackgroundMode;
 let stopMode: BackgroundMode;
@@ -322,6 +327,10 @@ beforeEach(() => {
   recordStatusExists = true;
   recordStatusOverrides = new Map();
   recordStatusReads = [];
+  feedbackRequests = [];
+  feedbackFailure = null;
+  feedbackDelay = null;
+  resolveFeedbackDelay = null;
   backgroundStatusState = "writing";
   writeMode = "auto";
   stopMode = "auto";
@@ -527,6 +536,38 @@ beforeEach(() => {
       setTimeout(() => emitVaultChanged(), 0);
       return Promise.resolve({ ok: true, data: { restored: [], removed: [], keptCards: [] } });
     }
+    if (kind === "course.feedback") {
+      feedbackRequests.push(request);
+      if (feedbackDelay !== null) {
+        const waiting = feedbackDelay;
+        return waiting.then(() => {
+          feedbackDelay = null;
+          return clientMock.data(request);
+        });
+      }
+      if (feedbackFailure !== null) {
+        return Promise.resolve({ ok: false, code: "script-failed", error: feedbackFailure });
+      }
+      const record = request.record as string;
+      const previous = recordStatusOverrides.get(record);
+      const base = previous !== undefined && previous !== "error" ? previous : {};
+      recordStatusOverrides.set(record, {
+        ...base,
+        feedback: { amount: request.amount as string, level: request.level as string },
+      });
+      setTimeout(() => emitVaultChanged(), 0);
+      return Promise.resolve({
+        ok: true,
+        data: {
+          slug: request.slug,
+          record,
+          amount: request.amount,
+          level: request.level,
+          changed: true,
+          undoable: true,
+        },
+      });
+    }
     if (kind === "course.recordStatus") {
       const record = request.record as string;
       recordStatusReads.push({ slug: request.slug as string, record });
@@ -544,6 +585,7 @@ beforeEach(() => {
           left: null,
           summary: null,
           text: null,
+          feedback: null,
           ...(override ?? {}),
         },
       });
@@ -2090,6 +2132,202 @@ describe("收起来的卡：学到哪、还差什么、下次从哪开始", () =
     await waitFor(() => expect(getFinishState("a", "math/D8").phase).toBe("written"));
     await waitFor(() => expect(fold.textContent).toContain(canvasStrings.foldVerified));
     expect(backgroundRequests.filter((request) => request.action === "write")).toHaveLength(1);
+  });
+
+  it("看学习记录：单独一行的 ![[…|600]] 去掉不显示，别的内容都在", async () => {
+    const record = "2026-12-28-10";
+    recordStatusOverrides.set(record, {
+      verified: true,
+      summary: SUMMARY,
+      text: "完成：D10\n\n记录正文。\n\n![[a/b.png|600]]\n\n最后一句。",
+    });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage();
+    const fold = await foldEl(container);
+    await waitFor(() => expect(fold.textContent).toContain(canvasStrings.foldVerified));
+    fireEvent.click(within(fold).getByRole("button", { name: canvasStrings.foldRecordShow }));
+    const recordBox = await waitFor(() => {
+      const box = fold.querySelector<HTMLElement>(".bear-fold-record");
+      expect(box).not.toBeNull();
+      return box!;
+    });
+    expect(recordBox.textContent).not.toContain("!600");
+    expect(recordBox.textContent).toContain("记录正文。");
+    expect(recordBox.textContent).toContain("最后一句。");
+  });
+
+  it("反馈：只选一个不发请求，选齐发一次，再改一个又发一次，没有记录时两项都没选中", async () => {
+    const record = "2026-12-28-11";
+    recordStatusOverrides.set(record, { verified: true, summary: SUMMARY, text: "正文", feedback: null });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage();
+    const fold = await foldEl(container);
+    await waitFor(() => expect(fold.textContent).toContain(canvasStrings.foldVerified));
+    const amountGroup = await within(fold).findByRole("radiogroup", { name: endArticle.amount });
+    const levelGroup = within(fold).getByRole("radiogroup", { name: endArticle.difficulty });
+    expect(within(amountGroup).getAllByRole("radio")).toHaveLength(3);
+    expect(within(levelGroup).getAllByRole("radio")).toHaveLength(3);
+    for (const radio of [...within(amountGroup).getAllByRole("radio"), ...within(levelGroup).getAllByRole("radio")]) {
+      expect(radio.getAttribute("aria-checked")).toBe("false");
+    }
+    fireEvent.click(within(amountGroup).getByRole("radio", { name: "刚好" }));
+    expect(within(amountGroup).getByRole("radio", { name: "刚好" }).getAttribute("aria-checked")).toBe("true");
+    expect(feedbackRequests).toHaveLength(0);
+    fireEvent.click(within(levelGroup).getByRole("radio", { name: "吃力" }));
+    await waitFor(() => expect(feedbackRequests).toHaveLength(1));
+    expect(feedbackRequests[0]).toMatchObject({
+      kind: "course.feedback",
+      slug: "math",
+      record,
+      amount: "刚好",
+      level: "吃力",
+    });
+    fireEvent.click(within(amountGroup).getByRole("radio", { name: "偏多" }));
+    await waitFor(() => expect(feedbackRequests).toHaveLength(2));
+    expect(feedbackRequests[1]).toMatchObject({ amount: "偏多", level: "吃力" });
+  });
+
+  it("反馈：重开画布后显示记录里的那一行", async () => {
+    const record = "2026-12-28-12";
+    recordStatusOverrides.set(record, {
+      verified: true,
+      summary: SUMMARY,
+      text: "正文",
+      feedback: { amount: "刚好", level: "吃力" },
+    });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const first = renderPage();
+    const fold = await foldEl(first.container);
+    await waitFor(() =>
+      expect(within(fold).getByRole("radio", { name: "刚好" }).getAttribute("aria-checked")).toBe("true"),
+    );
+    expect(within(fold).getByRole("radio", { name: "吃力" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(fold).getByRole("radio", { name: "偏少" }).getAttribute("aria-checked")).toBe("false");
+    first.unmount();
+    resetFoldRecords();
+    const second = renderPage();
+    const foldAgain = await foldEl(second.container);
+    await waitFor(() =>
+      expect(within(foldAgain).getByRole("radio", { name: "刚好" }).getAttribute("aria-checked")).toBe("true"),
+    );
+    expect(within(foldAgain).getByRole("radio", { name: "吃力" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("反馈：写的时候不能再点；失败提示原因，选中的变回记录里的样子", async () => {
+    const record = "2026-12-28-13";
+    recordStatusOverrides.set(record, {
+      verified: true,
+      summary: SUMMARY,
+      text: "正文",
+      feedback: { amount: "刚好", level: "正好" },
+    });
+    feedbackFailure = "反馈没写成：磁盘满了";
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage();
+    const fold = await foldEl(container);
+    await waitFor(() =>
+      expect(within(fold).getByRole("radio", { name: "刚好" }).getAttribute("aria-checked")).toBe("true"),
+    );
+    feedbackDelay = new Promise<void>((resolve) => {
+      resolveFeedbackDelay = resolve;
+    });
+    fireEvent.click(within(fold).getByRole("radio", { name: "偏多" }));
+    await waitFor(() => expect(feedbackRequests).toHaveLength(1));
+    for (const radio of within(fold).getAllByRole("radio") as HTMLButtonElement[]) {
+      expect(radio.disabled).toBe(true);
+    }
+    act(() => {
+      resolveFeedbackDelay?.();
+      resolveFeedbackDelay = null;
+    });
+    await waitFor(() => expect(feedbackRequests).toHaveLength(2));
+    await waitFor(() =>
+      expect(within(fold).getByRole("radio", { name: "刚好" }).getAttribute("aria-checked")).toBe("true"),
+    );
+    expect(within(fold).getByRole("radio", { name: "偏多" }).getAttribute("aria-checked")).toBe("false");
+    for (const radio of within(fold).getAllByRole("radio") as HTMLButtonElement[]) {
+      expect(radio.disabled).toBe(false);
+    }
+    expect(await screen.findByText(/反馈没写成：磁盘满了/)).toBeTruthy();
+  });
+
+  it("反馈：左右键换选项，和一般单选一样；点它不带动画布", async () => {
+    const record = "2026-12-28-16";
+    recordStatusOverrides.set(record, {
+      verified: true,
+      summary: SUMMARY,
+      text: "正文",
+      feedback: { amount: "刚好", level: "吃力" },
+    });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage();
+    const fold = await foldEl(container);
+    const amountGroup = await within(fold).findByRole("radiogroup", { name: endArticle.amount });
+    await waitFor(() =>
+      expect(within(amountGroup).getByRole("radio", { name: "刚好" }).getAttribute("aria-checked")).toBe("true"),
+    );
+    const viewBefore = window.localStorage.getItem("xuegen.canvas.view.a");
+    const justRight = within(amountGroup).getByRole("radio", { name: "刚好" });
+    fireEvent.pointerDown(justRight, { button: 0, pointerId: 55, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(container.querySelector(".bear-canvas")!, { pointerId: 55, clientX: 160, clientY: 140 });
+    fireEvent.pointerUp(container.querySelector(".bear-canvas")!, { pointerId: 55, clientX: 160, clientY: 140 });
+    expect(window.localStorage.getItem("xuegen.canvas.view.a")).toBe(viewBefore);
+    justRight.focus();
+    fireEvent.keyDown(justRight, { key: "ArrowRight" });
+    await waitFor(() =>
+      expect(within(amountGroup).getByRole("radio", { name: "偏多" }).getAttribute("aria-checked")).toBe("true"),
+    );
+    await waitFor(() => expect(feedbackRequests).toHaveLength(1));
+    expect(feedbackRequests[0]).toMatchObject({ amount: "偏多", level: "吃力" });
+    expect(document.activeElement).toBe(within(amountGroup).getByRole("radio", { name: "偏多" }));
+    fireEvent.keyDown(within(amountGroup).getByRole("radio", { name: "偏多" }), { key: "ArrowLeft" });
+    await waitFor(() =>
+      expect(within(amountGroup).getByRole("radio", { name: "刚好" }).getAttribute("aria-checked")).toBe("true"),
+    );
+  });
+
+  it("反馈：学习记录待写时没有这一行", async () => {
+    const record = "2026-12-28-14";
+    recordStatusOverrides.set(record, { pending: true });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage();
+    const fold = await foldEl(container);
+    await waitFor(() => expect(recordStatusReads.length).toBeGreaterThan(0));
+    await waitFor(() => expect(fold.textContent).toContain(canvasStrings.foldWriting));
+    expect(within(fold).queryByRole("radiogroup", { name: endArticle.amount })).toBeNull();
+  });
+
+  it("反馈：查看模式和缩得很小时不显示", async () => {
+    const record = "2026-12-28-15";
+    recordStatusOverrides.set(record, {
+      verified: true,
+      summary: SUMMARY,
+      text: "正文",
+      feedback: { amount: "刚好", level: "吃力" },
+    });
+    docs.set("a", foldOnly("D10", record, "fold-1", 100, 120));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    window.localStorage.setItem("xuegen.canvas.viewMode.page", "1");
+    const view = renderPage();
+    const viewFold = await foldEl(view.container);
+    await waitFor(() => expect(viewFold.textContent).toContain(canvasStrings.foldVerified));
+    expect(within(viewFold).queryByRole("radiogroup", { name: endArticle.amount })).toBeNull();
+    view.unmount();
+    resetFoldRecords();
+    window.localStorage.removeItem("xuegen.canvas.viewMode.page");
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.3 }));
+    const far = renderPage();
+    const farFold = await foldEl(far.container);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(within(farFold).queryByRole("radiogroup", { name: endArticle.amount })).toBeNull();
   });
 
   it("30 张收起来的卡、屏幕里 3 张：只读 3 条", async () => {

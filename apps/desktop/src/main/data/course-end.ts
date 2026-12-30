@@ -1,6 +1,7 @@
 import type { DataResponse } from "../../shared/data-protocol.js";
 import type {
   CourseEndResult,
+  CourseFeedbackResult,
   CourseFinishResult,
   CourseRecordStatus,
   CourseUnfinishResult,
@@ -71,6 +72,30 @@ export function courseRecordStatusArgs(vault: string, slug: string, record: stri
   return ["--vault", vault, "--slug", slug, "--id", record, "--status", "--json"];
 }
 
+export function courseFeedbackArgs(
+  vault: string,
+  slug: string,
+  record: string,
+  amount: string,
+  level: string,
+  workspace: string,
+): string[] {
+  return [
+    "feedback",
+    vault,
+    slug,
+    "--workspace",
+    workspace,
+    "--record",
+    record,
+    "--amount",
+    amount,
+    "--level",
+    level,
+    "--json",
+  ];
+}
+
 function nextOf(value: unknown): { id: string; date: string } | null {
   const next = value as { id?: unknown; date?: unknown } | null | undefined;
   return next !== null && next !== undefined && typeof next.id === "string" && typeof next.date === "string"
@@ -109,9 +134,22 @@ export function courseUnfinishOf(data: unknown): CourseUnfinishResult {
   };
 }
 
+export function courseFeedbackOf(data: unknown, slug: string): CourseFeedbackResult {
+  const payload = data as Record<string, unknown> | null;
+  return {
+    slug,
+    record: typeof payload?.record === "string" ? payload.record : "",
+    amount: typeof payload?.amount === "string" ? payload.amount : "",
+    level: typeof payload?.level === "string" ? payload.level : "",
+    changed: payload?.changed === true,
+    undoable: payload?.undoable === true,
+  };
+}
+
 export function courseRecordStatusOf(data: unknown): CourseRecordStatus {
   const payload = data as Record<string, unknown> | null;
   const summary = payload?.summary as CourseRecordStatus["summary"];
+  const feedback = payload?.feedback as { amount?: unknown; level?: unknown } | null | undefined;
   return {
     exists: payload?.exists === true,
     pending: payload?.pending === true,
@@ -120,6 +158,13 @@ export function courseRecordStatusOf(data: unknown): CourseRecordStatus {
     left: typeof payload?.left === "string" ? payload.left : null,
     summary: summary === undefined || summary === null ? null : summary,
     text: typeof payload?.text === "string" ? payload.text : null,
+    feedback:
+      feedback !== null &&
+      feedback !== undefined &&
+      typeof feedback.amount === "string" &&
+      typeof feedback.level === "string"
+        ? { amount: feedback.amount, level: feedback.level }
+        : null,
   };
 }
 
@@ -164,4 +209,25 @@ export async function courseUnfinishRun(vault: string, slug: string, record: str
 export async function courseRecordStatusRun(vault: string, slug: string, record: string): Promise<DataResponse> {
   const result = await runScript("course/record-summary.mjs", courseRecordStatusArgs(vault, slug, record));
   return result.ok ? { ok: true, data: courseRecordStatusOf(result.data) } : result;
+}
+
+export async function courseFeedbackRun(vault: string, request: {
+  slug: string;
+  record: string;
+  amount: string;
+  level: string;
+}): Promise<DataResponse> {
+  const result = await runScript(
+    "course/course-close.mjs",
+    courseFeedbackArgs(
+      vault,
+      request.slug,
+      request.record,
+      request.amount,
+      request.level,
+      resolveWorkspace(),
+    ),
+  );
+  if (!result.ok) return { ...result, error: courseCloseReason(result.error) };
+  return { ok: true, data: courseFeedbackOf(result.data, request.slug) };
 }

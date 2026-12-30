@@ -4,7 +4,6 @@ import { answerXuegenFrom } from "@shared/canvas-ask.js";
 import { CONCEPT_WIDTH } from "@shared/canvas-concept.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { isFoldNode } from "@shared/canvas-fold.js";
-import { isLessonTarget } from "@shared/canvas-teach.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
 import type { MaterialKind } from "../../core/canvas/material-view.js";
 import type { FoldCardInfo } from "../../core/canvas/fold-view.js";
@@ -15,6 +14,7 @@ import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import { stackCapsuleScale } from "../../core/canvas/stack.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import {
+  fallbackLessonMeta,
   lessonCardOf,
   type LessonCardMeta,
   type SectionProgress,
@@ -74,35 +74,13 @@ export interface CanvasPageCardProps {
   onToggleFold?: ((id: string, open: boolean) => void) | undefined;
   onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
   onCheckFold?: ((key: string) => void) | undefined;
+  onFoldNotify?: ((message: string) => void) | undefined;
   viewOnly?: boolean | undefined;
   sectionConcepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
   onSetConceptOpen?: ((id: string, open: boolean) => void) | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
   onRelated?: ((id: string, links: readonly string[]) => void) | undefined;
-}
-
-function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof lessonCardOf>>): LessonCardMeta {
-  return {
-    isNewest: true,
-    sectionDone: false,
-    sectionTitle: data.source.title,
-    total: data.card.total ?? data.card.n,
-    materialFile: null,
-    materialId: data.source.material,
-    sectionId: data.source.section,
-    pagesLabel: null,
-    materialKind: null,
-    tone: 1,
-    lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : null,
-    lessonId: null,
-    lessonLabel: null,
-    lessonLast: false,
-    lessonDone: false,
-    lessonMissing: [],
-    lessonNoBook: isLessonTarget(data.source.material, data.source.section, data.source.section),
-    lessonNextTarget: null,
-  };
 }
 
 export const CanvasPageCard = memo(function CanvasPageCard({
@@ -149,6 +127,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   onToggleFold,
   onRetryFold,
   onCheckFold,
+  onFoldNotify,
   viewOnly = false,
   sectionConcepts,
   onShowConcept,
@@ -189,6 +168,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             onToggle={(open) => onToggleFold?.(node.id, open)}
             onRetryFold={onRetryFold}
             onCheckFold={onCheckFold}
+            onNotify={onFoldNotify}
           />
         ) : materialOf(node) !== null ? (
           <MaterialNode
@@ -216,7 +196,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             canvasId={canvasId}
             node={node}
             data={lesson}
-            meta={lessonMeta ?? fallbackMeta(node, lesson)}
+            meta={lessonMeta ?? fallbackLessonMeta(node, lesson)}
             selected={selected}
             color={color}
             pendingNext={pendingNext}

@@ -254,8 +254,9 @@ export function useCanvasPageCanvasSetup({
       visibleIds: foldVisibleIds,
       onRetryFold: retryFold,
       onCheckFold: checkFold,
+      onNotify: showToast,
     }),
-    [foldInfos, toggleFold, foldVisibleIds, retryFold, checkFold],
+    [foldInfos, toggleFold, foldVisibleIds, retryFold, checkFold, showToast],
   );
 
   return {

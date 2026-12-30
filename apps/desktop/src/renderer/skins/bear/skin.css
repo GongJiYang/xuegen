@@ -6369,6 +6369,15 @@
   font-size: var(--fs-4);
   line-height: var(--lh-4);
 }
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 40px 12px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
 [data-skin="bear"] .bear-node[data-kind="fold"] .bear-fold-foot {
   display: flex;
   align-items: center;
@@ -6420,6 +6429,7 @@
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-failed,
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-written,
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-record,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-feedback,
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="fold"] .bear-fold-foot {
   visibility: hidden;
 }

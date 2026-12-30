@@ -5,6 +5,7 @@ const UNANSWERED_RE = /^\s*(?:-\s+)?作答\s*[:：]\s*没有，还没验证\s*$/
 const HALF_RE = /^\s*(?:-\s+)?只学了一半\s*[:：]\s*(.*)$/u;
 const TAG_RE = /[（(]\s*(?:收课|下课)\s*[：:]([^）)]*)[）)]/u;
 const LESSON_LINE_RE = /^\s*-\s*课次\s*[：:]\s*(.*)$/u;
+const FEEDBACK_RE = /^\s*(?:-\s+)?反馈\s*[:：]\s*量\s*([^·\s]+)\s*·\s*难度\s*([^·\s]+)\s*$/u;
 
 function firstToken(text) {
   const token = text.split(/[·、，,\s（(]/u).map((part) => part.trim()).find((part) => part !== "");
@@ -74,6 +75,26 @@ export function lessonOfRecordBlock(block, knownIds = null) {
     const id = firstKnownLessonId(match[1], knownIds);
     if (id !== null) return id;
     return firstToken(match[1]);
+  }
+  return null;
+}
+
+export function feedbackLine(amount, level) {
+  return `- 反馈：量 ${amount} · 难度 ${level}`;
+}
+
+export function feedbackValue(line) {
+  if (typeof line !== "string") return null;
+  const match = FEEDBACK_RE.exec(line);
+  if (match === null) return null;
+  return { amount: match[1], level: match[2] };
+}
+
+export function feedbackOfLines(lines) {
+  if (!Array.isArray(lines)) return null;
+  for (const line of lines) {
+    const value = feedbackValue(line);
+    if (value !== null) return value;
   }
   return null;
 }

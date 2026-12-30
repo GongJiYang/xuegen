@@ -6,8 +6,10 @@ import type { FoldCardInfo } from "../../core/canvas/fold-view.js";
 import { useFinishState } from "../../core/canvas/finish-core.js";
 import { useFoldRecord } from "../../core/canvas/use-fold-record.js";
 import { NodeFrame } from "./canvas-node-frame.js";
+import { FoldFeedback } from "./canvas-fold-feedback.js";
 import { Markdown } from "./content.js";
 import { InlineMarkdown, InlineText } from "./inline-text.js";
+import { recordTextForDisplay } from "../../core/canvas/fold-view.js";
 
 export interface CanvasFoldNodeProps {
   canvasId: string;
@@ -21,6 +23,7 @@ export interface CanvasFoldNodeProps {
   onToggle?: ((open: boolean) => void) | undefined;
   onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
   onCheckFold?: ((key: string) => void) | undefined;
+  onNotify?: ((message: string) => void) | undefined;
 }
 
 function CanvasFoldNodeView({
@@ -35,6 +38,7 @@ function CanvasFoldNodeView({
   onToggle,
   onRetryFold,
   onCheckFold,
+  onNotify,
 }: CanvasFoldNodeProps): JSX.Element {
   const finish = useFinishState(canvasId, info.lessonKey);
   const record = useFoldRecord({
@@ -69,6 +73,16 @@ function CanvasFoldNodeView({
     (!missing && status !== null && status.pending);
   const failed = finish.phase === "failed";
   const readFailed = !missing && !failed && record.state === "error";
+  const feedbackReady =
+    !viewOnly &&
+    !far &&
+    !missing &&
+    status !== null &&
+    written &&
+    !writing &&
+    !failed &&
+    !readFailed &&
+    finish.phase !== "undoing";
   const retryFinish = (): void => {
     void onRetryFold?.(info.lessonKey);
   };
@@ -147,10 +161,19 @@ function CanvasFoldNodeView({
             )}
             {showRecord && typeof status.text === "string" && status.text !== "" && (
               <div className="bear-fold-record" ref={recordRef}>
-                <Markdown markdown={status.text} />
+                <Markdown markdown={recordTextForDisplay(status.text)} />
               </div>
             )}
           </div>
+        )}
+        {feedbackReady && status !== null && info.record !== null && (
+          <FoldFeedback
+            nodeId={node.id}
+            slug={info.slug}
+            record={info.record}
+            saved={status.feedback}
+            onNotify={onNotify}
+          />
         )}
         {!viewOnly && (
           <div className="bear-fold-foot">
@@ -197,7 +220,8 @@ export function foldNodePropsEqual(left: CanvasFoldNodeProps, right: CanvasFoldN
     left.viewOnly === right.viewOnly &&
     left.onToggle === right.onToggle &&
     left.onRetryFold === right.onRetryFold &&
-    left.onCheckFold === right.onCheckFold
+    left.onCheckFold === right.onCheckFold &&
+    left.onNotify === right.onNotify
   );
 }
 

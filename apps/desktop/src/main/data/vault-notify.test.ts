@@ -14,6 +14,7 @@ describe("writesVault", () => {
       "calendar.write",
       "cycle.accept",
       "course.afterDone",
+      "course.feedback",
       "course.finish",
       "course.unfinish",
       "shelf.done",

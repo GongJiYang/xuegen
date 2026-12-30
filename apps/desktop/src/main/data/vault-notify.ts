@@ -18,6 +18,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
   "course.afterDone",
   "course.compactApply",
   "course.end",
+  "course.feedback",
   "course.finish",
   "course.resume",
   "course.stop",

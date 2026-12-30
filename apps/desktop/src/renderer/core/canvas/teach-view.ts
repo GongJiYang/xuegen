@@ -42,6 +42,29 @@ export interface LessonCardMeta {
   lessonNextTarget: { material: string; section: string } | null;
 }
 
+export function fallbackLessonMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof lessonCardOf>>): LessonCardMeta {
+  return {
+    isNewest: true,
+    sectionDone: false,
+    sectionTitle: data.source.title,
+    total: data.card.total ?? data.card.n,
+    materialFile: null,
+    materialId: data.source.material,
+    sectionId: data.source.section,
+    pagesLabel: null,
+    materialKind: null,
+    tone: 1,
+    lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : null,
+    lessonId: null,
+    lessonLabel: null,
+    lessonLast: false,
+    lessonDone: false,
+    lessonMissing: [],
+    lessonNoBook: isLessonTarget(data.source.material, data.source.section, data.source.section),
+    lessonNextTarget: null,
+  };
+}
+
 export function materialSectionProgress(
   doc: CanvasDoc,
   materialNode: CanvasDocNode,

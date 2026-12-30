@@ -40,6 +40,7 @@ import { KEEP_RECORDS, addInternal, archiveStaging } from "./close/archive.mjs";
 import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
 import { endStaged, localTime } from "./close/end.mjs";
+import { cmdFeedback } from "./close/feedback.mjs";
 import { cmdFinish } from "./close/finish.mjs";
 import { cmdUnfinish } from "./close/unfinish.mjs";
 import { addedCompletedIds, checkSelfReport, isOwned, isSafeRelPath } from "./close/rules.mjs";
@@ -719,6 +720,7 @@ function usage() {
     "  node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]",
     "  node course-close.mjs end     <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--lesson <id>] [--json]",
     "  node course-close.mjs finish  <vault> <slug> --workspace <工作区> --lesson <课次> [--unanswered] [--left <没讲的小节>] [--today YYYY-MM-DD] [--time HH:MM] [--json]",
+    "  node course-close.mjs feedback <vault> <slug> --workspace <工作区> --record <YYYY-MM-DD-NN> --amount <偏少|刚好|偏多> --level <轻松|正好|吃力> [--json]",
     "  node course-close.mjs unfinish <vault> <slug> --workspace <工作区> --record <YYYY-MM-DD-NN> [--json]",
     "  node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]",
     "  node course-close.mjs recover <vault> --workspace <工作区> [--json]",
@@ -736,6 +738,8 @@ function usage() {
     "  --left 写「- 只学了一半：还没讲完 …」只算学了一半、不写「完成：」；",
     "  后台补写记录时「完成：…」「- 作答：没有，还没验证」「- 只学了一半：…」三行要原样留着。",
     "  stage --record <记录编号>（只配 close）：补写这条「小结待写」骨架，brief 对准它自己讲的那节。",
+    "  feedback 把「今天的量」和「难度」写成一行「- 反馈：量 … · 难度 …」写进这条记录，已有就换掉；",
+    "  内容没变不提交；提交记「收课」，unfinish 会一起退掉。",
     "  unfinish 按学习记录编号一次退掉「学完了」和后台补写（含新建页、日志、归档）；卡片页保留，别处改过就拒绝。",
   ].join("\n");
 }
@@ -761,6 +765,7 @@ async function main() {
   else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
   else if (command === "end") cmdEnd(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "finish") cmdFinish(rest[0], rest[1], flags.workspace, flags, json);
+  else if (command === "feedback") cmdFeedback(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "unfinish") cmdUnfinish(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "undo") cmdUndo(rest[0], rest[1], flags.workspace, json);
   else if (command === "recover") cmdRecover(rest[0], flags.workspace, json);

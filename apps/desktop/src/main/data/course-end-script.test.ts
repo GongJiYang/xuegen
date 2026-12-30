@@ -129,6 +129,7 @@ describe.skipIf(!hasJj)("course.finish / unfinish / recordStatus with real scrip
         left: null,
         summary: null,
         text: expect.stringContaining("完成：D10"),
+        feedback: null,
       },
     });
 
@@ -153,6 +154,7 @@ describe.skipIf(!hasJj)("course.finish / unfinish / recordStatus with real scrip
         left: null,
         summary: null,
         text: null,
+        feedback: null,
       },
     });
   });

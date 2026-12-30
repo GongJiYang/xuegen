@@ -35,6 +35,20 @@ export interface CourseUnfinishResult {
   keptCards: string[];
 }
 
+export interface CourseFeedback {
+  amount: string;
+  level: string;
+}
+
+export interface CourseFeedbackResult {
+  slug: string;
+  record: string;
+  amount: string;
+  level: string;
+  changed: boolean;
+  undoable: boolean;
+}
+
 export interface CourseRecordStatus {
   exists: boolean;
   pending: boolean;
@@ -43,6 +57,7 @@ export interface CourseRecordStatus {
   left: string | null;
   summary: CourseRecordSummary | null;
   text: string | null;
+  feedback: CourseFeedback | null;
 }
 
 export type CourseEndRequest =
@@ -50,7 +65,8 @@ export type CourseEndRequest =
   | { kind: "course.record"; slug: string; id: string }
   | { kind: "course.finish"; slug: string; lesson: string; today: string; unanswered: boolean; left?: string; partial?: true }
   | { kind: "course.unfinish"; slug: string; record: string }
-  | { kind: "course.recordStatus"; slug: string; record: string };
+  | { kind: "course.recordStatus"; slug: string; record: string }
+  | { kind: "course.feedback"; slug: string; record: string; amount: string; level: string };
 
 export interface CourseEndResponseMap {
   "course.end": CourseEndResult;
@@ -58,4 +74,5 @@ export interface CourseEndResponseMap {
   "course.finish": CourseFinishResult;
   "course.unfinish": CourseUnfinishResult;
   "course.recordStatus": CourseRecordStatus;
+  "course.feedback": CourseFeedbackResult;
 }

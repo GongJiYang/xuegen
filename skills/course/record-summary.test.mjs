@@ -242,6 +242,7 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
       left: null,
       summary: null,
       text: "完成：D1\n\n- 课次：D1（第 1 课）。14:05 点了学完了；小结和仍待验证由学根补写。",
+      feedback: null,
     });
     const written = await status("2026-11-07-02");
     assert.equal(written.exists, true);
@@ -259,6 +260,7 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
       left: "还没讲完 §5.2",
       summary: null,
       text: "- 课次：D2（第 2 课）。\n- 只学了一半：还没讲完 §5.2",
+      feedback: null,
     });
     const unanswered = await status("2026-11-07-04");
     assert.equal(unanswered.exists, true);
@@ -276,7 +278,26 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
       left: null,
       summary: null,
       text: null,
+      feedback: null,
     });
+  });
+});
+
+
+test("CLI --status：feedback 从记录里读，有没有都能分辨", async () => {
+  const pageText = page(
+    [
+      record("2026-11-07-01（收课：D1 · 讲完）", ["完成：D1", ...SUMMARY, "- 反馈：量 刚好 · 难度 吃力"]),
+      record("2026-11-07-02（收课：D2 · 讲完）", ["完成：D2", ...SUMMARY]),
+    ].join("\n\n"),
+  );
+  await withVault({ "wiki/courses/epp.md": pageText }, async (vault) => {
+    const status = async (id) => {
+      const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", id, "--status", "--json"]);
+      return JSON.parse(stdout);
+    };
+    assert.deepEqual((await status("2026-11-07-01")).feedback, { amount: "刚好", level: "吃力" });
+    assert.equal((await status("2026-11-07-02")).feedback, null);
   });
 });
 

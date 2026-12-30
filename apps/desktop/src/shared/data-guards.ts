@@ -292,6 +292,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "course.finish":
     case "course.unfinish":
     case "course.recordStatus":
+    case "course.feedback":
       return isCourseEndRequest(value);
     case "course.compactPreview":
     case "course.compactApply":

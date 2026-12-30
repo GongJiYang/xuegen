@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   doneLine,
+  feedbackLine,
+  feedbackOfLines,
+  feedbackValue,
   halfLearnedLine,
   halfLearnedValue,
   halfLearnedValueOf,
@@ -40,4 +43,13 @@ test("record-lines：从标题括号或课次行认课次，认不出时取第�
     "第4讲",
   );
   assert.equal(lessonOfRecordBlock({ heading: "### 2026-12-29-01（下课：D99 · 小结待写）", body: [] }, known), "D99");
+});
+
+test("record-lines：反馈行的写法与识别", () => {
+  assert.equal(feedbackLine("刚好", "吃力"), "- 反馈：量 刚好 · 难度 吃力");
+  assert.deepEqual(feedbackValue("- 反馈：量 刚好 · 难度 吃力"), { amount: "刚好", level: "吃力" });
+  assert.deepEqual(feedbackValue("反馈: 量 偏少 · 难度 轻松"), { amount: "偏少", level: "轻松" });
+  assert.equal(feedbackValue("- 反馈：量 刚好"), null);
+  assert.deepEqual(feedbackOfLines(["- 课次：D10", "- 反馈：量 偏多 · 难度 正好"]), { amount: "偏多", level: "正好" });
+  assert.equal(feedbackOfLines(["- 课次：D10"]), null);
 });

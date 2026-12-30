@@ -49,6 +49,7 @@ function status(over: Partial<CourseRecordStatus> = {}): CourseRecordStatus {
       next: "先答这三道",
     },
     text: "完成：D10",
+    feedback: null,
     ...over,
   };
 }
