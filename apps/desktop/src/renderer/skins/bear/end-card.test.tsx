@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setTodayOverride } from "../../core/today.js";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChatMessage } from "@shared/protocol.js";
@@ -155,6 +156,9 @@ beforeEach(() => {
   vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: null });
 });
 
+beforeEach(() => setTodayOverride("2026-12-14"));
+afterEach(() => setTodayOverride(null));
+
 describe("EndCard", () => {
   it("draws the title and the three ✓ rows once the end result is known", () => {
     rememberEnd(RESULT.heading, RESULT, "09:05");
@@ -235,6 +239,12 @@ describe("EndCard", () => {
     const { container } = draw([CARD, answer()], vi.fn(), undefined, true);
     const row = container.querySelector(".bear-end-row:last-of-type");
     expect(row?.textContent).toBe(`◌ ${endStrings.working}`);
+  });
+
+  it("隔天再看，下课卡上没有「撤销下课」（撤销只退最近一次）", () => {
+    setTodayOverride("2026-12-15");
+    draw([CARD, answer()]);
+    expect(screen.queryByRole("button", { name: endStrings.undo })).toBeNull();
   });
 
   it("sends 撤销下课 with the undo-close marker", async () => {

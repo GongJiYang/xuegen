@@ -66,6 +66,7 @@ export function lessonActions(
   next: string | null = null,
   busy = false,
   lessonDone = false,
+  earlierDay = false,
 ): LessonAction[] {
   if (isCanvasCardsSession(messages)) return [];
   if (!activeCourse) return [];
@@ -91,13 +92,13 @@ export function lessonActions(
     const ahead: LessonAction[] = next === null || wrap.phase !== "done" ? [] : [aheadAction(next, activeCourse)];
     return [
       ...ahead,
-      {
+      ...(earlierDay ? [] : [{
         label: closeAction === "close-finish" ? endStrings.undo : strings.lesson.undoClose,
         hint: strings.lesson.undoCloseHint,
         text: withActionMarker(strings.lesson.undoClosePrompt, "undo-close"),
         options: [],
-        onEndCard: true,
-      },
+        onEndCard: true as const,
+      }]),
       ...(wrap.phase === "waiting" ? [] : [cards]),
     ];
   }

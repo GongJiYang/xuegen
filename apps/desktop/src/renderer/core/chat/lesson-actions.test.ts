@@ -102,6 +102,12 @@ describe("lessonActions", () => {
     expect(actions[0]?.onEndCard).toBe(true);
   });
 
+  it("以前日子的对话里没有撤销，其余照旧", () => {
+    const messages: ChatMessage[] = [user(withActionMarker("今天学到这里", "close")), ...answered];
+    const labels = lessonActions("ctm", messages, null, false, true, true).map((action) => action.label);
+    expect(labels).toEqual([strings.lesson.cards]);
+  });
+
   it("sends 撤销 through course_close undo, not the old 「抵消」 step", () => {
     const messages: ChatMessage[] = [user(END), ...answered];
     const body = splitActionMarker(lessonActions("ctm", messages)[0]?.text ?? "").body;

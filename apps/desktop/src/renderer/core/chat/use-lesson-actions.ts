@@ -12,6 +12,7 @@ import { withActionMarker } from "./action-marker.js";
 import { endStrings } from "./end-strings.js";
 import { clockTime, rememberEnd } from "./end-results.js";
 import { now, todayKey } from "../today.js";
+import { isOldSession } from "../board/session-freshness.js";
 import * as client from "../client.js";
 import type { ChatController } from "./useChat.js";
 
@@ -60,7 +61,7 @@ export function useLessonActions(
         });
     };
 
-    const list = lessonActions(activeCourse, controller.messages, compact.next, controller.streaming, compact.lessonDone === true).map((action) => ({
+    const list = lessonActions(activeCourse, controller.messages, compact.next, controller.streaming, compact.lessonDone === true, isOldSession(controller.sessionFile, todayKey(), now().getTimezoneOffset())).map((action) => ({
       label: action.label,
       hint: action.hint,
       run: action.end === true ? end : () => controller.send(action.text),

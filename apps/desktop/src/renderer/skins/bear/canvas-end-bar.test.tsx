@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setTodayOverride } from "../../core/today.js";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import type { CourseEndResult } from "@shared/course-end.js";
@@ -262,6 +263,9 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+beforeEach(() => setTodayOverride("2026-12-14"));
+afterEach(() => setTodayOverride(null));
 
 describe("下课卡的一行（不分宽窄）", () => {
   it("在写时只有一行，没有量 / 难度；等你点头时一行写着等你点头", () => {

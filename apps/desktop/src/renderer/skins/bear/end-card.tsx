@@ -15,6 +15,7 @@ import { endingMaxHeight } from "../../core/lesson-canvas/ending-height.js";
 import { closeFinishOrdinal, endSeenKey, hasSeenEnd, markEndSeen } from "../../core/chat/end-seen.js";
 import { NextLessonContext } from "../../core/course-compact/next-lesson-context.js";
 import { strings } from "../../core/strings.js";
+import { todayKey } from "../../core/today.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { CanvasEndBarContext, CanvasEndContext } from "./canvas-end-context.js";
 import { EndCardContent } from "./end-card-content.js";
@@ -76,6 +77,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   const report = inCanvas && view.phase === "done" && view.report !== null ? view.report : null;
   const slug = splitActionMarker(message.markdown).slug;
   const recordId = recordIdOf(endPromptFields(body)?.heading ?? null);
+  const canUndo = recordId === null || recordId.slice(0, 10) >= todayKey();
   const refresh = completedAnswerRounds(messages, found === -1 ? messages.length : found);
   const summary = useEndSummary(slug, recordId, view.phase === "done", refresh);
   const barSetOpen = endBar?.setOpen;
@@ -158,9 +160,9 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
           >
             {statusText(view.phase, summary)}
           </span>
-          <button type="button" className="bear-btn bear-btn-ghost" disabled={disabled} onClick={undo}>
+          {canUndo && <button type="button" className="bear-btn bear-btn-ghost" disabled={disabled} onClick={undo}>
             {endStrings.undo}
-          </button>
+          </button>}
           {!open && aheadLesson !== null && (
             <button
               type="button"
@@ -205,9 +207,9 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
       <header>
         <b>{endStrings.title(view.lesson)}</b>
         <span className="bear-ri-grow" />
-        <button type="button" className="bear-btn bear-btn-ghost" disabled={disabled} onClick={undo}>
+        {canUndo && <button type="button" className="bear-btn bear-btn-ghost" disabled={disabled} onClick={undo}>
           {endStrings.undo}
-        </button>
+        </button>}
       </header>
       {content}
     </section>
