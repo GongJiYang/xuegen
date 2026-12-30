@@ -14,6 +14,7 @@ import { CANVAS_PAGE_SCALE_MIN, fitAll, type CanvasView } from "../../core/lesso
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
 import { viewportSize } from "./canvas-view-parts.js";
+import { undoToastStep } from "./canvas-page-undo.js";
 
 const MOVE_TRANSITION_MS = 220;
 const VIEW_PAD = 40;
@@ -51,7 +52,8 @@ export interface CanvasPageStackActions {
 
 export function useCanvasPageStackActions({
   doc,
-  apply,
+  applyStep,
+  undoStep,
   sizes,
   showToast,
   clearToast,
@@ -60,7 +62,8 @@ export function useCanvasPageStackActions({
   viewportRef,
 }: {
   doc: CanvasDoc;
-  apply: CanvasDocStore["apply"];
+  applyStep: CanvasDocStore["applyStep"];
+  undoStep: CanvasDocStore["undoStep"];
   sizes: ReadonlyMap<string, CanvasSize>;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
@@ -130,25 +133,18 @@ export function useCanvasPageStackActions({
       const patch: CanvasPatch = {
         setNodes: applied.map((move) => ({ id: move.id, x: move.to.x, y: move.to.y })),
       };
-      apply(patch);
+      const stepId = applyStep(patch, "tidy");
       showToast(message, () => {
-        const current = docRef.current;
-        const restore = applied.flatMap((move) => {
-          const node = current.nodes.find((entry) => entry.id === move.id);
-          if (node === undefined) return [];
-          if (node.x !== move.to.x || node.y !== move.to.y) return [];
-          return [{ id: move.id, x: move.from.x, y: move.from.y }];
+        undoToastStep({
+          undoStep,
+          stepId,
+          showToast,
+          clearToast,
+          markMoving,
         });
-        if (restore.length === 0) {
-          clearToast();
-          return;
-        }
-        markMoving(restore.map((move) => move.id));
-        apply({ setNodes: restore });
-        clearToast();
       });
     },
-    [apply, clearToast, markMoving, showToast],
+    [applyStep, undoStep, clearToast, markMoving, showToast],
   );
 
   const expandStack = useCallback(

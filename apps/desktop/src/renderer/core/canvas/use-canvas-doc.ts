@@ -13,6 +13,8 @@ import {
   replayPatches,
 } from "./patch-queue.js";
 import { armSession, type Session } from "./canvas-doc-session.js";
+import { useCanvasUndo, type UndoOutcome } from "./use-canvas-undo.js";
+import type { StepKind } from "./undo-step.js";
 
 export type CanvasDocStatus = "idle" | "loading" | "ready" | "missing" | "error";
 
@@ -21,6 +23,9 @@ export interface CanvasDocStore {
   doc: CanvasDoc | null;
   error: string | null;
   apply(patch: CanvasPatch): void;
+  applyStep(patch: CanvasPatch, kind: StepKind): string | null;
+  undoStep(id?: string | undefined): UndoOutcome | null;
+  redoStep(): UndoOutcome | null;
   retry(): void;
   flush(): void;
   reload(): Promise<CanvasDoc | null>;
@@ -174,21 +179,21 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     [pump],
   );
 
-  const apply = useCallback(
-    (patch: CanvasPatch): void => {
+  const applyPatch = useCallback(
+    (patch: CanvasPatch): { changed: boolean; doc: CanvasDoc | null } => {
       const session = sessionRef.current;
-      if (session === null) return;
+      if (session === null) return { changed: false, doc: docRef.current };
       const current = docRef.current;
       if (current === null) {
         session.pending.push(patch);
-        return;
+        return { changed: false, doc: null };
       }
       const result = applyCanvasPatch(current, patch, realNowIso());
       if (!result.ok) {
         setError(result.reason);
-        return;
+        return { changed: false, doc: current };
       }
-      if (!result.changed) return;
+      if (!result.changed) return { changed: false, doc: current };
       docRef.current = result.doc;
       setDoc(result.doc);
       setError(null);
@@ -197,11 +202,17 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       session.waiting = enqueuePatch(session.waiting, patch);
       if (session.failed || kind !== "text") session.forceHead = true;
       session.failed = false;
-      if (session.inFlight !== null) return;
-      armSession(session, pump, session.forceHead);
+      if (session.inFlight === null) armSession(session, pump, session.forceHead);
+      return { changed: true, doc: result.doc };
     },
     [pump],
   );
+
+  const apply = useCallback((patch: CanvasPatch): void => {
+    applyPatch(patch);
+  }, [applyPatch]);
+
+  const { applyStep, undoStep, redoStep } = useCanvasUndo({ canvasId: id, docRef, applyPatch });
 
   const retry = useCallback((): void => {
     const session = sessionRef.current;
@@ -303,5 +314,5 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     return () => window.removeEventListener("pagehide", onPageHide);
   }, [flushSession]);
 
-  return { status, doc, error, apply, retry, flush, reload };
+  return { status, doc, error, apply, applyStep, undoStep, redoStep, retry, flush, reload };
 }

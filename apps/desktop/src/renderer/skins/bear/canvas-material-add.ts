@@ -7,9 +7,11 @@ import {
   type DragEvent as ReactDragEvent,
   type RefObject,
 } from "react";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import { MATERIAL_HEIGHT_MAX, MATERIAL_WIDTH, type MaterialSource } from "@shared/material.js";
 import * as client from "../../core/client.js";
+import { recordAddedNode } from "../../core/canvas/undo-store.js";
 import { placeMaterialPoints, type PlacementRect } from "../../core/canvas/material-placement.js";
 import { placeholderTitleOf } from "../../core/canvas/material-view.js";
 import { reveal, toWorld, type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
@@ -79,7 +81,7 @@ export function useCanvasMaterialAdd({
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
   setView: (view: CanvasView) => void;
-  reload: () => void;
+  reload: () => Promise<CanvasDoc | null>;
   obstacles: readonly PlacementRect[];
   visibleInsets: CanvasInsets;
   viewOnly?: boolean | undefined;
@@ -147,12 +149,15 @@ export function useCanvasMaterialAdd({
             else if (aliveRef.current) setPlaceholders((current) => current.filter((entry) => entry.key !== key));
             return { ok: false as const, error: result.error };
           }
-          if (aliveRef.current) {
-            setPlaceholders((current) => current.filter((entry) => entry.key !== key));
-            if (revealOnSuccess) revealPoint(point);
-            reload();
-          }
-          return { ok: true as const, nodeId: result.data.nodeId };
+          const nodeId = result.data.nodeId;
+          const record = (): { ok: true; nodeId: string } => {
+            if (result.data.reused !== true) recordAddedNode(canvasId, nodeId);
+            return { ok: true as const, nodeId };
+          };
+          if (!aliveRef.current) return record();
+          setPlaceholders((current) => current.filter((entry) => entry.key !== key));
+          if (revealOnSuccess) revealPoint(point);
+          return reload().then(record);
         })
         .catch((reason: unknown) => {
           const error = reasonOf(reason);

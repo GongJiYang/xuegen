@@ -101,7 +101,7 @@ function shortcutTarget(event: KeyboardEvent): ShortcutEntry | null {
   return visible[visible.length - 1] ?? null;
 }
 
-const SHORTCUT_BLOCKERS =
+export const SHORTCUT_BLOCKERS =
   "[role='dialog'], dialog[open], [role='menu'], [role='listbox'], .bear-dlg, .bear-menu, .bear-pop, .bear-slash";
 
 export function isViewModeShortcut(

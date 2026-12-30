@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { getGradeEntries, subscribeGrade } from "../../core/canvas/grade-store.js";
 
-export function useCanvasPageGradeReload(reload: () => void): void {
+export function useCanvasPageGradeReload(reload: () => Promise<CanvasDoc | null>): void {
   const reloadRef = useRef(reload);
   useEffect(() => {
     reloadRef.current = reload;

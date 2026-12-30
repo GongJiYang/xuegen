@@ -73,7 +73,7 @@ export function useCanvasPageAsk({
   live: LiveView;
   viewportRef: RefObject<HTMLDivElement | null>;
   setView: (view: CanvasView) => void;
-  reload: () => void;
+  reload: () => Promise<CanvasDoc | null>;
   selected: string | null;
   setSelected: (id: string | null) => void;
   learningId: string | null;

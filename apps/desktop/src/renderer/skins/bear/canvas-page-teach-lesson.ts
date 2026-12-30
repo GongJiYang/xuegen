@@ -41,7 +41,7 @@ export function useTeachLessonActions({
   farRef: RefObject<boolean>;
   trackTyping: (key: string, afterPan?: boolean) => () => void;
   apply: (patch: CanvasPatch) => void;
-  reload: () => void;
+  reload: () => Promise<CanvasDoc | null>;
   showToast: (message: string) => void;
 }): {
   startLessonSection: (
