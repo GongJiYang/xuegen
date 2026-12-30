@@ -6,7 +6,7 @@ import {
   type CanvasLessonEntry,
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
-import { isFoldNode } from "@shared/canvas-fold.js";
+import { buildFoldNode, isFoldNode } from "@shared/canvas-fold.js";
 import {
   assignAndFinish,
   checkFinish,
@@ -509,6 +509,71 @@ describe("finish-store", () => {
     });
     await checkFinish("b", key, envWritten.deps);
     expect(getFinishState("b", key)).toEqual({ phase: "written", error: null });
+  });
+
+  it("checkFinish：记录不在了，去掉 finish 也去掉收起来的卡", async () => {
+    const key = "epp/D10";
+    const finish = { record: "2026-12-14-01", at: "2026-12-14T10:00:00.000Z", undoable: true };
+    const fold = buildFoldNode({
+      id: "fold-1",
+      lesson: key,
+      topic: "课",
+      open: false,
+      at: "2026-12-14T10:00:00.000Z",
+      x: 0,
+      y: 0,
+    });
+    const env = fakeEnv({
+      docs: { a: docOf({ [key]: entryOf(key, { finish }) }, [fold]) },
+      recordStatus: async () => ({ ok: true, exists: false, pending: false }),
+    });
+    await checkFinish("a", key, env.deps);
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish).toBeUndefined();
+    expect(env.docs.get("a")?.nodes.some((node) => isFoldNode(node))).toBe(false);
+    expect(env.patches.at(-1)?.removeNodes).toEqual([fold.id]);
+  });
+
+  it("checkFinish：记录不在了，算进某一节的 free 和 learning 退回去", async () => {
+    const key = "epp/D10";
+    const free = { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-14T09:00:00.000Z" };
+    const previous = entryOf(key, {
+      sections: [{ material: "m1", section: "s2", label: "§5.2 乙" }],
+    });
+    const fold = buildFoldNode({
+      id: "fold-1",
+      lesson: key,
+      topic: "课",
+      open: false,
+      at: "2026-12-14T10:00:00.000Z",
+      x: 0,
+      y: 0,
+    });
+    const doc = docOf(
+      {
+        "epp/D8": entryOf("epp/D8"),
+        [key]: entryOf(key, {
+          finish: {
+            record: "2026-12-14-01",
+            at: "2026-12-14T10:00:00.000Z",
+            undoable: true,
+            from: free,
+            assign: { learning: "epp/D8", previous, cards: [] },
+          },
+        }),
+      },
+      [fold],
+    );
+    doc.xuegen.learning = key;
+    const env = fakeEnv({
+      docs: { a: doc },
+      recordStatus: async () => ({ ok: true, exists: false, pending: false }),
+    });
+    await checkFinish("a", key, env.deps);
+    expect(env.calls).toContain("unassignSection");
+    expect(env.docs.get("a")?.xuegen.free).toEqual(free);
+    expect(env.docs.get("a")?.xuegen.learning).toBe("epp/D8");
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]).toEqual(previous);
+    expect(env.docs.get("a")?.nodes.some((node) => isFoldNode(node))).toBe(false);
   });
 
   it("checkFinish：同时查两次只查一次", async () => {

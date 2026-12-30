@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasLessonFinish } from "@shared/canvas-doc.js";
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
 import { foldPatchForFinish, removeFoldPatch } from "@shared/canvas-fold.js";
 import {
@@ -102,11 +102,10 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
   const finish = doc.xuegen.lessons?.[key]?.finish;
   const record = finish?.record;
   if (record === undefined) return;
-  const from = finish?.from;
   const again = getFinishState(canvasId, key);
   if (again.phase !== "writing" && again.phase !== "written" && again.phase !== "failed") return;
   setPhase(sk, "undoing", null, current.phase === "failed");
-  const { slug, lesson } = partsOf(key);
+  const { slug } = partsOf(key);
   let stop: BackgroundReply;
   try {
     stop = await deps.background({ canvasId, key, record, action: "stop" });
@@ -120,32 +119,7 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
     undone = { ok: false, error: reasonOf(error) };
   }
   if (undone.ok) {
-    const assign = finish?.assign;
-    if (from !== undefined && deps.unassignSection !== undefined && assign !== undefined) {
-      const result = await deps.unassignSection({
-        canvasId,
-        course: slug,
-        lesson,
-        from,
-        learning: assign.learning,
-        previous: assign.previous,
-        cards: assign.cards,
-      });
-      if (!result.ok) deps.notify(result.error);
-    } else {
-      await patchQuietly(
-        canvasId,
-        key,
-        (entry) => {
-          if (entry.finish === undefined) return entry;
-          const next = { ...entry };
-          delete next.finish;
-          return next;
-        },
-        deps,
-        (currentDoc) => removeFoldPatch(currentDoc, key),
-      );
-    }
+    await clearFinishOnCanvas(canvasId, key, finish, deps);
     setPhase(sk, "none", null);
     return;
   }
@@ -156,6 +130,42 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
   }
   setPhase(sk, "failed", "已停下");
   await patchQuietly(canvasId, key, errorMessageChange("已停下"), deps);
+}
+
+async function clearFinishOnCanvas(
+  canvasId: string,
+  key: string,
+  finish: CanvasLessonFinish | undefined,
+  deps: FinishDeps,
+): Promise<void> {
+  const { slug, lesson } = partsOf(key);
+  const from = finish?.from;
+  const assign = finish?.assign;
+  if (from !== undefined && deps.unassignSection !== undefined && assign !== undefined) {
+    const result = await deps.unassignSection({
+      canvasId,
+      course: slug,
+      lesson,
+      from,
+      learning: assign.learning,
+      previous: assign.previous,
+      cards: assign.cards,
+    });
+    if (!result.ok) deps.notify(result.error);
+    return;
+  }
+  await patchQuietly(
+    canvasId,
+    key,
+    (entry) => {
+      if (entry.finish === undefined) return entry;
+      const next = { ...entry };
+      delete next.finish;
+      return next;
+    },
+    deps,
+    (currentDoc) => removeFoldPatch(currentDoc, key),
+  );
 }
 
 async function runCheck(canvasId: string, key: string, deps: FinishDeps): Promise<void> {
@@ -179,12 +189,7 @@ async function runCheck(canvasId: string, key: string, deps: FinishDeps): Promis
   }
   if (!status.ok) return;
   if (!status.exists) {
-    await patchQuietly(canvasId, key, (entry) => {
-      if (entry.finish === undefined) return entry;
-      const next = { ...entry };
-      delete next.finish;
-      return next;
-    }, deps);
+    await clearFinishOnCanvas(canvasId, key, finish, deps);
     return;
   }
   if (!status.pending) {
