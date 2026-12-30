@@ -155,13 +155,23 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
   const headerRoute = course === undefined || studyRoute === null ? null : studyRoute.routeOf(course.slug);
   const continueLesson = headerRoute?.kind === "canvas" ? headerRoute.lessonId : (course?.next?.id ?? null);
   const continueLabel =
-    headerRoute?.kind === "canvas"
-      ? headerRoute.studying
-        ? studyRouteStrings.subjectContinueAgain(headerRoute.lessonId)
-        : studyRouteStrings.subjectContinue(headerRoute.lessonId)
-      : continueLesson === null
-        ? null
-        : `${subjectStrings.continue} ${continueLesson} →`;
+    headerRoute?.kind === "open"
+      ? studyRouteStrings.open
+      : headerRoute?.kind === "canvas"
+        ? headerRoute.studying
+          ? studyRouteStrings.subjectContinueAgain(headerRoute.lessonId)
+          : studyRouteStrings.subjectContinue(headerRoute.lessonId)
+        : headerRoute?.kind === "old" && headerRoute.opened
+          ? `接着上完 ${headerRoute.lessonId ?? ""} →`
+          : continueLesson === null
+            ? null
+            : `${subjectStrings.continue} ${continueLesson} →`;
+  const continueLink =
+    course === undefined || continueLabel === null ? null : (
+      <button type="button" className="bear-link bear-link--md bear-sp-continue" onClick={() => props.onContinue(course.slug)}>
+        {continueLabel}
+      </button>
+    );
   const glossary = domain?.glossary ?? null;
   const suggestions =
     glossary === null || glossary === "failed" ? [] : askSuggestions(glossaryTerms(glossary));
@@ -255,15 +265,12 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
         <header className="bear-sp-head">
           <b>{props.title}</b>
           {course !== undefined && <span className="bear-sp-sub">{course.title}</span>}
-          {course !== undefined && continueLesson !== null && continueLabel !== null && (
-            <button type="button" className="bear-link bear-link--md bear-sp-continue" onClick={() => props.onContinue(course.slug)}>
-              {continueLabel}
-            </button>
-          )}
+          {headerRoute?.kind !== "open" && continueLink}
           <SubjectCanvasAction
             subjectId={props.subjectId}
             onOpenCanvas={props.onOpenCanvas}
             onCanvasPlaced={props.onCanvasPlaced}
+            openLink={headerRoute?.kind === "open" ? continueLink : null}
           />
         </header>
         <nav className="bear-tabs bear-sp-tabs" aria-label={props.title}>

@@ -14,6 +14,7 @@ import type { QuestionState } from "../../core/exercise/answer-state.js";
 import type { ChatMessage } from "@shared/protocol.js";
 import { structureFixture } from "../../core/structure/structure-fixture.js";
 import { structureStrings } from "../../core/structure/strings.js";
+import { lessonCanvasEntry } from "../../core/lesson-views/registry.js";
 import { TermIndexContext } from "../../core/terms/context.js";
 import { termStrings } from "../../core/terms/strings.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
@@ -21,7 +22,12 @@ import type { TermIndex } from "../../core/terms/term-index.js";
 const structureMock = vi.hoisted(() => ({ useStructure: vi.fn() }));
 vi.mock("../../core/structure/use-structure.js", () => ({ useStructure: structureMock.useStructure }));
 
+beforeEach(() => {
+  lessonCanvasEntry.on = true;
+});
+
 afterEach(() => {
+  lessonCanvasEntry.on = false;
   cleanup();
   window.localStorage.clear();
   vi.unstubAllGlobals();

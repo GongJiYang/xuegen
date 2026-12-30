@@ -1,7 +1,8 @@
 import { Fragment, StrictMode, useContext, useEffect, type ReactNode } from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildFoldNode } from "@shared/canvas-fold.js";
 import {
   applyCanvasPatch,
   emptyCanvasDoc,
@@ -635,19 +636,13 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
   it.each([
     ["没有对应的科目", { domains: [{ id: "other", title: "别的科" }], courseToday: {} }, "开课 →", "now"],
     ["课程停用", { domains: DOMAINS, courseToday: {} }, "开课 →", "now"],
-    ["没有排期", { domains: DOMAINS, courseToday: {} }, "开课 →", "now"],
-    ["这一节已经学完", { domains: DOMAINS, courseToday: {} }, "回到这节课 →", "done"],
-    ["今天已在旧的上课里开过", { domains: DOMAINS, courseToday: {} }, "开课 →", "now"],
+    ["今天已在旧的上课里开过", { domains: DOMAINS, courseToday: {} }, "接着上完 →", "now"],
   ])("照旧走旧路：%s，文字和动作都照旧", async (_name, input, label, mark) => {
     const domains = input.domains as typeof DOMAINS;
     const todayCourse =
       _name === "课程停用"
         ? courseToday("math", "离散数学", "D9", { archived: true })
-        : _name === "没有排期"
-          ? courseToday("math", "离散数学", "D9", { hasSchedule: false })
-          : _name === "这一节已经学完"
-            ? courseToday("math", "离散数学", "D9", { doneLessons: ["D9"], defaultLesson: lesson("D9", { done: true }) })
-            : courseToday("math", "离散数学", "D9");
+        : courseToday("math", "离散数学", "D9");
     const courseTodayMap = _name === "没有对应的科目" ? { math: todayCourse } : { math: todayCourse };
     const opened =
       _name === "今天已在旧的上课里开过"
@@ -684,6 +679,383 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     await userEvent.click(button);
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(studyCalls()).toHaveLength(0);
+  });
+
+  it("学完的一节在画布上学的：写「看这节 →」，点了打开画布、不发 startLesson、移到收起来的卡", async () => {
+    const doneCourse = courseToday("math", "离散数学", "D9", {
+      doneLessons: ["D9"],
+      defaultLesson: lesson("D9", { done: true }),
+    });
+    listItems = [homeItem("discrete-math", { finished: ["math/D9"] })];
+    const fold = buildFoldNode({
+      id: "fold-1",
+      lesson: "math/D9",
+      topic: "D9 主题",
+      open: false,
+      at: NOW,
+      x: 480,
+      y: 2000,
+    });
+    docs.set("home-discrete-math", {
+      ...makeDoc("discrete-math", [materialNode(), fold]),
+      xuegen: {
+        ...makeDoc("discrete-math").xuegen,
+        lessons: {
+          "math/D9": {
+            ...entry("D9", []),
+            finish: { record: "2026-12-29-01", at: NOW, undoable: true },
+          },
+        },
+      },
+    });
+    window.localStorage.setItem("xuegen.canvas.view.home-discrete-math", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    subjectToday = [doneCourse];
+    const onAction = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: doneCourse } },
+          },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ControlCard {...cardProps([row({ slug: "math", lessonId: "D9", mark: "done", button: "回到这节课 →" })], onAction)} />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "看这节 →" }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    await waitFor(() =>
+      expect(JSON.parse(window.localStorage.getItem("xuegen.canvas.view.home-discrete-math") ?? "null").y).toBeLessThan(0),
+    );
+    expect(studyCalls()).toHaveLength(0);
+    expect(teachNextCalls()).toHaveLength(0);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("学完的一节在画布上已展开或没有折卡时：停在最后一张讲解卡，不发 startLesson", async () => {
+    const doneCourse = courseToday("math", "离散数学", "D9", {
+      doneLessons: ["D9"],
+      defaultLesson: lesson("D9", { done: true }),
+    });
+    listItems = [homeItem("discrete-math", { finished: ["math/D9"] })];
+    const openFold = buildFoldNode({
+      id: "fold-1",
+      lesson: "math/D9",
+      topic: "D9 主题",
+      open: true,
+      at: NOW,
+      x: 0,
+      y: 0,
+    });
+    const card = lessonCard("c1", { n: 1, total: 1, at: NOW, x: 480, y: 2000 });
+    docs.set("home-discrete-math", {
+      ...makeDoc("discrete-math", [materialNode(), openFold, card]),
+      xuegen: {
+        ...makeDoc("discrete-math").xuegen,
+        lessons: {
+          "math/D9": {
+            ...entry("D9", []),
+            finish: { record: "2026-12-29-01", at: NOW, undoable: true },
+          },
+        },
+      },
+    });
+    window.localStorage.setItem("xuegen.canvas.view.home-discrete-math", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    subjectToday = [doneCourse];
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: doneCourse } },
+          },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ControlCard {...cardProps([row({ slug: "math", lessonId: "D9", mark: "done", button: "回到这节课 →" })])} />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "看这节 →" }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    await waitFor(() =>
+      expect(JSON.parse(window.localStorage.getItem("xuegen.canvas.view.home-discrete-math") ?? "null").y).toBeLessThan(0),
+    );
+    expect(studyCalls()).toHaveLength(0);
+    expect(teachNextCalls()).toHaveLength(0);
+  });
+
+  it("学完的一节在旧对话里上的：写「看这节 →」，点了打开那次对话并切到会话页", async () => {
+    const doneCourse = courseToday("math", "离散数学", "D9", {
+      doneLessons: ["D9"],
+      defaultLesson: lesson("D9", { done: true }),
+    });
+    subjectToday = [doneCourse];
+    const onPick = vi.fn();
+    const onAction = vi.fn();
+    render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: doneCourse } },
+          },
+          sessions: {
+            ...baseProps().sessions,
+            groups: [
+              {
+                date: TODAY,
+                label: "今天",
+                rows: [
+                  {
+                    file: "/sessions/d9.jsonl",
+                    time: "09:00",
+                    kind: "course",
+                    slug: "math",
+                    tag: "离散",
+                    title: "D9 归纳法",
+                    question: null,
+                    count: 2,
+                    current: false,
+                  },
+                ],
+              },
+            ],
+            onPick,
+          },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ControlCard {...cardProps([row({ slug: "math", lessonId: "D9", mark: "done", button: "回到这节课 →" })], onAction)} />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "看这节 →" }));
+    await waitFor(() => expect(onPick).toHaveBeenCalledWith("/sessions/d9.jsonl"));
+    await waitFor(() => expect(window.localStorage.getItem("xuegen.nav.page")).toBe("session"));
+    expect(studyCalls()).toHaveLength(0);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("学完的一节两处都没有：不显示按钮", async () => {
+    const doneCourse = courseToday("math", "离散数学", "D9", {
+      doneLessons: ["D9"],
+      defaultLesson: lesson("D9", { done: true }),
+    });
+    subjectToday = [doneCourse];
+    const onAction = vi.fn();
+    render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: doneCourse } },
+          },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ControlCard {...cardProps([row({ slug: "math", lessonId: "D9", mark: "done", button: "回到这节课 →" })], onAction)} />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    await screen.findByText("离散 D9 · §5.4");
+    expect(screen.queryByRole("button", { name: "看这节 →" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "回到这节课 →" })).toBeNull();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("总控里没排期的课写「打开画布 →」，点了打开画布、不发消息、不开旧对话", async () => {
+    const onOpenCourse = vi.fn();
+    const onAction = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: {
+              ...baseProps().panels.today,
+              courseToday: { math: courseToday("math", "离散数学", "D9", { hasSchedule: false }) },
+            },
+          },
+          sessions: { ...baseProps().sessions, onOpenCourse },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ControlCard {...cardProps([row({ slug: "math", lessonId: "D9" })], onAction)} />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    const button = await screen.findByRole("button", { name: "打开画布 →" });
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" })),
+    );
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(onOpenCourse).not.toHaveBeenCalled();
+    expect(studyCalls()).toHaveLength(0);
+    expect(clientMock.send.mock.calls.some((call: unknown[]) => (call[0] as { type: string }).type === "canvas-teach")).toBe(false);
+  });
+
+  it("计划本里没排期的课写「打开画布 →」，点了打开画布，不走旧的 onStudy", async () => {
+    const panels = baseProps().panels;
+    const onStudy = vi.fn();
+    const onOpenCourse = vi.fn();
+    render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...panels,
+            today: {
+              ...panels.today,
+              courseToday: { math: courseToday("math", "离散数学", "D9", { hasSchedule: false }) },
+            },
+            progress: {
+              ...panels.progress,
+              courses: { status: "ready", value: [courseSummary("math", "离散数学")] },
+              startedToday: {},
+              onStudy,
+            },
+          },
+          sessions: { ...baseProps().sessions, onOpenCourse },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ProgressPanel
+                {...panels.progress}
+                tool="progress"
+                courses={{ status: "ready", value: [courseSummary("math", "离散数学")] }}
+                startedToday={{}}
+                onStudy={onStudy}
+                overview={{ status: "loading" }}
+                groups={null}
+              />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    const button = await screen.findByRole("button", { name: "打开画布 →" });
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" })),
+    );
+    expect(onStudy).not.toHaveBeenCalled();
+    expect(onOpenCourse).not.toHaveBeenCalled();
+    expect(studyCalls()).toHaveLength(0);
+  });
+
+  it("科目资料里没排期的课写「打开画布 →」，点了打开画布", async () => {
+    listItems = [homeItem("discrete-math")];
+    docs.set("home-discrete-math", makeDoc("discrete-math", [materialNode()]));
+    subjectToday = [courseToday("math", "离散数学", "D8", { hasSchedule: false })];
+    subjectOutline = outline([
+      {
+        slug: "math",
+        title: "离散数学",
+        book: null,
+        lessons: [outlineLesson("D8")],
+        overview: null,
+        skips: [],
+      },
+    ]);
+    const onOpenCourse = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: subjectToday[0]! } },
+          },
+          sessions: { ...baseProps().sessions, onOpenCourse },
+          planbook: <Sink domains={DOMAINS} />,
+        })}
+      />,
+    );
+    window.localStorage.setItem("xuegen.nav.page", "session");
+    await userEvent.click(screen.getByTitle("离散数学"));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    await userEvent.click(await screen.findByRole("button", { name: "科目资料" }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject"));
+    const buttons = screen.getAllByRole("button", { name: /打开画布 →/ });
+    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    await userEvent.click(buttons[0]!);
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    expect(onOpenCourse).not.toHaveBeenCalled();
+    expect(studyCalls()).toHaveLength(0);
+  });
+
+  it("课程数据还没读出来时点按钮也打开画布，不开旧对话", async () => {
+    const original = clientMock.data.getMockImplementation()!;
+    clientMock.data.mockImplementation((request: Record<string, unknown>) => {
+      if ((request.kind as string) === "course.today") return new Promise(() => undefined);
+      return original(request);
+    });
+    const onOpenCourse = vi.fn();
+    const onAction = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: null },
+          },
+          sessions: { ...baseProps().sessions, onOpenCourse },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ControlCard {...cardProps([row({ slug: "math", lessonId: "D9" })], onAction)} />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    const button = await screen.findByRole("button", { name: "学这节 →" });
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" })),
+    );
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
+    expect(onAction).not.toHaveBeenCalled();
+    expect(onOpenCourse).not.toHaveBeenCalled();
+    expect(studyCalls()).toHaveLength(0);
+  });
+
+  it("上到一半的旧课在总控写「接着上完 →」，点了回旧对话", async () => {
+    const onOpenCourse = vi.fn();
+    const onAction = vi.fn();
+    render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: courseToday("math", "离散数学", "D9") } },
+          },
+          sessions: {
+            ...baseProps().sessions,
+            courseFiles: { math: "/sessions/d9.jsonl" },
+            courseLessonSessions: { math: { day: TODAY, lessons: { D9: "/sessions/d9.jsonl" } } },
+            onOpenCourse,
+          },
+          planbook: (
+            <Sink domains={DOMAINS}>
+              <ControlCard {...cardProps([row({ slug: "math", lessonId: "D9" })], onAction)} />
+            </Sink>
+          ),
+        })}
+      />,
+    );
+    const button = await screen.findByRole("button", { name: "接着上完 →" });
+    await userEvent.click(button);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(studyCalls()).toHaveLength(0);
+    expect(clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.openSubject")).toBe(false);
   });
 
   it("等画布打开时点了别的页，不开始讲也不把人拉回来", async () => {
@@ -1032,6 +1404,79 @@ describe("科目资料页的课次按钮和标题行", () => {
     expect(screen.getByRole("button", { name: "接着学 D9 →" })).toBeTruthy();
   });
 
+  it("没排期的课、这科已有画布和概念页：顶上只有一个「打开画布」", async () => {
+    listItems = [homeItem("discrete-math")];
+    docs.set("home-discrete-math", makeDoc("discrete-math", [materialNode()]));
+    subjectToday = [courseToday("math", "离散数学", "D8", { hasSchedule: false })];
+    subjectOutline = outline([
+      {
+        slug: "math",
+        title: "离散数学",
+        book: null,
+        lessons: [outlineLesson("D8")],
+        overview: null,
+        skips: [],
+      },
+    ]);
+    const original = clientMock.data.getMockImplementation()!;
+    clientMock.data.mockImplementation((request: Record<string, unknown>) => {
+      if ((request.kind as string) === "canvas.fromCoursePreview") {
+        return Promise.resolve({
+          ok: true,
+          data: { course: "math", canvasId: "home-discrete-math", total: 1, missing: 0 },
+        });
+      }
+      return original(request);
+    });
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: subjectToday[0]! } },
+          },
+          planbook: <Sink domains={DOMAINS} />,
+        })}
+      />,
+    );
+    await openSubjectPage(container);
+    const head = container.querySelector(".bear-sp-head") as HTMLElement;
+    expect(within(head).getAllByRole("button", { name: /打开画布/ })).toHaveLength(1);
+    expect(within(head).getByRole("button", { name: "打开画布" })).toBeTruthy();
+    expect(within(head).queryByRole("button", { name: "打开画布 →" })).toBeNull();
+  });
+
+  it("没排期的课、这科没有概念页：顶上是「打开画布 →」", async () => {
+    listItems = [homeItem("discrete-math")];
+    docs.set("home-discrete-math", makeDoc("discrete-math", [materialNode()]));
+    subjectToday = [courseToday("math", "离散数学", "D8", { hasSchedule: false })];
+    subjectOutline = outline([
+      {
+        slug: "math",
+        title: "离散数学",
+        book: null,
+        lessons: [outlineLesson("D8")],
+        overview: null,
+        skips: [],
+      },
+    ]);
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          panels: {
+            ...baseProps().panels,
+            today: { ...baseProps().panels.today, courseToday: { math: subjectToday[0]! } },
+          },
+          planbook: <Sink domains={DOMAINS} />,
+        })}
+      />,
+    );
+    await openSubjectPage(container);
+    const head = container.querySelector(".bear-sp-head") as HTMLElement;
+    expect(within(head).getByRole("button", { name: "打开画布 →" })).toBeTruthy();
+    expect(within(head).queryByRole("button", { name: "打开画布" })).toBeNull();
+  });
+
   it("今天已在旧的上课里开过且画布没在学同一节：科目资料页仍写旧字「上这节 →」并走旧路", async () => {
     listItems = [homeItem("discrete-math")];
     docs.set("home-discrete-math", makeDoc("discrete-math", [materialNode()]));
@@ -1066,8 +1511,8 @@ describe("科目资料页的课次按钮和标题行", () => {
       />,
     );
     await openSubjectPage(container);
-    expect(screen.getByRole("button", { name: "接着上课 D8 →" })).toBeTruthy();
-    const lessonButtons = screen.getAllByRole("button", { name: /上这节 →/ });
+    expect(screen.getByRole("button", { name: "接着上完 D8 →" })).toBeTruthy();
+    const lessonButtons = screen.getAllByRole("button", { name: /接着上完 →/ });
     await userEvent.click(lessonButtons[0]!);
     expect(onStudyCourse).toHaveBeenCalledWith("math", "D8");
     expect(studyCalls()).toHaveLength(0);
@@ -1110,7 +1555,7 @@ describe("侧栏和会话列表仍走旧的上课", () => {
             onOpenCourse,
             onPick,
           },
-          planbook: <Sink domains={DOMAINS} />,
+          planbook: <Sink domains={[{ id: "other", title: "其他科目" }]} />,
         })}
       />,
     );

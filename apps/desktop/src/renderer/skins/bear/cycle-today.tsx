@@ -27,6 +27,8 @@ function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }
   switch (focus.kind) {
     case "lesson": {
       const done = focus.lesson.done === true;
+      const original = done ? strings.today.backToCourse : strings.cycle.start;
+      const label = studyRoute === null ? original : studyRoute.labelOf(focus.lesson.course, focus.lesson.id, original);
       return (
         <div className="bear-cy-focus">
           <div className="bear-cy-k">{strings.cycle.minutes}</div>
@@ -38,17 +40,16 @@ function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }
             <Rich text={focus.lesson.content} />
           </p>
           {focus.plannedOn && <p className="bear-cy-carried">{strings.cycle.carried(focus.plannedOn)}</p>}
-          <button
-            type="button"
-            className="bear-link"
-            disabled={!agentReady}
-            onClick={() => onStudyCourse(focus.lesson.course, focus.lesson.id)}
-          >
-            {done
-              ? strings.today.backToCourse
-              : (studyRoute?.labelOf(focus.lesson.course, focus.lesson.id, strings.cycle.start) ??
-                strings.cycle.start)}
-          </button>
+          {label !== null && (
+            <button
+              type="button"
+              className="bear-link"
+              disabled={!agentReady}
+              onClick={() => onStudyCourse(focus.lesson.course, focus.lesson.id)}
+            >
+              {label}
+            </button>
+          )}
         </div>
       );
     }
@@ -116,6 +117,11 @@ export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse
   const aux = view.aux;
   // A 带读 lesson already in its course's 「完成：」 line reads like the focus row: ✓ + 回到这节课 →.
   const auxDone = aux?.lesson.done === true;
+  const auxOriginal = auxDone ? strings.today.backToCourse : strings.cycle.start;
+  const auxLabel =
+    aux === null || aux === undefined || studyRoute === null
+      ? auxOriginal
+      : studyRoute.labelOf(aux.lesson.course, undefined, auxOriginal);
   return (
     <>
       <div className="bear-cy-headrow">
@@ -145,17 +151,16 @@ export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse
               </b>{" "}
               <Rich text={aux.lesson.content} />
             </span>
-            <button
-              type="button"
-              className="bear-link"
-              disabled={!agentReady}
-              onClick={() => start(aux.lesson.course)}
-            >
-              {auxDone
-                ? strings.today.backToCourse
-                : (studyRoute?.labelOf(aux.lesson.course, undefined, strings.cycle.start) ??
-                  strings.cycle.start)}
-            </button>
+            {auxLabel !== null && (
+              <button
+                type="button"
+                className="bear-link"
+                disabled={!agentReady}
+                onClick={() => start(aux.lesson.course)}
+              >
+                {auxLabel}
+              </button>
+            )}
           </li>
         </ul>
       )}

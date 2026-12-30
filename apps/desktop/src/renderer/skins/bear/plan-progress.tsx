@@ -32,7 +32,7 @@ function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardP
   const [open, setOpen] = useState(defaultOpen);
   const studyRoute = useStudyRouteView();
   const originalLabel = started ? strings.progress.backToCourse : strings.cycle.start;
-  const studyLabel = studyRoute?.labelOf(card.slug, undefined, originalLabel) ?? originalLabel;
+  const studyLabel = studyRoute === null ? originalLabel : studyRoute.labelOf(card.slug, undefined, originalLabel);
   const [all, setAll] = useState(false);
   const [change, setChange] = useState<string | null>(null);
   const shown = all ? card.lessons : card.lessons.filter((lesson) => !lesson.done).slice(0, 3);
@@ -102,7 +102,7 @@ function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardP
             <button type="button" className="bear-link bear-link--soft" onClick={() => setChange(change === null ? "" : null)}>
               {change === null ? strings.progress.editPlan : strings.progress.cancel}
             </button>
-            {course && (
+            {course && studyLabel !== null && (
               <button type="button" className="bear-link" onClick={() => onStudy(course)}>
                 {studyLabel}
               </button>

@@ -70,8 +70,11 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
     }
     const updated = parsed.doc.xuegen.updated === "" ? mtimeIso : parsed.doc.xuegen.updated;
     const learningKey = parsed.doc.xuegen.learning;
-    const learningEntry =
-      learningKey === undefined ? undefined : parsed.doc.xuegen.lessons?.[learningKey];
+    const lessons = parsed.doc.xuegen.lessons;
+    const learningEntry = learningKey === undefined ? undefined : lessons?.[learningKey];
+    const finished = Object.entries(lessons ?? {})
+      .filter(([, entry]) => entry.finish !== undefined)
+      .map(([key]) => key);
     entries.push({
       id,
       title: parsed.doc.xuegen.title,
@@ -83,6 +86,7 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
       ...(learningEntry === undefined
         ? {}
         : { learning: { course: learningEntry.course, lesson: learningEntry.lesson, topic: learningEntry.topic } }),
+      ...(finished.length === 0 ? {} : { finished }),
     });
   }
   return entries.sort((a, b) => {

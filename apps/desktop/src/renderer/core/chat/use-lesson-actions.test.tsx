@@ -45,9 +45,10 @@ function mount(
   onWrapUp = vi.fn(),
   title: string | null = "离散数学",
   lesson: string | null = null,
+  lessonDone = false,
 ) {
   const chat = controller(messages);
-  const compact = { next, onWrapUp, title, lesson };
+  const compact = { next, onWrapUp, title, lesson, lessonDone };
   const hook = renderHook(() => useLessonActions("ctm", chat, compact));
   return { chat, hook };
 }
@@ -249,6 +250,24 @@ describe("useLessonActions 下课", () => {
     hook.result.current.actions[0]?.options[0]?.run();
     expect(clientMock.data).not.toHaveBeenCalled();
     expect(chat.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("学完的旧对话没有下课，没学完的照旧有并且点了照旧下课", async () => {
+    clientMock.data.mockResolvedValue({ ok: true, data: RESULT });
+    const done = mount([answer()], null, vi.fn(), "离散数学", "D5", true);
+    expect(done.hook.result.current.actions).toEqual([]);
+
+    const open = mount([answer()], null, vi.fn(), "离散数学", "D5", false);
+    expect(open.hook.result.current.actions.map((action) => action.label)).toEqual([endStrings.end]);
+    act(() => open.hook.result.current.actions[0]?.run());
+    await waitFor(() => expect(clientMock.data).toHaveBeenCalledWith({ kind: "course.end", slug: "ctm", today: "2026-12-14", lesson: "D5" }));
+    expect(open.chat.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("刚在这里下完课那一刻的撤销下课和制卡照旧", () => {
+    const end = withActionMarker(endStrings.prompt("D5", RESULT.heading), "close-finish", { slug: "ctm", title: "离散数学" });
+    const { hook } = mount([user(end), answer()], null, vi.fn(), "离散数学", "D5", true);
+    expect(hook.result.current.actions.map((action) => action.label)).toEqual([endStrings.undo, strings.lesson.cards]);
   });
 
   it("shows 撤销下课 right after a 下课 answer", () => {

@@ -93,7 +93,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     pickSession(file);
   }, [goPage, pickSession]);
   const canvas = useShellCanvas(canvases, page, goPage, props.sessions);
-  const study = useShellStudyRoute({ props, page, domains, canvas });
+  const study = useShellStudyRoute({ props, page, domains, canvas, onPage: goPage });
   const canvasView = withStudyCancel(canvas, study.cancel);
   const shellProps = withStudyCancelSessions(props, canvasView.subjectOpen.cancel);
   const view = sidebarView(props.tabs, shellProps.sessions, pending);

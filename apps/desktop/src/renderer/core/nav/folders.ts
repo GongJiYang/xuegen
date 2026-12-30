@@ -11,13 +11,13 @@ import type { SessionsView } from "../../skins/contract.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import { compareText } from "../../../shared/text-order.js";
 import { navStrings } from "./strings.js";
+import { coursesByTag } from "./course-by-tag.js";
 import {
   lessonContentOf,
   shortTopic,
   type CourseTodayMap,
 } from "../board/course-today.js";
-import { lessonIdOfSession } from "../board/lesson-sessions.js";
-import { splitLessonTitle } from "../board/session-lesson.js";
+import { courseRowLesson } from "../board/lesson-session-file.js";
 import {
   todayRowsByFolder,
   type CanvasHomeInput,
@@ -191,8 +191,11 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     }
   }
 
+  const slugByTag = coursesByTag(input.groups);
   for (const group of input.groups) {
-    for (const row of group.rows) {
+    for (const listed of group.rows) {
+      const row =
+        listed.kind === "course" && listed.slug === null ? { ...listed, slug: slugByTag(listed.tag) } : listed;
       const folderRow: FolderRow = {
         file: row.file,
         title: row.title,
@@ -214,11 +217,9 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       }
       rowMeta.set(row.file, { date: group.date, kind: row.kind, slug: row.slug });
       const isCourseRow = row.kind === "course" && row.slug !== null;
-      const parsedTitle = isCourseRow ? splitLessonTitle(row.title, row.tag) : null;
-      const mappedLesson = isCourseRow
-        ? lessonIdOfSession(input.courseLessonSessions, row.slug ?? "", row.file, group.date)
-        : null;
-      const lessonForFile = mappedLesson ?? parsedTitle?.id ?? null;
+      const rowLesson = courseRowLesson(row, group.date, input.courseLessonSessions);
+      const parsedTitle = rowLesson.parsed;
+      const lessonForFile = rowLesson.id;
       const mappedContent =
         isCourseRow && row.slug !== null && lessonForFile !== null
           ? lessonContentOf(input.courseToday, row.slug, lessonForFile)
@@ -238,15 +239,8 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         continue;
       }
       if (row.kind === "course" && row.slug !== null) {
-        if (lessonForFile === null) {
-          draft("other", navStrings.other, false, null).rows.push(folderRow);
-          continue;
-        }
-        const parsed: FolderRow = {
-          ...folderRow,
-          lesson: lessonForFile,
-          topic: topicForFile,
-        };
+        const parsed: FolderRow =
+          lessonForFile === null ? folderRow : { ...folderRow, lesson: lessonForFile, topic: topicForFile };
         draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(parsed);
         continue;
       }
@@ -286,6 +280,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       if (item.topFile !== null) topFiles.set(item.slug, item.topFile);
     }
     const resolved = ownRows.map((item) => item.row);
+    const keepToday = found.key.startsWith("subject:");
     const rows =
       today === null
         ? found.rows
@@ -296,7 +291,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
               const isToday = meta.date === todayDate;
               const sameCourse = meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
               if (!isToday || !sameCourse) return true;
-              return topFiles.get(meta.slug ?? "") !== row.file;
+              return keepToday || topFiles.get(meta.slug ?? "") !== row.file;
             })
             .map((row: FolderRow) => {
               const meta = rowMeta.get(row.file);

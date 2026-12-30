@@ -450,7 +450,7 @@ export interface ComposerProps {
    * `hint` says what the click changes (hover text); `options` is the 「收课 ▾」
    * menu — an action with options opens the menu instead of running directly.
    */
-  lessonActions: { label: string; hint: string; run(): void; options: { label: string; run(): void }[]; onEndCard?: true }[]; lessonError?: string | null; /** 多学 / 补课的重排预览弹框（subject-page-1206 ⑥），关着为 null；皮肤可以不画。 */ compactDialog?: CompactDialogView | null;
+  lessonActions: { label: string; hint: string; run(): void; options: { label: string; run(): void }[]; onEndCard?: true; ahead?: { slug: string; id: string } }[]; lessonError?: string | null; compactDialog?: CompactDialogView | null;
   /** `placeholder` replaces the field's hint text (a 问答 session asks about its own subject). */
   placeholder?: string | undefined;
 }
@@ -483,6 +483,7 @@ export interface NoticeItem {
   detail?: string;
   /** An optional button on the notice (e.g. 「开今天的课 →」). */
   action?: { label: string; run(): void };
+  staleCourse?: { slug: string; day: string; lessonDone: boolean; subject: string };
   aboveInput?: boolean;
   subtext?: string;
   buttons?: NoticeButton[];

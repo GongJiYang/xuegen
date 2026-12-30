@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { SessionsView } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { SessionsButton } from "./sessions-popover.js";
+import { StudyRouteContext, type StudyRouteView } from "./study-route.js";
 
 afterEach(cleanup);
 
@@ -35,13 +36,13 @@ describe("Bear 「＋」 popover — 开一门课", () => {
   it("lists the cycle's courses with their lesson line above the session list", () => {
     render(<SessionsButton sessions={sessions()} control={null} title={null} plus />);
 
-    expect(screen.getByText(strings.sessions.openCourse)).toBeTruthy();
+    expect(screen.getByText("学一门课")).toBeTruthy();
     expect(screen.getByText("离散")).toBeTruthy();
     expect(screen.getByText("导读课 · C 语言")).toBeTruthy();
     expect(screen.getByText("今天 D5")).toBeTruthy();
     expect(screen.getByText("D1 · 原排 11-11")).toBeTruthy();
     // The 开一门课 block comes before 还没有会话。
-    const heading = screen.getByText(strings.sessions.openCourse);
+    const heading = screen.getByText("学一门课");
     const none = screen.getByText(strings.sessions.none);
     expect(heading.compareDocumentPosition(none) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -68,11 +69,36 @@ describe("Bear 「＋」 popover — 开一门课", () => {
     expect(view.onOpenCourse).toHaveBeenCalledWith("epp");
   });
 
+  it("tries studyRoute.study first and falls back to onOpenCourse only when it returns false", () => {
+    const view = sessions();
+    const study = vi.fn(() => true);
+    const route = {
+      pending: null,
+      consume: vi.fn(),
+      study,
+      openCanvas: vi.fn(() => false),
+      routeOf: vi.fn(),
+      labelOf: vi.fn((_slug: string, _lesson: string | undefined, original: string) => original),
+    } as StudyRouteView;
+    render(
+      <StudyRouteContext.Provider value={route}>
+        <SessionsButton sessions={view} control={null} title={null} plus />
+      </StudyRouteContext.Provider>,
+    );
+    fireEvent.click(screen.getByText("离散"));
+    expect(study).toHaveBeenCalledWith("epp");
+    expect(view.onOpenCourse).not.toHaveBeenCalled();
+
+    study.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByText("离散"));
+    expect(view.onOpenCourse).toHaveBeenCalledWith("epp");
+  });
+
   it("shows no 开一门课 heading without rows", () => {
     const view = sessions();
     delete view.courses;
     render(<SessionsButton sessions={view} control={null} title={null} plus />);
-    expect(screen.queryByText(strings.sessions.openCourse)).toBeNull();
+    expect(screen.queryByText("学一门课")).toBeNull();
   });
 });
 

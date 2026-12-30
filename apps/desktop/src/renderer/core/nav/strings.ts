@@ -15,6 +15,7 @@ export const navStrings = {
   newFolderLabel: "新建科目",
   folderNamePlaceholder: "科目名",
   older: (count: number): string => `更早 ${count} 个`,
+  pastLessons: (count: number): string => `以前的上课对话 ${count}`,
   less: "收起",
   other: "其他",
   pastControl: "往日总控",

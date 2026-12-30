@@ -69,13 +69,14 @@ export function allCommands(
   inCourse = true,
   readOnly = false,
   cardsSession = false,
+  lessonDone = false,
 ): SlashCommand[] {
   const disabled = new Set(disabledSkills);
   const builtins = (inCourse
     ? BUILTIN_COMMANDS
     : BUILTIN_COMMANDS.filter((entry) => entry.group !== "上课" || entry.command === "/总结成文")
   )
-    .filter((entry) => !cardsSession || entry.command !== "/收课")
+    .filter((entry) => !(cardsSession || lessonDone) || entry.command !== "/收课")
     .filter((entry) => !readOnly || !writesToVault(entry));
   const skillCommands: SlashCommand[] = agentCommands
     .filter((entry) => !disabled.has(entry.name))

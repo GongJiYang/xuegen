@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setTodayOverride } from "../../core/today.js";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChatMessage } from "@shared/protocol.js";
@@ -21,6 +22,7 @@ import { compactStrings } from "../../core/course-compact/strings.js";
 import { CanvasEndContext } from "./canvas-end-context.js";
 import * as client from "../../core/client.js";
 import { EndCard } from "./end-card.js";
+import { StudyRouteContext, type StudyRouteView } from "./study-route.js";
 import { Composer } from "./composer.js";
 import type { ComposerProps } from "../contract.js";
 import { clearComposerNote, publishComposerNote, type ComposerNote } from "../../core/lesson-canvas/composer-note.js";
@@ -154,6 +156,9 @@ beforeEach(() => {
   vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: null });
 });
 
+beforeEach(() => setTodayOverride("2026-12-14"));
+afterEach(() => setTodayOverride(null));
+
 describe("EndCard", () => {
   it("draws the title and the three ✓ rows once the end result is known", () => {
     rememberEnd(RESULT.heading, RESULT, "09:05");
@@ -234,6 +239,12 @@ describe("EndCard", () => {
     const { container } = draw([CARD, answer()], vi.fn(), undefined, true);
     const row = container.querySelector(".bear-end-row:last-of-type");
     expect(row?.textContent).toBe(`◌ ${endStrings.working}`);
+  });
+
+  it("隔天再看，下课卡上没有「撤销下课」（撤销只退最近一次）", () => {
+    setTodayOverride("2026-12-15");
+    draw([CARD, answer()]);
+    expect(screen.queryByRole("button", { name: endStrings.undo })).toBeNull();
   });
 
   it("sends 撤销下课 with the undo-close marker", async () => {
@@ -395,6 +406,62 @@ describe("EndCard 在画布里", () => {
     const expected = lessonActions("ctm", messages, "D6", false).find((action) => action.label === compactStrings.ahead("D6"));
     expect(send).toHaveBeenCalledWith(expected?.text);
     expect((ahead as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("接着学先去画布讲下一节，画布返回 true 时不在对话里发消息", async () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const send = vi.fn();
+    const study = vi.fn(() => true);
+    const route = {
+      pending: null,
+      consume: vi.fn(),
+      study,
+      openCanvas: vi.fn(() => true),
+      routeOf: vi.fn(),
+      labelOf: vi.fn(),
+    } as unknown as StudyRouteView;
+    render(
+      <StudyRouteContext.Provider value={route}>
+        <CanvasEndContext.Provider value={() => null}>
+          <AskContext.Provider value={{ messages: [CARD, answer()], answer: vi.fn(), send, streaming: false }}>
+            <NextLessonContext.Provider value={{ id: "D6", date: "2026-12-16" }}>
+              <EndCard message={CARD} body={BODY} />
+            </NextLessonContext.Provider>
+          </AskContext.Provider>
+        </CanvasEndContext.Provider>
+      </StudyRouteContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: compactStrings.ahead("D6") }));
+    expect(study).toHaveBeenCalledWith("ctm", "D6");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("画布返回 false 时接着学照旧在对话里发消息", async () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const send = vi.fn();
+    const study = vi.fn(() => false);
+    const route = {
+      pending: null,
+      consume: vi.fn(),
+      study,
+      openCanvas: vi.fn(() => false),
+      routeOf: vi.fn(),
+      labelOf: vi.fn(),
+    } as unknown as StudyRouteView;
+    render(
+      <StudyRouteContext.Provider value={route}>
+        <CanvasEndContext.Provider value={() => null}>
+          <AskContext.Provider value={{ messages: [CARD, answer()], answer: vi.fn(), send, streaming: false }}>
+            <NextLessonContext.Provider value={{ id: "D6", date: "2026-12-16" }}>
+              <EndCard message={CARD} body={BODY} />
+            </NextLessonContext.Provider>
+          </AskContext.Provider>
+        </CanvasEndContext.Provider>
+      </StudyRouteContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: compactStrings.ahead("D6") }));
+    expect(study).toHaveBeenCalledWith("ctm", "D6");
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("没有下一节时画布里没有接着学按钮", async () => {

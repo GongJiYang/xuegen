@@ -102,6 +102,12 @@ describe("lessonActions", () => {
     expect(actions[0]?.onEndCard).toBe(true);
   });
 
+  it("以前日子的对话里没有撤销，其余照旧", () => {
+    const messages: ChatMessage[] = [user(withActionMarker("今天学到这里", "close")), ...answered];
+    const labels = lessonActions("ctm", messages, null, false, true, true).map((action) => action.label);
+    expect(labels).toEqual([strings.lesson.cards]);
+  });
+
   it("sends 撤销 through course_close undo, not the old 「抵消」 step", () => {
     const messages: ChatMessage[] = [user(END), ...answered];
     const body = splitActionMarker(lessonActions("ctm", messages)[0]?.text ?? "").body;
@@ -229,6 +235,26 @@ describe("lessonActions 下课后接着学", () => {
 
   it("ignores next when the course has not been closed yet", () => {
     expect(lessonActions("ctm", answered, "D6").map((action) => action.label)).toEqual([endStrings.end]);
+  });
+});
+
+describe("lessonActions 学完的课", () => {
+  it("hides 下课 when the lesson is done", () => {
+    expect(lessonActions("ctm", answered, null, false, true)).toEqual([]);
+  });
+
+  it("keeps 撤销下课 and 制卡 right after closing", () => {
+    const closed: ChatMessage[] = [user(END), ...answered];
+    expect(lessonActions("ctm", closed, null, false, true).map((action) => action.label)).toEqual([
+      endStrings.undo,
+      strings.lesson.cards,
+    ]);
+  });
+
+  it("still offers 下课 when the lesson is unfinished", () => {
+    expect(lessonActions("ctm", answered, null, false, false).map((action) => action.label)).toEqual([
+      endStrings.end,
+    ]);
   });
 });
 

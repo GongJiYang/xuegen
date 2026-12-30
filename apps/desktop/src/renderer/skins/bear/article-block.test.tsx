@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
@@ -12,7 +12,7 @@ import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { LessonAsks, ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
-import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
+import { lessonCanvasEntry, readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { TermIndexContext } from "../../core/terms/context.js";
 import type { TermInfo, TermIndex } from "../../core/terms/term-index.js";
 import { ArticleBlock } from "./article-block.js";
@@ -22,7 +22,14 @@ vi.mock("../../core/lesson-article/request.js", () => ({
   requestLessonCall: () => new Promise(() => undefined),
 }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  lessonCanvasEntry.on = true;
+});
+
+afterEach(() => {
+  lessonCanvasEntry.on = false;
+  cleanup();
+});
 
 function card(n: number, overrides: Partial<LessonCardView> = {}): LessonCardView {
   return {
@@ -599,6 +606,30 @@ describe("文章列接进 Thread", () => {
     expect(container.querySelector(".bear-article-layout")).toBeNull();
     expect(container.querySelector(".bear-turn-part")).toBeNull();
     expect(container.querySelector(".bear-thread-wrap.has-study")).not.toBeNull();
+  });
+
+  it("有讲解卡的旧会话按对话显示，讲解卡看得到", () => {
+    lessonCanvasEntry.on = false;
+    const messages = messagesOf(card(1, { title: "旧课里的卡" }));
+    const { container } = render(
+      <Thread
+        termReader={null}
+        header={null}
+        older={null}
+        messages={messages}
+        thinking={false}
+        noModels={false}
+        modelsReason={null}
+        intro={null}
+        systemNotes={[]}
+        activity={null}
+        pin={null}
+        renderMessage={() => null}
+      />,
+    );
+    expect(container.querySelector(".bear-canvas")).toBeNull();
+    expect(container.querySelector(".bear-turn-part")).toBeTruthy();
+    expect(container.querySelector(".bear-article-title")?.textContent).toBe("旧课里的卡");
   });
 
   it("对话式时画对话流与学习卡块，不画文章列", () => {

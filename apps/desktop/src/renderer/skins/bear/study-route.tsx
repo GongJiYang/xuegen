@@ -3,7 +3,11 @@ import type { CanvasLearningRef } from "@shared/canvas-doc.js";
 import type { CourseLessonSessions } from "@shared/protocol.js";
 import { useCourseToday } from "../../core/board/use-course-today.js";
 import type { CourseTodayMap } from "../../core/board/course-today.js";
-import { studyRouteOf, studyRouteStrings, type StudyRoute } from "../../core/board/study-route.js";
+import { openCourseCanvas, studyRouteOf, studyRouteStrings, type StudyRoute } from "../../core/board/study-route.js";
+import { currentLessonOf } from "../../core/board/current-lesson.js";
+import { lessonIdOfSession } from "../../core/board/lesson-sessions.js";
+import { lessonSessionFile } from "../../core/board/lesson-session-file.js";
+import { subjectFor } from "../../core/nav/folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { todayKey } from "../../core/today.js";
 import type { ShellProps } from "../contract.js";
@@ -17,14 +21,16 @@ export interface StudyStartRequest {
   lesson: string;
   fromPage: NavPage;
   failureNonce: number;
+  view?: true;
 }
 
 export interface StudyRouteView {
   pending: StudyStartRequest | null;
   consume(nonce: number): void;
   study(slug: string, lesson?: string): boolean;
+  openCanvas(slug: string): boolean;
   routeOf(slug: string, lesson?: string): StudyRoute;
-  labelOf(slug: string, lesson: string | undefined, original: string): string;
+  labelOf(slug: string, lesson: string | undefined, original: string): string | null;
 }
 
 export const StudyRouteContext = createContext<StudyRouteView | null>(null);
@@ -34,7 +40,10 @@ export function useStudyRouteView(): StudyRouteView | null {
 }
 
 interface CanvasStudySource {
-  foldersInput: { canvasLearning: Readonly<Record<string, CanvasLearningRef | null>> };
+  foldersInput: {
+    canvasLearning: Readonly<Record<string, CanvasLearningRef | null>>;
+    canvasFinished: Readonly<Record<string, readonly string[] | null>>;
+  };
   subjectOpen: {
     open(subjectId: string): void;
     cancel(): void;
@@ -48,6 +57,7 @@ interface ShellStudyInput {
   page: NavPage;
   domains: DomainsSink | null;
   canvas: CanvasStudySource;
+  onPage: (page: NavPage) => void;
 }
 
 function courseNameOf(
@@ -82,6 +92,7 @@ export function useShellStudyRoute({
   page,
   domains,
   canvas,
+  onPage,
 }: ShellStudyInput): { view: StudyRouteView; cancel(): void; study(slug: string, lesson?: string): boolean } {
   const today = todayKey();
   const externalToday = props.panels.today.courseToday ?? props.panels.progress.courseToday ?? null;
@@ -92,9 +103,12 @@ export function useShellStudyRoute({
   const courseLessonSessions: Record<string, CourseLessonSessions> | undefined =
     props.sessions.courseLessonSessions;
   const learningMap = canvas.foldersInput.canvasLearning;
+  const canvasFinishedMap = canvas.foldersInput.canvasFinished;
   const opened = canvas.subjectOpen.opened;
   const failure = canvas.subjectOpen.failure;
   const openSubject = canvas.subjectOpen.open;
+  const cancelSubject = canvas.subjectOpen.cancel;
+  const pickSession = props.sessions.onPick;
   const [pending, setPending] = useState<StudyStartRequest | null>(null);
   const pendingRef = useRef<StudyStartRequest | null>(null);
   const nonceRef = useRef(0);
@@ -114,25 +128,64 @@ export function useShellStudyRoute({
     (slug: string, lesson?: string): StudyRoute => {
       const courseFile = courseFiles?.[slug] ?? null;
       const canvasLearning = learningFor(learningMap, slug);
+      const courseName = courseNameOf(props, courseToday, slug);
+      const subject = subjectFor(slug, courseName, domains ?? null);
+      const openedToday = lessonIdOfSession(courseLessonSessions, slug, courseFile, today);
+      const current = currentLessonOf({ slug, learning: canvasLearning, opened: openedToday, courseToday });
+      const lessonId = lesson ?? current?.id ?? null;
+      const lessonFile =
+        lessonId === null ? null : lessonSessionFile(props.sessions.groups, slug, lessonId, courseLessonSessions);
       return studyRouteOf({
         slug,
         lesson: lesson ?? null,
-        courseName: courseNameOf(props, courseToday, slug),
+        courseName,
         domains,
         courseToday,
         courseFile,
         courseLessonSessions,
         canvasLearning,
+        canvasFinished: subject === null ? null : (canvasFinishedMap[subject.id] ?? null),
+        lessonFile,
         today,
       });
     },
-    [courseFiles, courseLessonSessions, courseToday, domains, learningMap, props, today],
+    [canvasFinishedMap, courseFiles, courseLessonSessions, courseToday, domains, learningMap, props, today],
   );
 
   const study = useCallback(
     (slug: string, lesson?: string): boolean => {
       const route = routeOf(slug, lesson);
-      if (route.kind !== "canvas") return false;
+      if (route.kind === "old") return false;
+      if (route.kind === "done") {
+        if (route.place === null) return true;
+        if (route.place.at === "session") {
+          cancel();
+          cancelSubject();
+          pickSession(route.place.file);
+          onPage("session");
+          return true;
+        }
+        cancel();
+        nonceRef.current += 1;
+        const request: StudyStartRequest = {
+          nonce: nonceRef.current,
+          subjectId: route.place.subjectId,
+          course: slug,
+          lesson: route.lessonId,
+          fromPage: page,
+          failureNonce: failure?.nonce ?? 0,
+          view: true,
+        };
+        pendingRef.current = request;
+        setPending(request);
+        openSubject(route.place.subjectId);
+        return true;
+      }
+      if (route.kind === "open") {
+        cancel();
+        openSubject(route.subjectId);
+        return true;
+      }
       const current = pendingRef.current;
       if (
         current !== null &&
@@ -156,7 +209,7 @@ export function useShellStudyRoute({
       openSubject(route.subjectId);
       return true;
     },
-    [failure, openSubject, page, routeOf],
+    [cancel, cancelSubject, failure, onPage, openSubject, page, pickSession, routeOf],
   );
 
   useEffect(() => {
@@ -189,14 +242,19 @@ export function useShellStudyRoute({
       pending,
       consume,
       study,
+      openCanvas: (slug) => openCourseCanvas(slug, courseNameOf(props, courseToday, slug), domains ?? null, cancel, cancelSubject, openSubject),
       routeOf,
       labelOf: (slug, lesson, original) => {
         const route = routeOf(slug, lesson);
-        if (route.kind === "old") return original;
+        if (route.kind === "old") return route.opened ? studyRouteStrings.finishOld : original;
+        if (route.kind === "done") return route.place === null ? null : studyRouteStrings.see;
+        if (route.kind === "open") {
+          return route.loading ? studyRouteStrings.study : studyRouteStrings.open;
+        }
         return route.studying ? studyRouteStrings.again : studyRouteStrings.study;
       },
     }),
-    [pending, consume, study, routeOf],
+    [pending, consume, study, cancel, cancelSubject, courseToday, domains, openSubject, props, routeOf],
   );
 
   return { view, cancel, study };

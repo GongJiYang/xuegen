@@ -29,6 +29,7 @@ export interface LessonAction {
   options: { label: string; text: string }[];
   end?: true;
   onEndCard?: true;
+  ahead?: { slug: string; id: string };
 }
 
 /** Count the user 收课 turns that 学根 has answered (the closes a session actually saw). */
@@ -47,13 +48,14 @@ export function aheadText(id: string): string {
   return withActionMarker(compactStrings.aheadPrompt(id), "ahead");
 }
 
-export function aheadAction(id: string): LessonAction {
+export function aheadAction(id: string, slug = ""): LessonAction {
   return {
     label: compactStrings.ahead(id),
     hint: compactStrings.aheadHint,
     text: aheadText(id),
     options: [],
     onEndCard: true,
+    ahead: { slug, id },
   };
 }
 
@@ -63,6 +65,8 @@ export function lessonActions(
   messages: readonly ChatMessage[],
   next: string | null = null,
   busy = false,
+  lessonDone = false,
+  earlierDay = false,
 ): LessonAction[] {
   if (isCanvasCardsSession(messages)) return [];
   if (!activeCourse) return [];
@@ -85,20 +89,21 @@ export function lessonActions(
   const wrap = closeIndex === -1 ? null : wrapUpOf(messages, closeIndex, busy);
   const closed = wrap !== null && wrap.end === messages.length - 1;
   if (closed && wrap !== null && closeAction !== null) {
-    const ahead: LessonAction[] = next === null || wrap.phase !== "done" ? [] : [aheadAction(next)];
+    const ahead: LessonAction[] = next === null || wrap.phase !== "done" ? [] : [aheadAction(next, activeCourse)];
     return [
       ...ahead,
-      {
+      ...(earlierDay ? [] : [{
         label: closeAction === "close-finish" ? endStrings.undo : strings.lesson.undoClose,
         hint: strings.lesson.undoCloseHint,
         text: withActionMarker(strings.lesson.undoClosePrompt, "undo-close"),
         options: [],
-        onEndCard: true,
-      },
+        onEndCard: true as const,
+      }]),
       ...(wrap.phase === "waiting" ? [] : [cards]),
     ];
   }
 
+  if (lessonDone) return [];
   const closeText = withActionMarker(strings.commands.endTodayPrompt, "close");
   return [
     {

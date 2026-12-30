@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import type { CanvasFromCourseResult } from "@shared/canvas-course.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { useCourseCanvas } from "../../core/canvas/use-course-canvas.js";
@@ -8,10 +8,12 @@ export function SubjectCanvasAction({
   subjectId,
   onOpenCanvas,
   onCanvasPlaced,
+  openLink = null,
 }: {
   subjectId: string;
   onOpenCanvas?: ((id: string) => void) | undefined;
   onCanvasPlaced?: ((result: CanvasFromCourseResult) => void) | undefined;
+  openLink?: ReactNode;
 }): JSX.Element | null {
   const today = todayKey();
   const onPlaced =
@@ -26,7 +28,7 @@ export function SubjectCanvasAction({
     today,
     onPlaced,
   });
-  if (preview === null || preview.total === 0) return null;
+  if (preview === null || preview.total === 0) return <>{openLink}</>;
   const errorLine =
     error === null ? null : (
       <p className="bear-mat-error bear-sp-canvas-error" role="status">
@@ -36,6 +38,7 @@ export function SubjectCanvasAction({
   if (preview.canvasId === null) {
     return (
       <div className="bear-sp-canvas">
+        {openLink}
         <button
           type="button"
           className="bear-btn bear-btn-secondary"

@@ -319,7 +319,7 @@ describe("buildFolders", () => {
     ]);
   });
 
-  it("认不出课次的课程会话进「其他」", () => {
+  it("认不出课次的课程会话归在科目下，不进「其他」", () => {
     const folders = buildFolders({
       groups: [
         {
@@ -345,8 +345,82 @@ describe("buildFolders", () => {
       domains: null,
       custom: [],
     });
-    expect(folders.map((folder) => folder.key)).toEqual(["other"]);
+    expect(folders.map((folder) => folder.key)).toEqual(["course:ctm"]);
     expect(folders[0]?.rows.map((row) => [row.file, row.lesson, row.topic])).toEqual([["n1", null, ""]]);
+  });
+
+  it("没有科目的课也进 course:<slug>，slug 为 null 的课仍进「其他」", () => {
+    const row = (file: string, slug: string | null) => ({
+      file,
+      time: "09:00",
+      kind: "course" as const,
+      slug,
+      tag: "CTM",
+      title: "开今天的课",
+      count: 1,
+      question: null,
+      current: false,
+    });
+    const withSubject = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [row("n1", "epp")],
+        },
+      ],
+      courses: [],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: domains(),
+      custom: [],
+    });
+    expect(withSubject.find((folder) => folder.key === "subject:discrete")?.rows.map((item) => item.file)).toEqual(["n1"]);
+    expect(withSubject.find((folder) => folder.key === "other")).toBeUndefined();
+    const withoutSlug = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [row("n2", null)],
+        },
+      ],
+      courses: [],
+      courseRows: [],
+      domains: domains(),
+      custom: [],
+    });
+    expect(withoutSlug.map((folder) => folder.key)).toEqual(["other"]);
+    expect(withoutSlug[0]?.rows.map((item) => [item.file, item.lesson, item.topic])).toEqual([["n2", null, ""]]);
+  });
+
+  it("不知道是哪门课的旧课，按同名短标签归科目；短名对上两门课就进「其他」", () => {
+    const row = (file: string, slug: string | null) => ({
+      file,
+      time: "09:00",
+      kind: "course" as const,
+      slug,
+      tag: "离散",
+      title: "D1",
+      count: 1,
+      question: null,
+      current: false,
+    });
+    const build = (rows: ReturnType<typeof row>[]) =>
+      buildFolders({
+        groups: [{ date: "2026-11-17", label: "今天", rows }],
+        courses: [],
+        courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+        domains: domains(),
+        custom: [],
+      });
+    const one = build([row("n1", "epp"), row("n2", null)]);
+    expect(one.find((folder) => folder.key === "subject:discrete")?.rows.map((item) => [item.file, item.lesson])).toEqual([
+      ["n1", "D1"],
+      ["n2", "D1"],
+    ]);
+    expect(one.find((folder) => folder.key === "other")).toBeUndefined();
+    const two = build([row("n1", "epp"), row("n2", null), row("n3", "rosen")]);
+    expect(two.find((folder) => folder.key === "other")?.rows.map((item) => item.file)).toEqual(["n2"]);
   });
 
   it("今天的课用 courseRows 的 topic 作短主题，没给时为空", () => {
@@ -1134,6 +1208,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
       when: "today",
     });
     expect(ctm.rows.map((row) => [row.file, row.lesson, row.date, row.topic])).toEqual([
+      ["d8", "D8", "今天", "软实时编程与 Haskell"],
       ["d6", "D6", "今天", "合一、声明式并发模型"],
     ]);
     ctm.today!.open();
@@ -1151,6 +1226,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     expect(ctmBack.today).toMatchObject({ label: "D6", started: true, when: "today" });
     expect(ctmBack.rows.map((row) => [row.file, row.lesson, row.date])).toEqual([
       ["d8", "D8", "今天"],
+      ["d6", "D6", "今天"],
     ]);
     ctmBack.today!.open();
     expect(open2).toHaveBeenLastCalledWith("D6");
@@ -1200,7 +1276,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
     expect(ctm.todayRows?.map((row) => row.label)).toEqual(["D7"]);
     expect(ctm.today?.topic).toBe("惰性求值");
-    expect(ctm.rows).toEqual([]);
+    expect(ctm.rows.map((row) => row.file)).toEqual(["d6"]);
   });
 
   it("L2、第3讲 也照同样规则显示和打开", () => {
@@ -1215,6 +1291,7 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
     expect(ctm.today).toMatchObject({ label: "L2", started: true });
     expect(ctm.rows.map((row) => [row.file, row.lesson, row.date])).toEqual([
+      ["l2", "L2", "今天"],
       ["s3", "第3讲", "今天"],
     ]);
     ctm.today!.open();
@@ -1279,7 +1356,30 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
     expect(ctm.todayRows?.map((row) => row.label)).toEqual(["D8"]);
     expect(epp.rows.map((row) => row.file)).toEqual(["a1"]);
-    expect(ctm.rows).toEqual([]);
+    expect(ctm.rows.map((row) => row.file)).toEqual(["c1"]);
+  });
+
+  it("科目组保留今天的旧课对话，course:<slug> 组照旧拿掉", () => {
+    const rows = [ctmRow("d8", "D8 软实时编程与 Haskell", true), ctmRow("d6", "D6 合一、声明式并发模型")];
+    const subject = build({ rows, file: "d8", open: vi.fn(), lessons: { D6: "d6", D8: "d8" } });
+    expect(subject.find((folder) => folder.key === "subject:ctm-subject")?.rows.map((row) => [row.file, row.date])).toEqual([
+      ["d8", "今天"],
+      ["d6", "今天"],
+    ]);
+    const course = buildFolders({
+      groups: [{ date: TODAY, label: "今天", rows }],
+      courses: [{ key: "course:ctm", label: "CTM D8", active: true, busy: false, open: vi.fn() }],
+      courseRows: [{ slug: "ctm", label: "编程范式（CTM）" }],
+      domains: null,
+      custom: [],
+      today: TODAY,
+      courseFiles: { ctm: "d8" },
+      courseLessonSessions: { ctm: { day: TODAY, lessons: { D6: "d6", D8: "d8" } } },
+      courseToday: ctmToday() as never,
+    });
+    expect(course.find((folder) => folder.key === "course:ctm")?.rows.map((row) => [row.file, row.date])).toEqual([
+      ["d6", "今天"],
+    ]);
   });
 });
 

@@ -1014,6 +1014,8 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
   }
 
   function sidebarText(container: HTMLElement, key = "subject:discrete-math"): string {
+    const tile = container.querySelector(".bear-side-subtile");
+    if (tile !== null) return tile.getAttribute("title") ?? "";
     const row = container.querySelector(
       `.bear-side-folder[data-key="${key}"] .bear-side-today`,
     );
@@ -1030,6 +1032,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
 
   beforeEach(() => {
     setTodayOverride(TODAY);
+    window.localStorage.setItem("xuegen.sidebar.collapsed", "1");
   });
 
   afterEach(() => {
@@ -1068,9 +1071,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     const view = render(<ShellWithSidebar {...wired.shellProps} />);
     await waitFor(() => expect(sidebarText(view.container)).toContain(navStrings.learningRow));
     expect(sidebarText(view.container)).toContain("D9");
-    const row = view.container.querySelector(
-      '.bear-side-folder[data-key="subject:discrete-math"] .bear-side-today',
-    ) as HTMLElement;
+    const row = view.container.querySelector(".bear-side-subtile") as HTMLElement;
     await userEvent.click(row);
     await screen.findByRole("group", { name: courseLineStrings.label });
     expect(view.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
@@ -1306,18 +1307,15 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     openSubjectResult = (subject) => (subject === "subject-a" ? pending : Promise.resolve({ ok: false, code: "unknown", error: "no" }));
     window.localStorage.setItem("xuegen.nav.page", "canvas");
     window.localStorage.setItem("xuegen.canvas.current", "b-1");
-    const view = render(
+    render(
       <ShellWithSidebar {...props({ tabs, panels, sessions, planbook: <DomainsPlanbook domains={domains} /> })} />,
     );
     await screen.findByRole("button", { name: /甲科/ });
-    await waitFor(() => expect(sidebarText(view.container, "subject:subject-b")).toContain(navStrings.learningRow));
-    await userEvent.click(screen.getByTitle("甲科"));
+    const learningRow = await screen.findByRole("button", { name: /乙科.*在学.*D9/ });
+    await userEvent.click(screen.getByRole("button", { name: /甲科/ }));
     await waitFor(() =>
       expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "subject-a" })),
     );
-    const learningRow = view.container.querySelector(
-      '.bear-side-folder[data-key="subject:subject-b"] .bear-side-today',
-    ) as HTMLElement;
     await userEvent.click(learningRow);
     await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("b-1"));
     await act(async () => {

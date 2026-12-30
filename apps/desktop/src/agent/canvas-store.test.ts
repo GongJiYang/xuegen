@@ -151,6 +151,61 @@ describe("canvas-store 生命周期", () => {
     expect(listed.find((item) => item.title === "普通")).not.toHaveProperty("home");
   });
 
+  it("列表带出学完了哪几节；没学完的不带，坏文件也不带", () => {
+    const withFinish = createCanvas(vault, { title: "有学完的", subject: "discrete-math", today: TODAY, now: NOW }, home);
+    patchCanvas(
+      vault,
+      withFinish.id,
+      {
+        lessons: {
+          "discrete-math/D10": {
+            course: "discrete-math",
+            lesson: "D10",
+            topic: "强归纳",
+            sections: [],
+            missing: [],
+            at: NOW,
+            finish: { record: "2026-12-22-01", at: NOW, undoable: true },
+          },
+          "discrete-math/D9": {
+            course: "discrete-math",
+            lesson: "D9",
+            topic: "归纳法",
+            sections: [],
+            missing: [],
+            at: NOW,
+          },
+        },
+      },
+      NOW,
+    );
+    const withoutFinish = createCanvas(vault, { title: "没学完的", subject: "discrete-math", today: TODAY, now: NOW }, home);
+    patchCanvas(
+      vault,
+      withoutFinish.id,
+      {
+        lessons: {
+          "discrete-math/D8": {
+            course: "discrete-math",
+            lesson: "D8",
+            topic: "通项",
+            sections: [],
+            missing: [],
+            at: NOW,
+          },
+        },
+      },
+      NOW,
+    );
+    const brokenDir = join(vault, "wiki", "canvases");
+    mkdirSync(brokenDir, { recursive: true });
+    writeFileSync(join(brokenDir, "broken.canvas"), "{ not json", "utf8");
+    const listed = listCanvases(vault);
+    expect(listed.find((item) => item.id === withFinish.id)?.finished).toEqual(["discrete-math/D10"]);
+    expect(listed.find((item) => item.id === withoutFinish.id)).not.toHaveProperty("finished");
+    expect(listed.find((item) => item.id === "broken")).not.toHaveProperty("finished");
+  });
+
   it("列表按 updated 倒序，没有 updated 用文件修改时间", () => {
     mkdirSync(join(vault, "wiki", "canvases"), { recursive: true });
     const oldFile = join(vault, "wiki", "canvases", "old-canvas.canvas");

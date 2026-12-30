@@ -221,7 +221,7 @@ describe("App 接线：问答会话的左边", () => {
     });
   });
 
-  it("打开以前的课时 activeCourse 为 null，仍认出所属课程但不出现下课按钮", async () => {
+  it("打开以前的课时 activeCourse 为 null，仍认出所属课程，没学完照旧有下课", async () => {
     chatMock.controller = {
       ...fakeController([
         { id: "a1", role: "assistant", markdown: "讲解", streaming: false, toolCalls: [] },
@@ -234,7 +234,94 @@ describe("App 接线：问答会话的左边", () => {
     });
     expect(skinMock.courseSlug).toBe("old-course");
     const labels = (skinMock.composer?.lessonActions ?? []).map((action) => action.label);
-    expect(labels).not.toContain(endStrings.end);
+    expect(labels).toContain(endStrings.end);
+  });
+
+  it("从侧栏点开以前的课，标题用会话列表那一行的课次和主题", async () => {
+    chatMock.controller = {
+      ...fakeController([
+        { id: "a1", role: "assistant", markdown: "讲解", streaming: false, toolCalls: [] },
+      ]),
+      sessionRole: { kind: "course", slug: "old-course" },
+    };
+    clientMock.data.mockImplementation((request: { kind: string }) => {
+      if (request.kind === "sessions.list") {
+        return Promise.resolve({
+          ok: true,
+          data: [
+            {
+              file: "/sessions/domain.jsonl",
+              startedAt: Date.UTC(2026, 11, 16, 4),
+              firstUser: "开始今天的课（课程文件：/wiki/courses/old-course.md）",
+              pin: "离散 D7",
+              count: 2,
+            },
+          ],
+        });
+      }
+      if (request.kind === "cycle.month") {
+        return Promise.resolve({
+          ok: true,
+          data: { lessons: { "2026-12-16": [{ course: "old-course", id: "D7", content: "主题" }] }, names: {} },
+        });
+      }
+      return Promise.resolve({ ok: false, code: "unknown", error: "测试里没有这项数据" });
+    });
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    await waitFor(() => expect(skinMock.props?.sessionTitle).toBe("D7 主题"));
+  });
+
+  it("以前的课认不出课号时，标题写科目名", async () => {
+    chatMock.controller = {
+      ...fakeController([
+        { id: "a1", role: "assistant", markdown: "讲解", streaming: false, toolCalls: [] },
+      ]),
+      sessionRole: { kind: "course", slug: "old-course" },
+    };
+    clientMock.data.mockImplementation((request: { kind: string }) => {
+      if (request.kind === "sessions.list") {
+        return Promise.resolve({
+          ok: true,
+          data: [
+            {
+              file: "/sessions/domain.jsonl",
+              startedAt: Date.UTC(2026, 11, 16, 4),
+              firstUser: "开始今天的课（课程文件：/wiki/courses/old-course.md）",
+              pin: null,
+              count: 2,
+            },
+          ],
+        });
+      }
+      if (request.kind === "cycle.month") {
+        return Promise.resolve({ ok: true, data: { lessons: {}, names: {} } });
+      }
+      if (request.kind === "domain.subjects") {
+        return Promise.resolve({
+          ok: true,
+          data: [
+            {
+              id: "discrete",
+              title: "离散数学",
+              pages: 0,
+              terms: 0,
+              hasSummary: false,
+              latest: null,
+              courses: ["old-course"],
+            },
+          ],
+        });
+      }
+      return Promise.resolve({ ok: false, code: "unknown", error: "测试里没有这项数据" });
+    });
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    await waitFor(() => expect(skinMock.props?.sessionTitle).toBe("离散数学"));
   });
 });
 

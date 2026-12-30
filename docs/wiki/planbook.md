@@ -10,11 +10,11 @@ order: 30
 
 ## 今天面板
 
-**在哪、怎么用**：非总控会话里点标题栏「课程与计划」（`strings.topBar.coursesAndPlans`）打开右侧抽屉，第一个页签「今天」（`strings.today.title`）。周期日显示周期视图：标题行（`strings.cycle.headline`，如「第 1 周 · 周五 · 整合日」）+ 右上「总控 →」（`strings.control.open`）；焦点块「今天主攻」（`cycle.minutes`）列当节课与「学这节 →」（在学的写「接着学 →」，走旧路仍写「开课 →」）/「回到这节课 →」（`today.backToCourse`）；整合日焦点块换成「周核实」各课「{课}：本周 n/m」+「核实 →」（`cycle.verify`，`cycle.verifyTitle`）；低强度日写「不上新课」（`cycle.light`），休息日写「休息」（`cycle.rest`）。再往下是导读行（`cycle.auxTag`）、没上的课（`cycle.missed`/`missedNote`「原排 MM-DD」，行首 ○、普通灰字）、Anki 行（`cycle.anki`/`ankiDue`/`ankiOff`）、明天一行（`cycle.tomorrow`）。
+**在哪、怎么用**：非总控会话里点标题栏「课程与计划」（`strings.topBar.coursesAndPlans`）打开右侧抽屉，第一个页签「今天」（`strings.today.title`）。周期日显示周期视图：标题行（`strings.cycle.headline`，如「第 1 周 · 周五 · 整合日」）+ 右上「总控 →」（`strings.control.open`）；焦点块「今天主攻」（`cycle.minutes`）列当节课与「学这节 →」（在学的写「接着学 →」，走旧路仍写「开课 →」，没排期写「打开画布 →」，今天在旧对话里上到一半的写「接着上完 →」，学完的写「看这节 →」，两处都没有就不显示；没有科目的课学完仍写「回到这节课 →」）；整合日焦点块换成「周核实」各课「{课}：本周 n/m」+「核实 →」（`cycle.verify`，`cycle.verifyTitle`）；低强度日写「不上新课」（`cycle.light`），休息日写「休息」（`cycle.rest`）。再往下是导读行（`cycle.auxTag`）、没上的课（`cycle.missed`/`missedNote`「原排 MM-DD」，行首 ○、普通灰字）、Anki 行（`cycle.anki`/`ankiDue`/`ankiOff`）、明天一行（`cycle.tomorrow`）。
 **会发生什么**：点「学这节 →」打开这科画布开始讲（走旧路的仍进对应课程会话发提示词），点「核实 →」进课程会话发提示词，点「总控 →」切到总控会话。非周期日显示「接着上次」（`today.resumeTitle`）块 + 开课钮、「今天计划 / 明天」（`today.todayPlan`/`tomorrowPlan`）两列，下面只有一个数字「待同步卡片」（`today.cardsPending`）。「到期阅读」（`today.readingDue`）那一格已经不再画：`reading.stats` 换成固定空的占位（`apps/desktop/src/renderer/core/board/shell-panels.ts:29-36,81`），Bear 今天面板只渲染 `cardsPending`（`apps/desktop/src/renderer/skins/bear/today-panel.tsx:118-122`）。面板本身不写库、不调模型。
 **规则与限制**：
 - 当天 `cycle.day` 就绪且落在周期内才走周期视图，否则走非周期视图（`apps/desktop/src/renderer/skins/bear/today-panel.tsx:76-95`、`apps/desktop/src/renderer/core/board/cycle-today.ts:127-129`）。
-- 焦点课按和开课同一条默认规则取（`apps/desktop/src/renderer/core/board/cycle-today.ts`）：今天排的这门课全学完就留今天这节（✓ +「回到这节课 →」）；否则取 `openLessonOf`（讲了一半的 → 今天排的 → 第一节没学的）；`courseToday` 没加载或没这门课时，取今天排的第一节没学的，没有就取这门课最早一节没学的。焦点那节的原排日期早于今天才写「原排 MM-DD」（`plannedOn`）。
+- 焦点课按和开课同一条默认规则取（`apps/desktop/src/renderer/core/board/cycle-today.ts`）：今天排的这门课全学完就留今天这节（✓ +「看这节 →」，两处都没有就不显示；没有科目的课仍写「回到这节课 →」）；否则取 `openLessonOf`（讲了一半的 → 今天排的 → 第一节没学的）；`courseToday` 没加载或没这门课时，取今天排的第一节没学的，没有就取这门课最早一节没学的。焦点那节的原排日期早于今天才写「原排 MM-DD」（`plannedOn`）。
 - 缺课按课程合并，最早的排前；焦点那节不在列表里重复，同一门课别的没学旧课照样进列表（`apps/desktop/src/renderer/core/board/cycle-today.ts`）；周核实行只列非辅助课。
 - 休息日不显示 Anki 行（`apps/desktop/src/renderer/core/board/cycle-today.ts:183`）；Anki 未开时写「未打开」（`apps/desktop/src/renderer/skins/bear/cycle-today.tsx:97-98`）。
 - 学根没准备好时学这节 / 核实钮禁用，学这节钮写「准备中…」（`strings.today.preparing`，`apps/desktop/src/renderer/skins/bear/today-panel.tsx:98-102`）。
@@ -67,7 +67,7 @@ order: 30
 
 ## 总进度
 
-**在哪、怎么用**：非总控会话里是右侧抽屉的「总进度」工具（`strings.tools.progress`）。自上而下：顶部路线卡「两年路线」（`strings.plan.routeLabel` + `routeSub`）和周期卡（`plan.cycleLabel` + `week` + `cycleSub`）；按科目分组列课程（图例 `progress.legend`），组底「资料 n · m 本未排课」折叠（`progress.materials`）里每份没排的资料带「排课」（`plan.planMaterial`）；每门课点开看「本周 n/m · 上次 …」（`progress.weekProgress`/`lastRecord`；有排期表的课，这个 n/m 由排期表 + `Learning Record` 的 `完成：` 行算，不数手写勾选，见 #492 3/3）、周任务列表（课次行的勾也按完成 id 画，只读）、下次起点，以及「改计划」（`progress.editPlan`，就地输入框 +「提交」`submit`）和「学这节 → / 接着学 → / 回到这节课 →」（走旧路的仍写「开课 →」`progress.study`/`backToCourse`）。列表底部「＋ 新课程」（`progress.newCourse`）开建课表单。
+**在哪、怎么用**：非总控会话里是右侧抽屉的「总进度」工具（`strings.tools.progress`）。自上而下：顶部路线卡「两年路线」（`strings.plan.routeLabel` + `routeSub`）和周期卡（`plan.cycleLabel` + `week` + `cycleSub`）；按科目分组列课程（图例 `progress.legend`），组底「资料 n · m 本未排课」折叠（`progress.materials`）里每份没排的资料带「排课」（`plan.planMaterial`）；每门课点开看「本周 n/m · 上次 …」（`progress.weekProgress`/`lastRecord`；有排期表的课，这个 n/m 由排期表 + `Learning Record` 的 `完成：` 行算，不数手写勾选，见 #492 3/3）、周任务列表（课次行的勾也按完成 id 画，只读）、下次起点，以及「改计划」（`progress.editPlan`，就地输入框 +「提交」`submit`）和「学这节 → / 接着学 → / 打开画布 → / 接着上完 → / 看这节 →」（走旧路的仍写「开课 →」`progress.study`/`backToCourse`，没有科目的课学完仍写「回到这节课 →」，学完两处都没有就不显示）。列表底部「＋ 新课程」（`progress.newCourse`）开建课表单。
 **会发生什么**：打开只读，不调模型。课程按「主课 / 导读 / 路线外 / 已学专题」分组（`strings.progress.sectionMain`/`sectionAux`/`sectionOther`/`sectionLearned`，`apps/desktop/src/renderer/core/strings.ts:696-699`；「导读」这组名是源码原文，指 `role === "aux"` 的辅助课），超过 14 天没学的课标「!」（`STALE_DAYS`）；「改计划」把话交给总控，界面不改课程文件；「学这节 →」打开这科画布开始讲，走旧路的仍把话交给课程会话。数据都来自本地数据通道，打开页面不写库。
 **规则与限制**：
 - 课程标记：全学完 ✓、没记录 ○、超 14 天没学 !、其余 ●（`apps/desktop/src/renderer/core/board/progress-groups.ts:14,58-62`）；没归到科目的课收进「未归科目」（`progress-groups.ts:96-107`）。

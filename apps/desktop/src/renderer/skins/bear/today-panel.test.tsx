@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TodayPanel } from "./today-panel.js";
+import { StudyRouteContext, type StudyRouteView } from "./study-route.js";
 import type { TodayPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { LearningContext } from "../../core/settings/learning-context.js";
@@ -105,6 +106,66 @@ describe("Bear 今天 panel", () => {
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: strings.today.backToCourse }));
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
+  it("routes the resume button through studyRoute first and uses its label", async () => {
+    const courses = SAMPLE_PANELS.progress.courses;
+    if (courses.status !== "ready" || !courses.value[0]) throw new Error("sample courses are not ready");
+    const course = courses.value[0];
+    const onResume = vi.fn();
+    const study = vi.fn(() => true);
+    const route = {
+      pending: null,
+      consume: vi.fn(),
+      study,
+      openCanvas: vi.fn(() => false),
+      routeOf: vi.fn(),
+      labelOf: vi.fn(() => "打开画布 →"),
+    } as StudyRouteView;
+    render(
+      <StudyRouteContext.Provider value={route}>
+        <TodayPanel
+          {...baseProps({
+            resume: { course, nextSession: course.nextSession },
+            startedToday: {},
+            agentReady: true,
+            onResume,
+          })}
+        />
+      </StudyRouteContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "打开画布 →" }));
+    expect(study).toHaveBeenCalledWith(course.slug);
+    expect(onResume).not.toHaveBeenCalled();
+  });
+
+  it("falls back to onResume when studyRoute.study returns false", async () => {
+    const courses = SAMPLE_PANELS.progress.courses;
+    if (courses.status !== "ready" || !courses.value[0]) throw new Error("sample courses are not ready");
+    const course = courses.value[0];
+    const onResume = vi.fn();
+    const route = {
+      pending: null,
+      consume: vi.fn(),
+      study: vi.fn(() => false),
+      openCanvas: vi.fn(() => false),
+      routeOf: vi.fn(),
+      labelOf: vi.fn((_slug: string, _lesson: string | undefined, original: string) => original),
+    } as StudyRouteView;
+    render(
+      <StudyRouteContext.Provider value={route}>
+        <TodayPanel
+          {...baseProps({
+            resume: { course, nextSession: course.nextSession },
+            startedToday: {},
+            agentReady: true,
+            onResume,
+          })}
+        />
+      </StudyRouteContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: strings.today.resume }));
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 

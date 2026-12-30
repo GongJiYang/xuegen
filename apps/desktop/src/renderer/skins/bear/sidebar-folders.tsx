@@ -4,9 +4,9 @@ import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
-import { IconBook, IconChevron } from "./side-icons.js";
-
-const SESSION_MIME = "text/x-xuegen-session";
+import { IconChevron } from "./side-icons.js";
+import { SessionRowButton, SESSION_MIME } from "./sidebar-session-row.js";
+import { PastLessons } from "./sidebar-past-lessons.js";
 
 /** 课程行的前缀：「今天」「明天」，或下一节那天（`MM-DD`）；`none` 行不加前缀。 */
 function whenLabel(today: FolderToday): string {
@@ -29,6 +29,7 @@ export function FolderView(props: {
   customApi: CustomFoldersApi;
   onOpenSubject?: ((id: string) => void) | undefined;
   subjectId?: string | null;
+  filtering?: boolean | undefined;
 }): ReactElement {
   const { folder, defaultOpen, onPage, onPickSession, customApi } = props;
   const [open, setOpen] = useState(defaultOpen);
@@ -39,7 +40,11 @@ export function FolderView(props: {
   const [draft, setDraft] = useState(folder.name);
   const id = customIdOf(folder);
   const subjectId = folder.key.startsWith("subject:") ? folder.key.slice("subject:".length) : null;
-  const rows = showAll ? folder.rows : folder.rows.slice(0, 3);
+  const isSubject = subjectId !== null;
+  const hasKids = !isSubject || folder.rows.length > 0;
+  const listed = isSubject ? folder.rows.filter((row) => row.book === true) : folder.rows;
+  const courseRows = isSubject ? folder.rows.filter((row) => row.book !== true) : [];
+  const rows = showAll ? listed : listed.slice(0, 3);
 
   const saveRename = (): void => {
     if (id !== null && draft.trim() !== "") customApi.rename(id, draft);
@@ -82,22 +87,24 @@ export function FolderView(props: {
           onBlur={() => setRenaming(false)}
         />
       ) : (
-        <div className="bear-side-folder-headrow">
-          <button
-            type="button"
-            className="bear-side-caret-btn"
-            aria-label="展开 / 收起"
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <span
-              className="bear-side-glyph bear-side-caret"
-              data-open={open ? "true" : undefined}
-              aria-hidden="true"
+        <div className="bear-side-folder-headrow" data-solo={isSubject && !hasKids ? "true" : undefined}>
+          {hasKids && (
+            <button
+              type="button"
+              className="bear-side-caret-btn"
+              aria-label="展开 / 收起"
+              aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}
             >
-              <IconChevron size={14} />
-            </span>
-          </button>
+              <span
+                className="bear-side-glyph bear-side-caret"
+                data-open={open ? "true" : undefined}
+                aria-hidden="true"
+              >
+                <IconChevron size={14} />
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className={
@@ -159,9 +166,9 @@ export function FolderView(props: {
           </button>
         </div>
       )}
-      {open && (
+      {open && hasKids && (
         <div className="bear-side-folder-kids">
-          {(folder.todayRows ?? (folder.today === null ? [] : [folder.today])).map((today, index) => (
+          {!isSubject && (folder.todayRows ?? (folder.today === null ? [] : [folder.today])).map((today, index) => (
             <button
               key={`${today.full}-${today.label}-${index}`}
               type="button"
@@ -192,46 +199,21 @@ export function FolderView(props: {
               {today.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
             </button>
           ))}
+          {isSubject && (
+            <PastLessons
+              rows={courseRows}
+              subjectName={folder.name}
+              filtering={props.filtering}
+              onPage={onPage}
+              onPickSession={onPickSession}
+            />
+          )}
           {rows.map((row) => (
-            <button
-              key={row.file}
-              type="button"
-              className={"bear-side-item bear-side-sub" + (row.current ? " is-on" : "")}
-              draggable
-              title={row.title}
-              onDragStart={(event) => event.dataTransfer.setData(SESSION_MIME, row.file)}
-              onClick={() => {
-                onPage("session");
-                onPickSession(row.file);
-              }}
-            >
-              {row.lesson !== null ? (
-                <>
-                  <span className="bear-side-lesson">{row.lesson}</span>
-                  <span className="bear-side-date">{row.date}</span>
-                  <span className="bear-side-topic">{row.topic}</span>
-                </>
-              ) : row.book ? (
-                <>
-                  <span className="bear-side-bookicon" aria-hidden="true">
-                    <IconBook size={12} />
-                  </span>
-                  {row.title}
-                </>
-              ) : (
-                row.title
-              )}
-              {row.waiting === true && (
-                <span className="bear-side-ask" aria-label={askStrings.waitingDot}>
-                  {askStrings.waitingTag}
-                </span>
-              )}
-              {row.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
-            </button>
+            <SessionRowButton key={row.file} row={row} onPage={onPage} onPickSession={onPickSession} />
           ))}
-          {folder.rows.length > 3 && (
+          {listed.length > 3 && (
             <button type="button" className="bear-link bear-link--soft bear-side-more" onClick={() => setShowAll((value) => !value)}>
-              {showAll ? navStrings.less : navStrings.older(folder.rows.length - 3)}
+              {showAll ? navStrings.less : navStrings.older(listed.length - 3)}
             </button>
           )}
         </div>

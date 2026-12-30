@@ -33,7 +33,6 @@ import { useControlPlanbook } from "./core/board/use-control-planbook.js";
 import { useHandoff } from "./core/board/use-handoff.js";
 import { useChatColumn } from "./core/board/use-chat-column.js";
 import { useSessionList } from "./core/board/use-session-list.js";
-import { currentSessionLessonId } from "./core/board/session-lesson.js";
 import { useActiveTool } from "./core/board/use-active-tool.js";
 import { useSessionTabs } from "./core/board/use-session-tabs.js";
 import { useDomainSession, domainTabTitle } from "./core/board/use-domain-session.js";
@@ -68,7 +67,7 @@ import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
 import { useBookSession } from "./core/shelf-book/use-book-session.js";
-import { readingCourse, sessionKind } from "./core/board/session-kind.js";
+import { readingCourse, sessionHeaderOf, sessionKind } from "./core/board/session-kind.js";
 import { canTrashAfterArticle } from "./core/content/article-saved.js";
 import { useTermWiring, TermScope } from "./core/terms/use-term-wiring.js";
 
@@ -126,7 +125,6 @@ export function App() {
   // Destructured so runCommand can name it in its dependency array.
   const controller = useChat(settings.disabledSkills);
   if (controller.sessionFile !== openSessionFile) setOpenSessionFile(controller.sessionFile);
-  const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null, controller.sessionRole?.kind === "domain", controller.messages);
   const {
     startedToday,
     intro,
@@ -141,8 +139,6 @@ export function App() {
   const cycleId = cycle.today.state.status === "ready" ? cycle.today.state.value.cycle : null;
   // The 总控 session has no course page: it is refreshed on release/skill edits instead.
   const openIsControl = isControlSession(settings, cycleId, openSessionFile);
-  const freshness = useSessionFreshness(controller, courses, activeCourse, openSessionFile, settings,
-    handleStudy, handleContinueFresh, openIsControl);
   const agentReady = controller.agentStatus === "ready" && !controller.disabled;
   const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
@@ -205,10 +201,13 @@ export function App() {
   const chat = useChatColumn();
   const activity = useTurnActivity(controller.messages, controller.streaming, controller.thinking);
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
-  const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages, controller.streaming));
-  const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
-  const sessionLesson = activeCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[activeCourse] ?? activeCourse);
-  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
+  const { course: sessionCourse, lesson: sessionLesson, lessonDone, oldCourseTitle } = sessionHeaderOf({ messages: controller.messages, preface: controller.preface, sessionFile: controller.sessionFile, role: controller.sessionRole, activeCourse, groups: sessionList.view.groups, tabs, courseTitles, subjects: domainSession.subjects, courseToday: courseTodayMap, courseLessonSessions: settings.courseLessonSessions });
+  const nextLesson = useNextLesson(sessionCourse, closeCount(controller.messages, controller.streaming));
+  const onWrapUp = useCallback(() => { if (sessionCourse) compact.open([{ slug: sessionCourse, title: courseTitles[sessionCourse] ?? sessionCourse }]); }, [sessionCourse, courseTitles, compact]);
+  const slash = useSlash(controller.commands, settings.disabledSkills, sessionCourse !== null, controller.sessionRole?.kind === "domain", controller.messages, lessonDone);
+  const freshness = useSessionFreshness(controller, courses, activeCourse, openSessionFile, settings,
+    handleStudy, handleContinueFresh, openIsControl, courseTodayMap, domainSession.subjects, sessionLesson);
+  const { actions: lessonButtons, error: lessonError } = useLessonActions(sessionCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: sessionCourse === null ? null : (courseTitles[sessionCourse] ?? sessionCourse), lesson: sessionLesson, lessonDone });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the
@@ -290,7 +289,7 @@ export function App() {
         ? // The planbook owns this session's left side, so the title says so:
           // 「总控 · C1 · 计划本」 (design `plan2.jsx`).
           strings.control.title(control.cycle) + strings.planbook.titleSuffix
-        : kind.title,
+        : (oldCourseTitle ?? kind.title),
     sessionLesson,
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),

@@ -15,7 +15,7 @@ import type * as CanvasViewParts from "./canvas-view-parts.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
-import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
+import { lessonCanvasEntry, readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import { clearComposerNote, publishComposerNote, useComposerNote } from "../../core/lesson-canvas/composer-note.js";
@@ -404,6 +404,7 @@ function failureMessage(): ChatMessage {
 }
 
 beforeEach(() => {
+  lessonCanvasEntry.on = true;
   window.localStorage.clear();
   h.dispatch.mockReset();
   h.dispatch.mockImplementation((action: CanvasAction) => {
@@ -424,6 +425,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  lessonCanvasEntry.on = false;
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();

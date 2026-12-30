@@ -8,7 +8,7 @@
  * takes arrows/Enter, and the focusRequest wiring works.
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@shared/protocol.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -25,10 +25,11 @@ import { endStrings } from "../../core/chat/end-strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
-import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
+import { lessonCanvasEntry, readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { clearComposerNote, publishComposerNote, type ComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { CanvasOutline } from "./canvas-outline.js";
+import { StudyRouteContext, type StudyRouteView } from "./study-route.js";
 import { useState } from "react";
 
 let activeNote: ComposerNote | null = null;
@@ -37,7 +38,12 @@ function publishNote(hint: string, endCard: boolean): void {
   activeNote = publishComposerNote(hint, endCard);
 }
 
+beforeEach(() => {
+  lessonCanvasEntry.on = true;
+});
+
 afterEach(() => {
+  lessonCanvasEntry.on = false;
   cleanup();
   if (activeNote !== null) {
     act(() => {
@@ -458,6 +464,39 @@ describe("Bear composer", () => {
     );
     expect(screen.getByRole("button", { name: compactStrings.ahead("D6") }).className).toContain("is-go");
     expect(screen.getByRole("button", { name: "制卡" }).className).not.toContain("is-go");
+  });
+
+  it("接着学先去画布讲下一节，不在对话里发消息", async () => {
+    const run = vi.fn();
+    const study = vi.fn(() => true);
+    const route = {
+      pending: null,
+      consume: vi.fn(),
+      study,
+      openCanvas: vi.fn(() => true),
+      routeOf: vi.fn(),
+      labelOf: vi.fn(),
+    } as unknown as StudyRouteView;
+    render(
+      <StudyRouteContext.Provider value={route}>
+        <Composer
+          {...baseProps({
+            lessonActions: [
+              {
+                label: compactStrings.ahead("D6"),
+                hint: compactStrings.aheadHint,
+                run,
+                options: [],
+                ahead: { slug: "ctm", id: "D6" },
+              },
+            ],
+          })}
+        />
+      </StudyRouteContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: compactStrings.ahead("D6") }));
+    expect(study).toHaveBeenCalledWith("ctm", "D6");
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("flags the card as multiline only when the field wraps past one line", async () => {

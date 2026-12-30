@@ -16,6 +16,7 @@ import { learningValue } from "@shared/learning-flow/settings.js";
 import { strings } from "../../core/strings.js";
 import { CycleToday } from "./cycle-today.js";
 import { Rich } from "./rich.js";
+import { useStudyRouteView } from "./study-route.js";
 
 function PlanList({ title, items, empty }: { title: string; items: TodayPlanItem[]; empty: string }) {
   return (
@@ -69,6 +70,7 @@ export function TodayPanel({
   onOpenControl,
 }: TodayPanelProps) {
   const weekly = learningValue(useLearning(), "weekly");
+  const studyRoute = useStudyRouteView();
   if (cycleToday.status === "loading") {
     return (
       <section className="bear-today" aria-label={strings.today.title}>
@@ -102,11 +104,16 @@ export function TodayPanel({
     );
   }
   const pending = cards.status === "ready" ? cards.value.unsynced : null;
+  const resumeOriginal = resume && startedToday[resume.course.slug] ? strings.today.backToCourse : strings.today.resume;
   const resumeLabel = !agentReady
     ? strings.today.preparing
-    : resume && startedToday[resume.course.slug]
-      ? strings.today.backToCourse
-      : strings.today.resume;
+    : resume === null || studyRoute === null
+      ? resumeOriginal
+      : studyRoute.labelOf(resume.course.slug, undefined, resumeOriginal);
+  const startResume = (): void => {
+    if (resume && studyRoute?.study(resume.course.slug) === true) return;
+    onResume();
+  };
   return (
     <section className="bear-today" aria-label={strings.today.title}>
       {resume ? (
@@ -117,9 +124,11 @@ export function TodayPanel({
             {strings.today.nextSession}
             <Rich text={resume.nextSession ?? strings.today.nextSessionUnset} />
           </p>
-          <button type="button" className="bear-link" disabled={!agentReady} onClick={onResume}>
-            {resumeLabel}
-          </button>
+          {resumeLabel !== null && (
+            <button type="button" className="bear-link" disabled={!agentReady} onClick={startResume}>
+              {resumeLabel}
+            </button>
+          )}
         </div>
       ) : (
         <p className="bear-muted">{strings.today.resumeEmpty}</p>

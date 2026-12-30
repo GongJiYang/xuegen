@@ -50,7 +50,7 @@ export function rolePrompt(role: SessionRole, vaultRoot: string | null): string 
 function roleSentence(role: SessionRole): string {
   switch (role.kind) {
     case "control":
-      return "本会话是总控：只安排计划、看进度、改排期，不讲课；要上课请用户点侧栏里的课。";
+      return "本会话是总控：只安排计划、看进度、改排期，不讲课；要学哪一节，请用户点科目名打开画布，在顶上点『学这节』。";
     case "course":
       return `本会话是课程会话（课程 ${role.slug}）：只讲这门课，按 course 技能开课、讲解、收课；要改计划请用户回总控。`;
     case "domain":

@@ -118,10 +118,8 @@ export const strings = {
     controlRefreshNote: "[技能可能已更新：先重读要用的技能（course、cycle-plan 等），以文件为准]",
     /** Rides on the next 总控 message after 「撤销这次改动」: the model did not see the undo. */
     undoneNote: "[刚撤销了上一轮的排期改动：先重读相关课程页，以文件为准]",
-    checkpointPrompt:
-      "[上下文快满：按 course「长会话先存档」把存档点写进课程页 Next Session（当前题目原文、我答到哪、下一步讲什么），写好后用一句话告诉我]",
-    checkpointResume:
-      "[接着上一个会话的存档点继续：先读课程页 Next Session 里的存档点，从那里接着上，不重新开课]",
+    checkpointPrompt: "[上下文快满：按 course「长会话先存档」把存档点写进课程页 Next Session（当前题目原文、我答到哪、下一步讲什么），写好后用一句话告诉我]",
+    checkpointResume: "[接着上一个会话的存档点继续：先读课程页 Next Session 里的存档点，从那里接着上，不重新开课]",
   },
   input: {
     placeholder: "发消息…（Enter 发送，Shift+Enter 换行）",
@@ -878,8 +876,10 @@ export const strings = {
     unknownSkin: "未知皮肤，已回退到 Bare。",
     staleSession: (day: string, title: string): string => `这是 ${day} 的「${title}」会话。`,
     staleSessionAction: "开今天的课 →",
-    checkpoint: (percent: number): string =>
-      `这节课的上下文已用 ${percent}%。先把当前进度存档，再开新会话接着上。`,
+    staleCourseOnly: (day: string, subject: string): string => `这是 ${day} 的「${subject}」对话，只留着看。`,
+    staleCourseUnfinished: (day: string, subject: string): string => `这是 ${day} 的「${subject}」对话，这节还没上完，可以在这里上完。`,
+    staleCourseAction: "去画布 →",
+    checkpoint: (percent: number): string => `这节课的上下文已用 ${percent}%。先把当前进度存档，再开新会话接着上。`,
     checkpointAction: "先存档 →",
     checkpointSaved: "存档好了：开一个新会话，从存档点接着上。",
     checkpointSavedAction: "开新会话接着上 →",

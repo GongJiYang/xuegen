@@ -30,19 +30,13 @@ export function sessionDay(file: string | null, tzOffsetMinutes: number): string
   return localDayOf(Date.UTC(y!, mo! - 1, d!, h!, mi!, s!, ms!), tzOffsetMinutes);
 }
 
-/**
- * The open session is a course's remembered session created before today:
- * returns that course and the session's day, else null.
- */
 export function staleCourseSession(
   activeCourse: string | null,
   openSessionFile: string | null,
-  courseSessions: Record<string, string>,
   today: string,
   tzOffsetMinutes: number,
 ): { slug: string; day: string } | null {
   if (!activeCourse || !openSessionFile) return null;
-  if (courseSessions[activeCourse] !== openSessionFile) return null;
   const day = sessionDay(openSessionFile, tzOffsetMinutes);
   return day && day < today ? { slug: activeCourse, day } : null;
 }

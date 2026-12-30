@@ -12,6 +12,7 @@ import { withActionMarker } from "./action-marker.js";
 import { endStrings } from "./end-strings.js";
 import { clockTime, rememberEnd } from "./end-results.js";
 import { now, todayKey } from "../today.js";
+import { isOldSession } from "../board/session-freshness.js";
 import * as client from "../client.js";
 import type { ChatController } from "./useChat.js";
 
@@ -28,6 +29,7 @@ export function useLessonActions(
     onWrapUp(): void;
     title?: string | null;
     lesson: string | null;
+    lessonDone?: boolean;
   },
 ): LessonActionsView {
   const [error, setError] = useState<string | null>(null);
@@ -59,18 +61,19 @@ export function useLessonActions(
         });
     };
 
-    const list = lessonActions(activeCourse, controller.messages, compact.next, controller.streaming).map((action) => ({
+    const list = lessonActions(activeCourse, controller.messages, compact.next, controller.streaming, compact.lessonDone === true, isOldSession(controller.sessionFile, todayKey(), now().getTimezoneOffset())).map((action) => ({
       label: action.label,
       hint: action.hint,
       run: action.end === true ? end : () => controller.send(action.text),
       options: action.options.map((option) => ({ label: option.label, run: () => controller.send(option.text) })),
       ...(action.onEndCard === true ? { onEndCard: true as const } : {}),
+      ...(action.ahead === undefined ? {} : { ahead: action.ahead }),
     }));
     if (closeCount(controller.messages, controller.streaming) >= 2) {
       list.unshift({ label: compactStrings.wrapUp, hint: compactStrings.wrapUpHint, run: compact.onWrapUp, options: [] });
     }
     return list;
-  }, [activeCourse, controller, compact.next, compact.onWrapUp, compact.title, compact.lesson]);
+  }, [activeCourse, controller, compact.next, compact.onWrapUp, compact.title, compact.lesson, compact.lessonDone]);
 
   return { actions, error };
 }
