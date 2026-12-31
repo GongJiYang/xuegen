@@ -48,6 +48,7 @@
   --pane-2: #f3f3f1;
   --side-hi: var(--gray-4);
   --side-row-hover: #e0e0dd;
+  --side-row-on: #ffffff;
   --ink: var(--gray-12);
   --soft: var(--gray-11);
   --rule: var(--gray-7);
@@ -76,6 +77,7 @@
     --pane-2: #282a2c;
     --side-hi: #2a2b2d;
     --side-row-hover: #262625;
+    --side-row-on: #30302e;
     --accent-3: #0f2a3d; --accent-4: #133a55; --accent-9: #1aa3ff; --accent-11: #6cc3ff;
     --warn-9: #d99a2b; --warn-11: #e8b45a; --done-11: #6cc092;
     --series-1: #3987e5; --series-2: #199e70; --series-3: #c98500; --series-4: #9085e9; --series-0: #5c5c59;

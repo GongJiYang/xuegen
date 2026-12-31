@@ -527,19 +527,44 @@ describe("侧栏一个列表样式", () => {
     expect(bookIcon).toContain("color:var(--accent-11)");
     expect(body('[data-skin="bear"] .bear-side-row:hover')).toContain("background:var(--side-row-hover)");
     expect(body('[data-skin="bear"] .bear-side-row.is-on, [data-skin="bear"] .bear-side-row.is-on:hover')).toContain(
-      "background:var(--card)",
+      "background:var(--side-row-on)",
     );
     expect(body('[data-skin="bear"] .bear-side-row.is-on, [data-skin="bear"] .bear-side-row.is-on:hover')).toContain(
       "box-shadow:var(--shadow-1)",
     );
+    expect(body('[data-skin="bear"] .bear-side-row-ago, [data-skin="bear"] .bear-side-row-broken')).toContain(
+      "pointer-events:none",
+    );
+    expect(body('[data-skin="bear"] .bear-side-tile.is-on')).toContain("outline:2px solid var(--ink)");
     expect(body('[data-skin="bear"] .bear-side-chat-menu')).toContain("max-height:360px");
     expect(body('[data-skin="bear"] .bear-side-chat-menu')).toContain("overflow-y:auto");
     const light = BASE.slice(BASE.indexOf('[data-skin="bear"] {'), BASE.indexOf("/* Dark"));
     const dark = BASE.slice(BASE.indexOf("@media (prefers-color-scheme: dark)"));
-    for (const token of ["--side-row-hover:", "--gray-4:", "--accent-3:", "--card:", "--shadow-1:"]) {
+    for (const token of ["--side-row-hover:", "--side-row-on:", "--gray-4:", "--accent-3:", "--card:", "--shadow-1:"]) {
       expect(light).toContain(token);
       expect(dark).toContain(token);
     }
+  });
+
+  it("深浅两种外观下选中底色和侧栏底、悬停底都不同，深色对比不低于 1.35", () => {
+    const token = (block: string, name: string): string => {
+      const match = new RegExp(`${name}:\\s*([^;]+);`).exec(block);
+      if (match === null) throw new Error(`missing ${name}`);
+      return match[1]!.trim();
+    };
+    const light = BASE.slice(BASE.indexOf('[data-skin="bear"] {'), BASE.indexOf("/* Dark"));
+    const dark = BASE.slice(BASE.indexOf("@media (prefers-color-scheme: dark)"));
+    for (const block of [light, dark]) {
+      const selected = token(block, "--side-row-on");
+      const shell = token(block, "--shell-bg");
+      const hover = token(block, "--side-row-hover");
+      expect(selected).not.toBe(shell);
+      expect(selected).not.toBe(hover);
+      expect(hover).not.toBe(shell);
+    }
+    const darkSelected = token(dark, "--side-row-on");
+    const darkShell = token(dark, "--shell-bg");
+    expect(contrast(darkSelected, darkShell)).toBeGreaterThanOrEqual(1.35);
   });
 
   it("文字对底色对比度够 4.5", () => {

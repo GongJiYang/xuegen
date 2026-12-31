@@ -39,6 +39,7 @@ export function ChatLine({ row, subjectName }: { row: FolderRow; subjectName: st
           <span className="bear-side-bookicon" aria-hidden="true">
             <IconBook size={12} />
           </span>
+          <span className="bear-side-date">{row.date}</span>
           <span className="bear-side-topic">{title}</span>
         </>
       ) : (
@@ -102,28 +103,6 @@ function PreviousChats({
   );
 }
 
-function SwitchType({
-  entry,
-  onSwitchType,
-}: {
-  entry: SidebarEntry;
-  onSwitchType(type: CanvasType): void;
-}): ReactElement {
-  const target = targetType(entry);
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger className="bear-subtrigger">{canvasStrings.switchMenu}</DropdownMenuSubTrigger>
-      <DropdownMenuPortal>
-        <DropdownMenuSubContent transition={{ duration: 0 }} exitTransition={{ duration: 0 }} className="bear-menu" sideOffset={4}>
-          <DropdownMenuItem onSelect={() => onSwitchType(target)}>
-            {canvasStrings.switchType(target)}
-          </DropdownMenuItem>
-        </DropdownMenuSubContent>
-      </DropdownMenuPortal>
-    </DropdownMenuSub>
-  );
-}
-
 export function SidebarListMenu({
   entry,
   onOpenChat,
@@ -147,6 +126,7 @@ export function SidebarListMenu({
   const course = isCourse(entry);
   const canSwitch = entry.canvasId !== null && !entry.broken;
   const showSwitch = canSwitch && (subject || !course);
+  const switchTarget = targetType(entry);
   return (
     <DropdownMenu modal={false} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
@@ -170,7 +150,11 @@ export function SidebarListMenu({
           {!subject && !course && (
             <>
               <DropdownMenuItem onSelect={onRename}>{canvasStrings.rename}</DropdownMenuItem>
-              {showSwitch && <SwitchType entry={entry} onSwitchType={onSwitchType} />}
+              {showSwitch && (
+                <DropdownMenuItem onSelect={() => onSwitchType(switchTarget)}>
+                  {canvasStrings.switchType(switchTarget)}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator className="bear-menu-sep" />
               <DropdownMenuItem className="bear-menu-item bear-menu-item--danger" onSelect={onTrash}>
                 {canvasStrings.moveToTrash}
@@ -180,7 +164,9 @@ export function SidebarListMenu({
           {subject && showSwitch && (
             <>
               <DropdownMenuSeparator className="bear-menu-sep" />
-              <SwitchType entry={entry} onSwitchType={onSwitchType} />
+              <DropdownMenuItem onSelect={() => onSwitchType(switchTarget)}>
+                {canvasStrings.switchType(switchTarget)}
+              </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>

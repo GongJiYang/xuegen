@@ -13,7 +13,6 @@ export const canvasStrings = {
   rename: "改名",
   moveToTrash: "移到回收站",
   moreActions: (title: string): string => `${title} 的更多操作`,
-  switchMenu: "换成…",
   switchType: (target: CanvasType): string => `换成${canvasTypeName(target)}`,
   typeChanged: (type: CanvasType): string =>
     type === "book"

@@ -412,6 +412,8 @@ describe("BearSidebar 科目、课程和文件夹", () => {
     expect(menu.querySelector(".bear-side-date")?.textContent).toBe("11-17");
     expect(menu.querySelector(".bear-side-topic")?.textContent).toBe("声明性与递归");
     expect(menu.querySelector(".bear-side-bookicon svg")).not.toBeNull();
+    const book = screen.getByRole("menuitem", { name: /Epp/ });
+    expect(book.querySelector(".bear-side-date")?.textContent).toBe("11-16");
     const pulses = menu.querySelectorAll(".bear-side-pulse");
     expect(pulses).toHaveLength(1);
     expect(pulses[0]?.getAttribute("aria-label")).toBe(navStrings.busy);
@@ -898,7 +900,7 @@ describe("BearSidebar 搜索行和窄栏", () => {
     expect(tiles[1]?.classList.contains("is-on")).toBe(false);
     await userEvent.click(tiles[1]!);
     expect(onOpenCanvas).toHaveBeenCalledWith("b");
-    expect(decl(cssRule('[data-skin="bear"] .bear-side-tile.is-on'), "outline")).toBe("1px solid var(--gray-8)");
+    expect(decl(cssRule('[data-skin="bear"] .bear-side-tile.is-on'), "outline")).toBe("2px solid var(--ink)");
   });
 
   it("展开时没有方块", () => {

@@ -198,7 +198,6 @@ describe("侧栏画布列表", () => {
     const more = row?.querySelector<HTMLButtonElement>(".bear-side-row-more");
     if (more === null || more === undefined) throw new Error("no more button");
     await userEvent.click(more);
-    await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchMenu }));
     expect(await screen.findByRole("menuitem", { name: canvasStrings.switchType("book") })).toBeTruthy();
   });
 
@@ -284,7 +283,7 @@ describe("侧栏画布列表", () => {
     expect(screen.getByTitle(titleWithType("坏", "book")).closest(".bear-side-row")?.textContent).toContain(canvasStrings.broken);
   });
 
-  it("换成… 子菜单文字跟着类型变，坏文件没有这一项；点了调用对的一对，菜单收起焦点回到 ⋯", async () => {
+  it("换用法直接写在主菜单里，文字跟着类型变，坏文件没有这一项；点了调用对的一对，菜单收起焦点回到 ⋯", async () => {
     const onChangeCanvasType = vi.fn();
     renderSidebar({
       canvases: [item("note", { title: "笔记", type: "note" }), item("book", { title: "书", type: "book" }), item("broken", { title: "坏", broken: true })],
@@ -292,7 +291,6 @@ describe("侧栏画布列表", () => {
     });
     const noteMore = screen.getByRole("button", { name: "笔记 的更多操作" });
     await userEvent.click(noteMore);
-    await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchMenu }));
     expect(screen.queryByRole("menuitem", { name: canvasStrings.switchType("note") })).toBeNull();
     await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchType("book") }));
     expect(onChangeCanvasType).toHaveBeenCalledWith("note", "book");
@@ -301,7 +299,6 @@ describe("侧栏画布列表", () => {
 
     const bookMore = screen.getByRole("button", { name: "书 的更多操作" });
     await userEvent.click(bookMore);
-    await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchMenu }));
     expect(await screen.findByRole("menuitem", { name: canvasStrings.switchType("note") })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: canvasStrings.switchType("book") })).toBeNull();
     await userEvent.keyboard("{Escape}");
@@ -309,7 +306,8 @@ describe("侧栏画布列表", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "坏 的更多操作" }));
     await screen.findByRole("menu");
-    expect(screen.queryByRole("menuitem", { name: canvasStrings.switchMenu })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: canvasStrings.switchType("note") })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: canvasStrings.switchType("book") })).toBeNull();
   });
 
   it("键盘能开菜单、选换用法，焦点回到这一行的 ⋯", async () => {
@@ -320,7 +318,6 @@ describe("侧栏画布列表", () => {
     await userEvent.keyboard("{Enter}");
     await screen.findByRole("menu");
     await userEvent.keyboard("{ArrowDown}");
-    await userEvent.keyboard("{ArrowRight}");
     const target = await screen.findByRole("menuitem", { name: canvasStrings.switchType("book") });
     await waitFor(() => expect(document.activeElement).toBe(target));
     await userEvent.keyboard("{Enter}");

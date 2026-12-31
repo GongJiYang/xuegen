@@ -54,7 +54,6 @@ async function switchRowType(row: Element, target: CanvasListItem["type"]): Prom
   const more = row.querySelector<HTMLButtonElement>(".bear-side-row-more");
   if (more === null) throw new Error("no more button");
   await userEvent.click(more);
-  await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchMenu }));
   await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchType(target) }));
 }
 
