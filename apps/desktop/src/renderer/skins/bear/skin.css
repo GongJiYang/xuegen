@@ -5370,8 +5370,7 @@
 [data-skin="bear"] .bear-side-folder-input { display:block; box-sizing:border-box; width:100%; margin:6px 0; }
 [data-skin="bear"] .bear-side-folder-error { margin:0 0 6px; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--danger); }
 [data-skin="bear"] .bear-start { display:flex; flex-direction:column; gap:var(--sp-2); }
-[data-skin="bear"] .bear-today-card:has(.bear-start) { padding:0; border:0; background:none; }
-[data-skin="bear"] .bear-today-card .bear-start + .bear-cp-block { margin-top:var(--sp-4); padding:12px 16px; border:1px solid var(--gray-6); border-radius:var(--r-2); background:var(--card); }
+[data-skin="bear"] .bear-today-card .bear-start + .bear-cp-block { margin-top:var(--sp-4); padding-top:var(--sp-4); border-top:1px solid var(--gray-6); }
 [data-skin="bear"] .bear-start-title { margin:0; font-size:var(--fs-4); line-height:var(--lh-4); font-weight:600; color:var(--ink); }
 [data-skin="bear"] .bear-start-body { margin:0; font-size:var(--fs-2); line-height:var(--lh-2); color:var(--soft); }
 [data-skin="bear"] .bear-start-form { display:flex; gap:var(--sp-2); align-items:center; max-width:440px; }

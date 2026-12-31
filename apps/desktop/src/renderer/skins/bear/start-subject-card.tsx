@@ -32,7 +32,7 @@ export function StartSubjectCard({
       ? copy.failed(createSubject?.error ?? copy.unknown)
       : null;
   return (
-    <div className="bear-card bear-start">
+    <div className="bear-start">
       <h3 className="bear-start-title">{copy.title}</h3>
       <p className="bear-start-body">{copy.body}</p>
       <form className="bear-start-form" onSubmit={(event) => void submit(event)}>
