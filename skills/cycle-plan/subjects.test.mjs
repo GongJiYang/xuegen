@@ -310,6 +310,19 @@ test("create：没有 index.md 或没有「## 科目」照样建成，不登记"
   }
 });
 
+test("create：「## 科目」下面还是空的，登记后和下一个标题之间留一行空行", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subjects-gap-"));
+  try {
+    await mkdir(join(vault, "wiki"), { recursive: true });
+    await writeFile(join(vault, "wiki", "index.md"), "# 目录\n\n## 科目\n\n## 课程\n");
+    const out = await createCli(vault, "操作系统", ["--today", "2026-12-30"]);
+    const text = await readFile(join(vault, "wiki", "index.md"), "utf8");
+    assert.equal(text, `# 目录\n\n## 科目\n\n- [[subjects/${out.id}]] - 操作系统\n\n## 课程\n`);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
 test("create：空名、超长名、坏字符报错且不写文件", async () => {
   const vault = await mkdtemp(join(tmpdir(), "subjects-bad-"));
   try {

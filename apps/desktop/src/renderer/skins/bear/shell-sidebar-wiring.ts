@@ -1,16 +1,17 @@
+import type { Dispatch, SetStateAction } from "react";
 import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import type { Folder } from "../../core/nav/folders.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
-import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
+import { useCreateSubject, type CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { ToolId } from "../contract.js";
 import type { ShellSidebarProps } from "./shell-sidebar.js";
 import type { useShellCanvas } from "./shell-with-sidebar-canvas.js";
 import { sidebarCanvasItems } from "./sidebar-canvases.js";
 import type { SubjectPageProps } from "./subject-page.js";
-import type { DomainsSink } from "./tiles-context.js";
+import { withDomain, type DomainsSink } from "./tiles-context.js";
 import type { SessionsView } from "../contract.js";
 
 export interface ShellSidebarWiringInput {
@@ -133,4 +134,16 @@ export function subjectAskSessions(
         date: group.date,
       })),
   );
+}
+
+export function useShellCreateSubject(
+  setDomains: Dispatch<SetStateAction<DomainsSink | null>>,
+  openSubject: (id: string) => void,
+): CreateSubjectApi {
+  return useCreateSubject({
+    open: (id, title) => {
+      setDomains((current) => withDomain(current, id, title));
+      openSubject(id);
+    },
+  });
 }

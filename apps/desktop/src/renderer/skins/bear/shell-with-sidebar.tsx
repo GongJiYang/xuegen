@@ -31,13 +31,13 @@ import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { useCanvases } from "../../core/canvas/use-canvases.js";
 import { ShellCanvasToast, useShellCanvas, useSidebarDataKeeper } from "./shell-with-sidebar-canvas.js";
 import { ShellSidebar } from "./shell-sidebar.js";
-import { subjectAskSessions, subjectTitleOf, useShellSidebarWiring } from "./shell-sidebar-wiring.js";
+import { subjectAskSessions, subjectTitleOf, useShellSidebarWiring, useShellCreateSubject } from "./shell-sidebar-wiring.js";
 import type { StudyTabRequest, StudyTabSwitch } from "./study-slot.js";
 import { courseSlugOf, PAGE_TITLES } from "./shell-page-titles.js";
 import { useComposerMenuRequest } from "./use-composer-menu-request.js";
 import { StudyRouteContext, useShellStudyRoute, withStudyCancel, withStudyCancelSessions } from "./study-route.js";
 import { shellNavOf } from "./shell-nav.js";
-import { CreateSubjectContext, useCreateSubject } from "../../core/nav/use-create-subject.js";
+import { CreateSubjectContext } from "../../core/nav/use-create-subject.js";
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
 export function ShellWithSidebar(props: ShellProps): ReactElement {
@@ -96,7 +96,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const canvas = useShellCanvas(canvases, page, goPage, props.sessions);
   const study = useShellStudyRoute({ props, page, domains, canvas, onPage: goPage });
   const canvasView = withStudyCancel(canvas, study.cancel);
-  const createSubject = useCreateSubject({ open: canvasView.subjectOpen.open });
+  const createSubject = useShellCreateSubject(setDomains, canvasView.subjectOpen.open);
   const shellProps = withStudyCancelSessions(props, canvasView.subjectOpen.cancel);
   const view = sidebarView(props.tabs, shellProps.sessions, pending);
   useFollowSession(view.todayActive, page, setPage);

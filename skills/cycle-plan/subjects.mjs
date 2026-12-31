@@ -266,7 +266,7 @@ function addIndexLine(text, id, title) {
     at = heading + 1;
     while (at < lines.length - 1 && lines[at].trim() === "") at += 1;
   }
-  lines.splice(at, 0, line);
+  lines.splice(at, 0, line, ...(/^#/.test(lines[at] ?? "") ? [""] : []));
   return lines.join("\n");
 }
 

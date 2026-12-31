@@ -37,7 +37,7 @@ describe("useCreateSubject", () => {
       pending.resolve({ ok: true, data: { ok: true, id: "subject-20261230-1", title: "操作系统", created: true } });
       expect(await first).toBe(true);
     });
-    expect(open).toHaveBeenCalledWith("subject-20261230-1");
+    expect(open).toHaveBeenCalledWith("subject-20261230-1", "操作系统");
     expect(result.current.busy).toBe(false);
     expect(result.current.error).toBeNull();
   });
@@ -52,7 +52,7 @@ describe("useCreateSubject", () => {
     await act(async () => {
       expect(await result.current.create("Operating Systems")).toBe(true);
     });
-    expect(open).toHaveBeenCalledWith("operating-systems");
+    expect(open).toHaveBeenCalledWith("operating-systems", "Operating Systems");
   });
 
   it("失败给出大白话原因、不打开画布，能再试", async () => {
@@ -78,6 +78,6 @@ describe("useCreateSubject", () => {
     });
     expect(clientMock.data).toHaveBeenCalledTimes(2);
     expect(result.current.error).toBeNull();
-    expect(open).toHaveBeenCalledWith("subject-20261230-1");
+    expect(open).toHaveBeenCalledWith("subject-20261230-1", "操作系统");
   });
 });

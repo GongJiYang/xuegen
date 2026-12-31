@@ -17,7 +17,7 @@ function plainReason(message: string): string {
     .trim();
 }
 
-export function useCreateSubject(options: { open: (id: string) => void }): CreateSubjectApi {
+export function useCreateSubject(options: { open: (id: string, title: string) => void }): CreateSubjectApi {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
@@ -39,7 +39,7 @@ export function useCreateSubject(options: { open: (id: string) => void }): Creat
         setError(plainReason(result.error));
         return false;
       }
-      openRef.current(result.data.id);
+      openRef.current(result.data.id, result.data.title);
       return true;
     } catch (reason) {
       setError(plainReason(reason instanceof Error ? reason.message : String(reason)));
