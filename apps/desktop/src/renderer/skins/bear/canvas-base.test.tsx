@@ -19,8 +19,10 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { pluginsStrings } from "../../core/canvas/plugins-strings.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
+import { courseLineStrings } from "../../core/canvas/course-line.js";
 import { endArticle } from "../../core/lesson-article/strings.js";
 import { setPhase, stateKey } from "../../core/canvas/finish-core.js";
+import { setTodayOverride } from "../../core/today.js";
 import { resetTeachStore } from "../../core/canvas/teach-store.js";
 import { resetAskStore } from "../../core/canvas/ask-store.js";
 import { resetGradeStore } from "../../core/canvas/grade-store.js";
@@ -30,6 +32,7 @@ import { resetFinishStore } from "../../core/canvas/finish-store.js";
 import { resetReviewStore } from "../../core/canvas/review-store.js";
 import { resetFoldRecords } from "../../core/canvas/use-fold-record.js";
 import { CanvasPage, type CanvasPageProps } from "./canvas-page.js";
+import { StudySlotContext } from "./study-slot.js";
 
 class TestPointerEvent extends MouseEvent {
   readonly pointerId: number;
@@ -90,12 +93,16 @@ if (typeof Element.prototype.animate !== "function") {
 }
 
 const NOW = "2026-12-22T09:00:00.000Z";
+const TODAY = "2026-12-22";
 const TEACH_NAME = PLUGINS.find((plugin) => plugin.id === "teach")?.name ?? "";
 const AI_LABEL = canvasStrings.linkWhyTitle;
 const LESSON_PAGES = pagesLabel({ format: "pdf", range: { from: 20, to: 40 } });
+const CONCEPT_ONE_PATH = "wiki/knowledge/concepts/demo/010-alpha.md";
+const CONCEPT_TWO_PATH = "wiki/knowledge/concepts/demo/020-beta.md";
 
 let docs: Map<string, CanvasDoc>;
 let recordStatusCalls: string[];
+let studySlot: HTMLElement;
 
 function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
   return {
@@ -202,14 +209,19 @@ function answerCard(id: string, x = 0, y = 0): CanvasDocNode {
   });
 }
 
-function conceptCard(id: string, x = 0, y = 0): CanvasDocNode {
+function conceptCard(
+  id: string,
+  x = 0,
+  y = 0,
+  over: { path?: string; title?: string } = {},
+): CanvasDocNode {
   return {
     ...buildConceptNode({
       id,
       x,
       y,
-      path: "wiki/knowledge/concepts/demo/010-alpha.md",
-      title: "概念一",
+      path: over.path ?? CONCEPT_ONE_PATH,
+      title: over.title ?? canvasStrings.note,
       summary: "概念定义。",
       course: "demo",
       chapter: "Ch1",
@@ -218,7 +230,7 @@ function conceptCard(id: string, x = 0, y = 0): CanvasDocNode {
       lesson: null,
       lessonDate: null,
       material: "m1",
-      sections: ["s3"],
+      sections: ["s4"],
     }),
   };
 }
@@ -241,16 +253,18 @@ function setView(id: string): void {
 
 function renderPage(id: string, extra: Partial<CanvasPageProps> = {}): ReturnType<typeof render> {
   return render(
-    <CanvasPage
-      canvasId={id}
-      items={[] as CanvasListItem[]}
-      create={vi.fn(async () => null)}
-      rename={vi.fn(async () => true)}
-      onOpen={vi.fn()}
-      onMakeCards={vi.fn()}
-      agentReady
-      {...extra}
-    />,
+    <StudySlotContext.Provider value={studySlot}>
+      <CanvasPage
+        canvasId={id}
+        items={[] as CanvasListItem[]}
+        create={vi.fn(async () => null)}
+        rename={vi.fn(async () => true)}
+        onOpen={vi.fn()}
+        onMakeCards={vi.fn()}
+        agentReady
+        {...extra}
+      />
+    </StudySlotContext.Provider>,
   );
 }
 
@@ -313,6 +327,7 @@ function mockRangeRect(): void {
 }
 
 beforeEach(() => {
+  setTodayOverride(TODAY);
   resetTeachStore();
   resetAskStore();
   resetGradeStore();
@@ -323,6 +338,9 @@ beforeEach(() => {
   resetFoldRecords();
   docs = new Map();
   recordStatusCalls = [];
+  studySlot = document.createElement("div");
+  studySlot.dataset.testStudySlot = "";
+  document.body.appendChild(studySlot);
   window.localStorage.clear();
   window.getSelection()?.removeAllRanges();
   mockRangeRect();
@@ -353,15 +371,85 @@ beforeEach(() => {
     }
     if (kind === "material.choices") return Promise.resolve({ ok: true, data: [] });
     if (kind === "wiki.read") {
-      return Promise.resolve({ ok: true, data: { title: "概念一", markdown: "# 概念一\n\n定义内容" } });
+      if (request.path === CONCEPT_ONE_PATH) {
+        return Promise.resolve({
+          ok: true,
+          data: {
+            title: canvasStrings.note,
+            markdown: `# ${canvasStrings.note}\n\n定义内容\n\n[[knowledge/concepts/demo/020-beta]]`,
+          },
+        });
+      }
+      if (request.path === CONCEPT_TWO_PATH) {
+        return Promise.resolve({
+          ok: true,
+          data: {
+            title: canvasStrings.materialLabel,
+            markdown: `# ${canvasStrings.materialLabel}\n\n定义内容\n\n[[knowledge/concepts/demo/010-alpha]]`,
+          },
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        data: { title: canvasStrings.note, markdown: `# ${canvasStrings.note}\n\n定义内容` },
+      });
     }
     if (kind === "subject.outline") {
       return Promise.resolve({
         ok: true,
-        data: { subject: { id: "demo", title: "演示" }, courses: [], concepts: [] },
+        data: {
+          subject: { id: "demo", title: "演示" },
+          courses: [
+            {
+              slug: "demo",
+              title: "演示课",
+              book: null,
+              lessons: [
+                {
+                  id: "D1",
+                  date: TODAY,
+                  plannedDate: TODAY,
+                  done: false,
+                  content: "§1 第一课",
+                },
+              ],
+              overview: null,
+              skips: [],
+            },
+          ],
+          concepts: [],
+        },
       });
     }
-    if (kind === "course.today") return Promise.resolve({ ok: true, data: [] });
+    if (kind === "course.today") {
+      const lesson = {
+        id: "D1",
+        date: TODAY,
+        plannedDate: TODAY,
+        kind: "new",
+        content: "§1 第一课",
+        material: "书",
+        doneWhen: "能讲",
+        done: false,
+      };
+      return Promise.resolve({
+        ok: true,
+        data: [
+          {
+            slug: "demo",
+            title: "演示课",
+            hasSchedule: true,
+            archived: false,
+            todayLesson: lesson,
+            nextLesson: lesson,
+            defaultLesson: lesson,
+            upcoming: null,
+            plannedToday: [lesson],
+            overdue: [],
+          },
+        ],
+      });
+    }
     if (kind === "course.recordStatus") {
       recordStatusCalls.push(String(request.record));
       if (request.record === "rec-err") {
@@ -405,6 +493,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  studySlot.remove();
+  setTodayOverride(null);
   resetTeachStore();
   resetFinishStore();
   resetReviewStore();
@@ -580,6 +670,9 @@ const BASE_CONTROLS: ReadonlySet<string> = new Set([
   canvasStrings.collapseSection("Ch1"),
   canvasStrings.materialOpenOriginal,
   conceptStrings.learned,
+  conceptStrings.related(1),
+  canvasStrings.note,
+  canvasStrings.materialLabel,
   conceptStrings.expand,
   conceptStrings.collapse,
   conceptStrings.openOriginal("p.1", "paper"),
@@ -635,12 +728,6 @@ function labelOf(element: Element): string {
   return (element.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-function collectControls(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)]
-    .filter(isShown)
-    .map(labelOf);
-}
-
 function isAllowedControl(element: Element, label: string): boolean {
   if (!BASE_CONTROLS.has(label)) return false;
   if (label !== canvasStrings.foldRetry) return true;
@@ -648,13 +735,28 @@ function isAllowedControl(element: Element, label: string): boolean {
   return box !== null && (box.textContent ?? "").includes(canvasStrings.foldRecordReadFailed);
 }
 
-function assertControlsAllowed(container: HTMLElement, canvasName: string): void {
-  const offenders = [...container.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)]
+function collectOffenders(): string[] {
+  return [...document.body.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)]
     .filter(isShown)
     .filter((element) => !isAllowedControl(element, labelOf(element)))
     .map(labelOf);
+}
+
+function assertControlsAllowed(canvasName: string): void {
+  const offenders = collectOffenders();
   if (offenders.length > 0) {
     throw new Error(`${canvasName} 出现基础清单外的控件：${offenders.join("、")}`);
+  }
+}
+
+async function expandAllMaterialSections(): Promise<void> {
+  for (;;) {
+    const collapsed = document.body.querySelector<HTMLButtonElement>(
+      ".bear-mat-tri[aria-expanded='false']",
+    );
+    if (collapsed === null) return;
+    fireEvent.click(collapsed);
+    await waitFor(() => expect(collapsed.getAttribute("aria-expanded")).toBe("true"));
   }
 }
 
@@ -672,7 +774,8 @@ async function checkCanvasStates(
   nodeIds: readonly string[],
   edgeIds: readonly string[],
 ): Promise<void> {
-  assertControlsAllowed(container, canvasName);
+  await expandAllMaterialSections();
+  assertControlsAllowed(canvasName);
   for (const id of nodeIds) {
     const slot = container.querySelector<HTMLElement>(`[data-node-slot="${id}"]`);
     if (slot === null) throw new Error(`${canvasName} 找不到卡片 ${id}`);
@@ -681,7 +784,23 @@ async function checkCanvasStates(
     await waitFor(() =>
       expect(slot.querySelector('.bear-node[data-selected]')).not.toBeNull(),
     );
-    assertControlsAllowed(container, `${canvasName} · 选中卡片 ${id}`);
+    assertControlsAllowed(`${canvasName} · 选中卡片 ${id}`);
+    if (slot.querySelector('.bear-node[data-kind="concept"]') !== null) {
+      const trigger = await waitFor(() => {
+        const element = document.body.querySelector<HTMLElement>(".bear-canvas-ask-rel");
+        expect(element).not.toBeNull();
+        return element!;
+      });
+      fireEvent.click(trigger);
+      const menu = await waitFor(() => {
+        const element = document.body.querySelector<HTMLElement>(".bear-related-menu");
+        expect(element).not.toBeNull();
+        return element!;
+      });
+      assertControlsAllowed(`${canvasName} · 相关菜单 ${id}`);
+      fireEvent.keyDown(menu, { key: "Escape" });
+      await waitFor(() => expect(document.body.querySelector(".bear-related-menu")).toBeNull());
+    }
   }
   for (const id of edgeIds) {
     const hit = container.querySelector<SVGPathElement>(`.bear-canvas-edge-hit[data-link-id="${id}"]`);
@@ -690,7 +809,7 @@ async function checkCanvasStates(
     await waitFor(() =>
       expect(container.querySelector(".bear-canvas-edges [data-selected]")).not.toBeNull(),
     );
-    assertControlsAllowed(container, `${canvasName} · 选中线 ${id}`);
+    assertControlsAllowed(`${canvasName} · 选中线 ${id}`);
   }
   const paragraph = container.querySelector<HTMLElement>(".bear-lesson-p");
   if (paragraph === null) throw new Error(`${canvasName} 找不到可选文字`);
@@ -699,13 +818,26 @@ async function checkCanvasStates(
     document.dispatchEvent(new Event("selectionchange"));
   });
   await waitFor(() => expect(container.querySelector(".bear-canvas-sel-float")).not.toBeNull());
-  assertControlsAllowed(container, `${canvasName} · 选中文字`);
+  assertControlsAllowed(`${canvasName} · 选中文字`);
 }
 
 function allKindsDoc(): CanvasDoc {
   const nodes: CanvasDocNode[] = [
     node("n1", { x: 0, y: 0, text: "笔记正文" }),
-    materialNode("m1", {}, 500, 0),
+    materialNode(
+      "m1",
+      {
+        pages: 50,
+        sections: [
+          { id: "s1", level: 1, title: "Ch1", from: 1, to: 19 },
+          { id: "s2", level: 2, title: "Sec 1.1", from: 3, to: 8 },
+          { id: "s3", level: 1, title: "Ch2", from: 20, to: 40 },
+          { id: "s4", level: 1, title: "Ch3", from: 41, to: 50 },
+        ],
+      },
+      500,
+      0,
+    ),
     materialNode(
       "m2",
       { sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 10 }], pages: 10 },
@@ -735,6 +867,7 @@ function allKindsDoc(): CanvasDoc {
     answerCard("a1", 1000, 500),
     conceptCard("k1", 1500, 500),
     foldCard("f1", "demo/D2", 2000, 500),
+    conceptCard("k2", 2500, 500, { path: CONCEPT_TWO_PATH, title: canvasStrings.materialLabel }),
   ];
   const edges: CanvasDocEdge[] = [
     {
@@ -930,20 +1063,27 @@ describe("画布全关守卫", () => {
     setView("empty");
     const empty = renderPage("empty");
     await screen.findByText(canvasStrings.emptyPlainTitle);
-    assertControlsAllowed(empty.container, "空画布");
+    assertControlsAllowed("空画布");
     empty.unmount();
 
     docs.set("all", allKindsDoc());
     setView("all");
     const all = renderPage("all");
-    await waitSlotsVisible(all.container, 9);
+    await waitSlotsVisible(all.container, 10);
     await waitFor(() => expect(all.container.textContent).toContain(canvasStrings.foldVerified));
     await checkCanvasStates(
       all.container,
       "所有 kind 的画布",
-      ["n1", "m1", "m2", "m3", "m4", "c1", "a1", "k1", "f1"],
+      ["n1", "m1", "m2", "m3", "m4", "c1", "a1", "k1", "f1", "k2"],
       ["e-user", "e-ai", "e-flow"],
     );
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.addMaterialMenu }));
+    await waitFor(() =>
+      expect(document.body.querySelectorAll('[role="menuitem"]')).toHaveLength(3),
+    );
+    assertControlsAllowed("所有 kind 的画布 · ＋ 资料菜单");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(document.body.querySelectorAll('[role="menuitem"]')).toHaveLength(0));
     all.unmount();
 
     setPhase(stateKey("subject", "demo/D3"), "failed", "写不动");
@@ -963,30 +1103,80 @@ describe("画布全关守卫", () => {
     );
     subject.unmount();
 
+    const requestKinds = clientMock.data.mock.calls.map(
+      (call) => (call[0] as { kind: string }).kind,
+    );
+    expect(requestKinds).not.toContain("subject.outline");
+    expect(requestKinds).not.toContain("course.today");
     expect(clientMock.send).not.toHaveBeenCalled();
   });
 
-  it("讲课打开时同样的收集会抓到清单外的按钮", async () => {
-    docs.set(
-      "teach-on",
-      withPlugins(
-        makeDoc("", [
-          materialNode(
-            "m1",
-            {
-              status: "needs-model",
-              sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }],
-            },
-          ),
-          lessonCard("c1"),
-        ]),
-        { ...allCanvasPluginsOff(), teach: true },
-      ),
-    );
-    setView("teach-on");
-    const { container } = renderPage("teach-on");
-    await waitSlotsVisible(container, 2);
-    expect(collectControls(container)).toContain(canvasStrings.materialSplit);
-    expect(() => assertControlsAllowed(container, "讲课开")).toThrow(canvasStrings.materialSplit);
+  const PLUGIN_EXPECTATIONS: Record<
+    string,
+    { kind: "controls"; labels: readonly string[] } | { kind: "none"; reason: string }
+  > = {
+    course: {
+      kind: "controls",
+      labels: [courseLineStrings.switchLesson, courseLineStrings.studyLesson],
+    },
+    teach: {
+      kind: "controls",
+      labels: [canvasStrings.teachSection, canvasStrings.materialSplit],
+    },
+    ask: { kind: "controls", labels: [canvasStrings.askXuegen] },
+    link: { kind: "none", reason: "自动连线没有界面控件" },
+    find: { kind: "controls", labels: [findStrings.action] },
+  };
+
+  it("五个插件各打开一个，同样的收集都会抓到清单外的控件", async () => {
+    for (const plugin of PLUGINS) {
+      const expected = PLUGIN_EXPECTATIONS[plugin.id];
+      if (expected === undefined) throw new Error(`插件 ${plugin.id} 没写守卫预期`);
+      const id = `plugin-${plugin.id}`;
+      docs.set(
+        id,
+        withPlugins(allKindsDoc(), { ...allCanvasPluginsOff(), [plugin.id]: true }),
+      );
+      setView(id);
+      const view = renderPage(id);
+      await waitSlotsVisible(view.container, 10);
+      if (plugin.id === "course") {
+        await screen.findByRole("group", { name: courseLineStrings.label });
+      }
+      if (plugin.id === "teach") {
+        await expandAllMaterialSections();
+      }
+      if (plugin.id === "ask") {
+        await screen.findByRole("button", { name: canvasStrings.askXuegen });
+      }
+      if (plugin.id === "find") {
+        const slot = view.container.querySelector<HTMLElement>('[data-node-slot="n1"]');
+        if (slot === null) throw new Error("找不到笔记卡片");
+        fireEvent.click(slot.querySelector<HTMLElement>(".bear-node-head") ?? slot);
+        await waitFor(() =>
+          expect(view.container.querySelector(".bear-canvas-node-tool")).not.toBeNull(),
+        );
+      }
+      const offenders = collectOffenders();
+      if (expected.kind === "none") {
+        expect(expected.reason).toBe("自动连线没有界面控件");
+        expect(offenders).toEqual([]);
+      } else {
+        expect(offenders).toEqual(expect.arrayContaining([...expected.labels]));
+        if (plugin.id === "teach") {
+          expect(offenders.filter((label) => label === canvasStrings.teachSection)).toHaveLength(2);
+        }
+        expect(() => assertControlsAllowed(`${plugin.name} 打开`)).toThrow();
+      }
+      cleanup();
+      resetTeachStore();
+      resetAskStore();
+      resetFindStore();
+      resetLinkStore();
+      resetFinishStore();
+      resetReviewStore();
+      resetFoldRecords();
+      window.getSelection()?.removeAllRanges();
+    }
   });
 });
