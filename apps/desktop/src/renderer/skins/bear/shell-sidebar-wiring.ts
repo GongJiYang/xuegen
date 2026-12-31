@@ -3,6 +3,7 @@ import type { Folder } from "../../core/nav/folders.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { ToolId } from "../contract.js";
 import type { ShellSidebarProps } from "./shell-sidebar.js";
@@ -24,6 +25,7 @@ export interface ShellSidebarWiringInput {
   tiles: PanelTile[];
   folders: Folder[];
   customApi: CustomFoldersApi;
+  createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   subjectId: string | null;
   trashCount: number;
@@ -87,6 +89,7 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
     tiles: input.tiles,
     folders: input.folders,
     customApi: input.customApi,
+    createSubject: input.createSubject,
     onPickSession: (file) => {
       subjectOpen.cancel();
       input.onPickSession(file);

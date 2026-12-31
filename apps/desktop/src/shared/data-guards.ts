@@ -252,6 +252,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
       );
     case "subjects.list":
       return typeof value.date === "string" && isIsoDate(value.date);
+    case "subject.create": return typeof value.title === "string" && value.title.trim().length > 0 && value.title.length <= 60;
     case "map.route":
     case "map.subjects":
       return typeof value.today === "string" && isIsoDate(value.today);
@@ -284,9 +285,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return isKeysRequest(value);
     case "check.run": case "check.last": case "prefs.list":
       return true;
-    case "course.stop":
-    case "course.resume":
-      return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug);
+    case "course.stop": case "course.resume": return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug);
     case "course.end":
     case "course.record":
     case "course.finish":

@@ -25,6 +25,8 @@ import { ShelfTabs } from "./control-shelf-tabs.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { NavSectionContext, showBlock } from "./nav-section.js";
 import { DomainsSinkContext, TilesSinkContext } from "./tiles-context.js";
+import { CreateSubjectContext } from "../../core/nav/use-create-subject.js";
+import { StartSubjectCard } from "./start-subject-card.js";
 
 /**
  * 总控 v3 ①: the six tiles are one status line, each a button that jumps to its
@@ -92,6 +94,8 @@ const BLOCK_IDS: Partial<Record<PanelTile["key"], string>> = {
 
 export function ControlPanel(props: ControlPanelProps) {
   const section = useContext(NavSectionContext);
+  const createSubject = useContext(CreateSubjectContext);
+  const noSubjects = props.domains !== undefined && props.domains !== null && props.domains.length === 0;
   const sink = useContext(TilesSinkContext);
   useEffect(() => {
     sink?.(props.tiles);
@@ -210,12 +214,14 @@ export function ControlPanel(props: ControlPanelProps) {
                 week={null}
                 month={null}
                 todayCard={
-                  props.todayCard === null ? null : (
+                  props.todayCard !== null ? (
                     <>
                       {props.todayCard}
                       <StudiedRow entries={props.studied} />
                     </>
-                  )
+                  ) : noSubjects && props.shownToday ? (
+                    <StartSubjectCard createSubject={createSubject} />
+                  ) : null
                 }
                 tomorrow={props.tomorrow}
                 dayNote={props.dayNote}

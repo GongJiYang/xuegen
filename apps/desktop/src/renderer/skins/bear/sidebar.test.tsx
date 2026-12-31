@@ -8,6 +8,7 @@ import { BearSidebar } from "./sidebar.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { Folder, FolderRow } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { navStrings } from "../../core/nav/strings.js";
@@ -72,10 +73,19 @@ function lessonRow(overrides: Partial<FolderRow> & { file: string; title: string
 function customApi(overrides: Partial<CustomFoldersApi> = {}): CustomFoldersApi {
   return {
     folders: [],
-    create: vi.fn(),
     rename: vi.fn(),
     remove: vi.fn(),
     move: vi.fn(),
+    ...overrides,
+  };
+}
+
+function createSubjectApi(overrides: Partial<CreateSubjectApi> = {}): CreateSubjectApi {
+  return {
+    create: vi.fn().mockResolvedValue(true),
+    busy: false,
+    error: null,
+    clearError: vi.fn(),
     ...overrides,
   };
 }
@@ -89,6 +99,7 @@ function renderSidebar({
   tiles = [],
   folders = [],
   api = customApi(),
+  createSubject = createSubjectApi(),
   onPickSession = vi.fn(),
   onOpenSubject = vi.fn(),
   subjectId = null,
@@ -102,6 +113,7 @@ function renderSidebar({
   tiles?: PanelTile[];
   folders?: Folder[];
   api?: CustomFoldersApi;
+  createSubject?: CreateSubjectApi | null;
   onPickSession?: (file: string) => void;
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
@@ -118,6 +130,7 @@ function renderSidebar({
       tiles={tiles}
       folders={folders}
       customApi={api}
+      createSubject={createSubject}
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
       subjectId={subjectId}
@@ -468,12 +481,31 @@ describe("BearSidebar 科目文件夹", () => {
     expect(pulses[0]?.closest(".bear-side-item")?.textContent).toContain("D3");
   });
 
-  it("新建文件夹：输入名字回车后出现并调 create", async () => {
+  it("「＋」输入名字回车调新建科目，不多出 custom: 文件夹", async () => {
     const api = customApi();
-    renderSidebar({ api });
+    const createSubject = createSubjectApi();
+    const { container } = renderSidebar({ api, createSubject });
     await userEvent.click(screen.getByRole("button", { name: navStrings.newFolderLabel }));
-    await userEvent.type(screen.getByPlaceholderText(navStrings.folderNamePlaceholder), "考研{Enter}");
-    expect(api.create).toHaveBeenCalledWith("考研");
+    await userEvent.type(screen.getByPlaceholderText(navStrings.folderNamePlaceholder), "操作系统{Enter}");
+    expect(createSubject.create).toHaveBeenCalledWith("操作系统");
+    expect(screen.queryByPlaceholderText(navStrings.folderNamePlaceholder)).toBeNull();
+    expect(container.querySelector('.bear-side-folder[data-key^="custom:"]')).toBeNull();
+  });
+
+  it("新建科目失败时输入框和名字留着，下面写原因，Esc 取消", async () => {
+    const createSubject = createSubjectApi({
+      create: vi.fn().mockResolvedValue(false),
+      error: "科目名不能包含引号",
+    });
+    renderSidebar({ createSubject });
+    await userEvent.click(screen.getByRole("button", { name: navStrings.newFolderLabel }));
+    const input = screen.getByPlaceholderText(navStrings.folderNamePlaceholder);
+    await userEvent.type(input, "操作系统{Enter}");
+    expect(createSubject.create).toHaveBeenCalledWith("操作系统");
+    expect(screen.getByPlaceholderText(navStrings.folderNamePlaceholder)).toBeTruthy();
+    expect((screen.getByPlaceholderText(navStrings.folderNamePlaceholder) as HTMLInputElement).value).toBe("操作系统");
+    expect(screen.getByRole("alert").textContent).toContain("没建成：科目名不能包含引号");
+    await userEvent.keyboard("{Escape}");
     expect(screen.queryByPlaceholderText(navStrings.folderNamePlaceholder)).toBeNull();
   });
 

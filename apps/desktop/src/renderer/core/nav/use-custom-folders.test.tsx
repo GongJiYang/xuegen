@@ -8,32 +8,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function seed(folders: { id: string; name: string; files: string[] }[]): void {
+  window.localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
+}
+
 function twoFolders() {
-  let clock = 1000;
-  vi.spyOn(Date, "now").mockImplementation(() => clock++);
+  seed([
+    { id: "f1", name: "考研", files: [] },
+    { id: "f2", name: "工作", files: [] },
+  ]);
   const hook = renderHook(() => useCustomFolders());
-  act(() => hook.result.current.create("考研"));
-  act(() => hook.result.current.create("工作"));
   const [first, second] = hook.result.current.folders;
-  if (first === undefined || second === undefined) throw new Error("folders were not created");
+  if (first === undefined || second === undefined) throw new Error("folders were not loaded");
   return { ...hook, first, second };
 }
 
 describe("useCustomFolders", () => {
-  it("新建后写进 localStorage，名字 trim 后为空的不建", () => {
-    const { result } = renderHook(() => useCustomFolders());
-    act(() => result.current.create("  考研  "));
-    expect(result.current.folders.map((folder) => folder.name)).toEqual(["考研"]);
-    expect(JSON.parse(window.localStorage.getItem(FOLDERS_KEY) ?? "[]")).toHaveLength(1);
-    act(() => result.current.create("   "));
-    expect(result.current.folders).toHaveLength(1);
-  });
-
   it("改名", () => {
+    seed([{ id: "f1", name: "考研", files: [] }]);
     const { result } = renderHook(() => useCustomFolders());
-    act(() => result.current.create("考研"));
-    const id = result.current.folders[0]?.id ?? "";
-    act(() => result.current.rename(id, "考研数学"));
+    act(() => result.current.rename("f1", "考研数学"));
     expect(result.current.folders[0]?.name).toBe("考研数学");
   });
 

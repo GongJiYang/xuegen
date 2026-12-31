@@ -37,6 +37,7 @@ import { courseSlugOf, PAGE_TITLES } from "./shell-page-titles.js";
 import { useComposerMenuRequest } from "./use-composer-menu-request.js";
 import { StudyRouteContext, useShellStudyRoute, withStudyCancel, withStudyCancelSessions } from "./study-route.js";
 import { shellNavOf } from "./shell-nav.js";
+import { CreateSubjectContext, useCreateSubject } from "../../core/nav/use-create-subject.js";
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
 export function ShellWithSidebar(props: ShellProps): ReactElement {
@@ -95,6 +96,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const canvas = useShellCanvas(canvases, page, goPage, props.sessions);
   const study = useShellStudyRoute({ props, page, domains, canvas, onPage: goPage });
   const canvasView = withStudyCancel(canvas, study.cancel);
+  const createSubject = useCreateSubject({ open: canvasView.subjectOpen.open });
   const shellProps = withStudyCancelSessions(props, canvasView.subjectOpen.cancel);
   const view = sidebarView(props.tabs, shellProps.sessions, pending);
   useFollowSession(view.todayActive, page, setPage);
@@ -123,7 +125,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     () => shellNavOf({ goPage, setSubjectId, setSubjectTab, setSubjectNonce, openKeys, onOpenBook: props.onOpenBook, onPrompt: props.onPrompt }),
     [goPage, openKeys, props.onOpenBook, props.onPrompt],
   );
-  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, onPickSession: props.sessions.onPick, subjectId, trashCount: trash.entries.length + canvasView.trashCount, canvas: canvasView, domains });
+  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, createSubject, onPickSession: props.sessions.onPick, subjectId, trashCount: trash.entries.length + canvasView.trashCount, canvas: canvasView, domains });
   const canvasSubjectId = sidebar.subjectCanvasId;
   const studySwitch = useMemo<StudyTabSwitch>(
     () => ({
@@ -134,7 +136,9 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   );
   const wrap = (node: ReactElement): ReactElement => (
     <ShellProviders model={model} studySlot={studySlot} studySwitch={studySwitch} keysFocus={keysFocus} keysFocusTarget={keysFocusTarget} keysFocusHandled={keysFocusHandled} markKeysFocusHandled={markKeysFocusHandled}>
-      <StudyRouteContext.Provider value={study.view}>{node}</StudyRouteContext.Provider>
+      <CreateSubjectContext.Provider value={createSubject}>
+        <StudyRouteContext.Provider value={study.view}>{node}</StudyRouteContext.Provider>
+      </CreateSubjectContext.Provider>
     </ShellProviders>
   );
   if (props.focusMode) {

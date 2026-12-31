@@ -35,7 +35,7 @@ function view(): SidebarView {
 }
 
 function customApi(): CustomFoldersApi {
-  return { folders: [], create: vi.fn(), rename: vi.fn(), remove: vi.fn(), move: vi.fn() };
+  return { folders: [], rename: vi.fn(), remove: vi.fn(), move: vi.fn() };
 }
 
 function renderSidebar({

@@ -374,6 +374,12 @@ const CASES: Case[] = [
     args: ["list", VAULT, "--date", TODAY, "--json"],
   },
   {
+    name: "subject.create",
+    request: { kind: "subject.create", title: "操作系统" },
+    script: "cycle-plan/subjects.mjs",
+    args: ["create", VAULT, "--title", "操作系统", "--today", TODAY, "--json"],
+  },
+  {
     name: "prefs.list",
     request: { kind: "prefs.list" },
     script: "course/subject-prefs.mjs",

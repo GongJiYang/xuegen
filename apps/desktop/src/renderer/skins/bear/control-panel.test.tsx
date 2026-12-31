@@ -22,6 +22,7 @@ import type { RoutineState } from "@shared/routine.js";
 import { ControlPanel, StatusStrip } from "./control-panel.js";
 import { NavSectionContext, type NavSection } from "./nav-section.js";
 import { TilesSinkContext } from "./tiles-context.js";
+import { CreateSubjectContext, type CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 
 afterEach(cleanup);
 
@@ -382,6 +383,70 @@ describe("Bear 总控面板布局", () => {
     const labels2 = [...head2.querySelectorAll("button")].map((b) => b.textContent);
     expect(labels2).toEqual([strings.panel.backToToday, strings.panel.todayPrint]);
     expect(labels2).not.toContain(strings.panel.todaySettings);
+  });
+
+  function createApi(overrides: Partial<CreateSubjectApi> = {}): CreateSubjectApi {
+    return {
+      create: vi.fn().mockResolvedValue(true),
+      busy: false,
+      error: null,
+      clearError: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it("没有科目时今天块出现「从一个科目开始」，读取中或有科目时不出现", () => {
+    const shown = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    expect(shown.container.textContent).toContain(boardStrings.startSubject.title);
+    expect(shown.container.textContent).toContain(boardStrings.startSubject.body);
+    expect(shown.container.querySelector(".bear-start")).not.toBeNull();
+    cleanup();
+    const loading = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: null })} />
+      </CreateSubjectContext.Provider>,
+    );
+    expect(loading.container.querySelector(".bear-start")).toBeNull();
+    cleanup();
+    const withSubjects = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: [{ id: "os", title: "操作系统", pages: 0, terms: 0, fresh: 0 }] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    expect(withSubjects.container.querySelector(".bear-start")).toBeNull();
+  });
+
+  it("科目名空着点「新建科目」写「先写一个科目名」，不发请求；回车和按钮一样", async () => {
+    const api = createApi();
+    render(
+      <CreateSubjectContext.Provider value={api}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: boardStrings.startSubject.submit }));
+    expect(screen.getByRole("status").textContent).toBe(boardStrings.startSubject.empty);
+    expect(api.create).not.toHaveBeenCalled();
+    const input = screen.getByPlaceholderText(boardStrings.startSubject.placeholder);
+    await userEvent.type(input, "操作系统{Enter}");
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.create).toHaveBeenCalledWith("操作系统");
+  });
+
+  it("总控卡新建失败写「没建成：原因」", async () => {
+    const api = createApi({ create: vi.fn().mockResolvedValue(false), error: "坏了" });
+    render(
+      <CreateSubjectContext.Provider value={api}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    const input = screen.getByPlaceholderText(boardStrings.startSubject.placeholder);
+    await userEvent.type(input, "操作系统");
+    await userEvent.click(screen.getByRole("button", { name: boardStrings.startSubject.submit }));
+    expect(screen.getByRole("status").textContent).toBe("没建成：坏了");
   });
 
   it("今天卡头部动作按钮按容器 14px 加中号文字链", () => {

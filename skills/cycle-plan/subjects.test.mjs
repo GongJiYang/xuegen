@@ -1,7 +1,8 @@
 // subjects.mjs 的测试：资料行解析、科目页解析、当前周期与主项判断、CLI。全部在临时目录。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ import { listSubjects, parseDefaultStyle, parseList, parseMaterial, parseSubject
 
 const run = promisify(execFile);
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "subjects.mjs");
+const DOMAIN = join(dirname(fileURLToPath(import.meta.url)), "..", "domain", "domain.mjs");
 
 const CYCLE = `---
 cycle: C1
@@ -185,6 +187,193 @@ test("a vault without subjects or cycles gives an empty list", async () => {
   try {
     assert.deepEqual(await listSubjects(vault, "2026-11-06"), { date: "2026-11-06", cycle: null, subjects: [] });
   } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+
+async function createCli(vault, title, extra = [], env = process.env) {
+  const { stdout } = await run("node", [SCRIPT, "create", vault, "--title", title, ...extra, "--json"], { env });
+  return JSON.parse(stdout);
+}
+
+async function createFail(vault, title, extra = []) {
+  let failure = null;
+  try {
+    await run("node", [SCRIPT, "create", vault, "--title", title, ...extra, "--json"]);
+  } catch (error) {
+    failure = error;
+  }
+  assert.ok(failure, `expected create to fail for ${JSON.stringify(title)}`);
+  return failure;
+}
+
+test("create：空库建中文、英文、中英混写科目，页面、id、索引都对，domain 也读得出", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subjects-create-"));
+  try {
+    await mkdir(join(vault, "wiki"), { recursive: true });
+    await writeFile(join(vault, "wiki", "index.md"), "# 索引\n\n## 科目\n\n- [[subjects/old]] - 旧科目\n\n## 其他\n\n- [[x]] - X\n");
+    const zh = await createCli(vault, "  操作系统  ", ["--today", "2026-12-30"]);
+    assert.deepEqual(zh, { ok: true, id: "subject-20261230-1", title: "操作系统", created: true, jj: "skipped" });
+    const page = await readFile(join(vault, "wiki", "subjects", "subject-20261230-1.md"), "utf8");
+    assert.equal(page, "---\nroute: 路线外\nrelated: []\n---\n\n# 操作系统\n\n## Materials\n\n## Courses\n");
+    assert.doesNotMatch(page, /^layer:/m);
+    const parsed = parseSubject(page, zh.id);
+    assert.equal(parsed.title, "操作系统");
+    assert.equal(parsed.route, "路线外");
+    assert.deepEqual(parsed.related, []);
+    const index = await readFile(join(vault, "wiki", "index.md"), "utf8");
+    assert.match(index, /- \[\[subjects\/old\]\] - 旧科目\n- \[\[subjects\/subject-20261230-1\]\] - 操作系统\n\n## 其他/);
+
+    const en = await createCli(vault, "Operating Systems", ["--today", "2026-12-30"]);
+    assert.equal(en.id, "operating-systems");
+    assert.equal(en.title, "Operating Systems");
+    assert.equal(en.created, true);
+    const mixed = await createCli(vault, "操作系统 Linux", ["--today", "2026-12-30"]);
+    assert.equal(mixed.id, "subject-20261230-2");
+    const normalized = await createCli(vault, "  Line\n\tBreak  ", ["--today", "2026-12-30"]);
+    assert.equal(normalized.title, "Line Break");
+    assert.equal(normalized.id, "line-break");
+
+    const list = JSON.parse((await run("node", [SCRIPT, "list", vault, "--date", "2026-12-30", "--json"])).stdout);
+    assert.deepEqual(list.subjects.map((s) => s.slug).sort(), [
+      "line-break",
+      "operating-systems",
+      "subject-20261230-1",
+      "subject-20261230-2",
+    ]);
+    const domainSubjects = JSON.parse((await run("node", [DOMAIN, "subjects", vault, "--json"])).stdout);
+    assert.ok(domainSubjects.some((row) => row.id === en.id && row.title === "Operating Systems"));
+    const outline = JSON.parse((await run("node", [DOMAIN, "outline", vault, en.id, "--today", "2026-12-30", "--json"])).stdout);
+    assert.equal(outline.subject.title, "Operating Systems");
+    const structure = JSON.parse((await run("node", [DOMAIN, "structure", vault, en.id, "--today", "2026-12-30", "--json"])).stdout);
+    assert.equal(structure.subject.title, "Operating Systems");
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("create：同名科目返回 created:false，不写任何文件；去空白、不分大小写", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subjects-dup-"));
+  try {
+    await mkdir(join(vault, "wiki"), { recursive: true });
+    await writeFile(join(vault, "wiki", "index.md"), "# 索引\n\n## 科目\n");
+    const first = await createCli(vault, "Operating Systems", ["--today", "2026-12-30"]);
+    const page = join(vault, "wiki", "subjects", `${first.id}.md`);
+    const before = await readFile(page, "utf8");
+    const indexBefore = await readFile(join(vault, "wiki", "index.md"), "utf8");
+    const again = await createCli(vault, "  operating   SYSTEMS  ", ["--today", "2026-12-31"]);
+    assert.deepEqual(again, { ok: true, id: first.id, title: "Operating Systems", created: false });
+    assert.equal(await readFile(page, "utf8"), before);
+    assert.equal(await readFile(join(vault, "wiki", "index.md"), "utf8"), indexBefore);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("create：id 撞名往后加数字，英文加 -2，中文 fallback 递增", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subjects-collide-"));
+  try {
+    const a = await createCli(vault, "Operating Systems", ["--today", "2026-12-30"]);
+    assert.equal(a.id, "operating-systems");
+    const b = await createCli(vault, "operating-systems", ["--today", "2026-12-30"]);
+    assert.equal(b.id, "operating-systems-2");
+    const c = await createCli(vault, "计算机系统", ["--today", "2026-12-30"]);
+    assert.equal(c.id, "subject-20261230-1");
+    const d = await createCli(vault, "操作系统", ["--today", "2026-12-30"]);
+    assert.equal(d.id, "subject-20261230-2");
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("create：没有 index.md 或没有「## 科目」照样建成，不登记", async () => {
+  const noIndex = await mkdtemp(join(tmpdir(), "subjects-noindex-"));
+  try {
+    const out = await createCli(noIndex, "操作系统", ["--today", "2026-12-30"]);
+    assert.equal(out.created, true);
+    assert.equal(existsSync(join(noIndex, "wiki", "subjects", `${out.id}.md`)), true);
+    assert.equal(existsSync(join(noIndex, "wiki", "index.md")), false);
+  } finally {
+    await rm(noIndex, { recursive: true, force: true });
+  }
+  const noHeading = await mkdtemp(join(tmpdir(), "subjects-noheading-"));
+  try {
+    await mkdir(join(noHeading, "wiki"), { recursive: true });
+    const before = "# 索引\n\n- [[x]] - X\n";
+    await writeFile(join(noHeading, "wiki", "index.md"), before);
+    const out = await createCli(noHeading, "操作系统", ["--today", "2026-12-30"]);
+    assert.equal(out.created, true);
+    assert.equal(await readFile(join(noHeading, "wiki", "index.md"), "utf8"), before);
+  } finally {
+    await rm(noHeading, { recursive: true, force: true });
+  }
+});
+
+test("create：空名、超长名、坏字符报错且不写文件", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subjects-bad-"));
+  try {
+    await mkdir(join(vault, "wiki"), { recursive: true });
+    const indexText = "# 索引\n\n## 科目\n";
+    await writeFile(join(vault, "wiki", "index.md"), indexText);
+    const empty = await createFail(vault, "   \n ");
+    assert.match(empty.stderr, /不能为空/);
+    const long = await createFail(vault, "长".repeat(61));
+    assert.match(long.stderr, /60/);
+    for (const bad of ["C[[1]]", "A|B", "C#入门", '他说"你好"', "O'Reilly"]) {
+      const failure = await createFail(vault, bad);
+      assert.match(failure.stderr, /科目名/);
+    }
+    assert.equal(existsSync(join(vault, "wiki", "subjects")), false);
+    assert.equal(await readFile(join(vault, "wiki", "index.md"), "utf8"), indexText);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("create：目录或目标是链接、指向库外时拒绝写入", async () => {
+  const outside = await mkdtemp(join(tmpdir(), "subjects-outside-"));
+  const vault = await mkdtemp(join(tmpdir(), "subjects-link-"));
+  try {
+    await mkdir(join(vault, "wiki"), { recursive: true });
+    await symlink(outside, join(vault, "wiki", "subjects"));
+    const dirFail = await createFail(vault, "操作系统", ["--today", "2026-12-30"]);
+    assert.match(dirFail.stderr, /链接/);
+    assert.equal(existsSync(join(outside, "subject-20261230-1.md")), false);
+    await rm(join(vault, "wiki", "subjects"));
+
+    const outsideIndex = join(outside, "index.md");
+    await writeFile(outsideIndex, "# 外部索引\n");
+    await symlink(outsideIndex, join(vault, "wiki", "index.md"));
+    const indexFail = await createFail(vault, "操作系统", ["--today", "2026-12-30"]);
+    assert.match(indexFail.stderr, /链接/);
+    assert.equal(existsSync(join(vault, "wiki", "subjects", "subject-20261230-1.md")), false);
+    assert.equal(await readFile(outsideIndex, "utf8"), "# 外部索引\n");
+  } finally {
+    await rm(outside, { recursive: true, force: true });
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+const hasJj = await run("which", ["jj"]).then(() => true).catch(() => false);
+
+test("create：jj 仓库里提交新建科目，只提交本次文件；不是 jj 仓库跳过", { skip: !hasJj }, async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subjects-jj-"));
+  const conf = await mkdtemp(join(tmpdir(), "subjects-jj-conf-"));
+  try {
+    await mkdir(join(vault, "wiki"), { recursive: true });
+    await writeFile(join(vault, "wiki", "index.md"), "# 索引\n\n## 科目\n");
+    await writeFile(join(vault, "wiki", "log.md"), "# 日志\n");
+    const config = join(conf, "config.toml");
+    await writeFile(config, 'user.name = "Test"\nuser.email = "test@example.com"\n');
+    const env = { ...process.env, JJ_CONFIG: config };
+    await run("jj", ["git", "init"], { cwd: vault, env });
+    const out = await createCli(vault, "操作系统", ["--today", "2026-12-30"], env);
+    assert.equal(out.jj, "ok");
+    const log = (await run("jj", ["log", "--no-graph", "-T", 'description.first_line() ++ "\\n"'], { cwd: vault, env })).stdout;
+    assert.match(log, /新建科目 操作系统/);
+  } finally {
+    await rm(conf, { recursive: true, force: true });
     await rm(vault, { recursive: true, force: true });
   }
 });
