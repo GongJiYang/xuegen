@@ -184,7 +184,7 @@ describe("ShellWithSidebar 页面化", () => {
         })}
       />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.planbook}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.planbook}"]`)!);
     const title = container.querySelector(".bear-title");
     if (title === null) throw new Error("title bar has no title");
     expect(title.textContent).toContain(navStrings.planbook);
@@ -203,7 +203,7 @@ describe("ShellWithSidebar 页面化", () => {
     const { container } = render(
       <ShellWithSidebar {...baseProps({ control: { mood: "idle" } })} />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.map}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.map}"]`)!);
     expect(container.querySelector(".bear-map")).not.toBeNull();
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("map");
   });
@@ -217,7 +217,7 @@ describe("ShellWithSidebar 页面化", () => {
       onPick: vi.fn(),
     };
     const { container } = render(<ShellWithSidebar {...baseProps({ tabs: courseTabs, sessionTitle: "CTM" })} />);
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.shelf}"]`)!);
     expect(courseTabs.onPick).toHaveBeenCalledWith("control");
   });
 
@@ -230,7 +230,7 @@ describe("ShellWithSidebar 页面化", () => {
         })}
       />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.shelf}"]`)!);
     expect(container.querySelector(".fake-planbook")).not.toBeNull();
     expect(container.querySelector(".bear-read")).toBeNull();
   });
@@ -244,7 +244,7 @@ describe("ShellWithSidebar 页面化", () => {
         })}
       />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.shelf}"]`)!);
     expect(container.querySelector(".fake-planbook")).not.toBeNull();
     expect(container.querySelector(".bear-page-sub")).toBeNull();
     expect(container.querySelector(".bear-read")).toBeNull();
@@ -276,7 +276,7 @@ describe("ShellWithSidebar 页面化", () => {
         })}
       />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.routine}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.routine}"]`)!);
     const title = container.querySelector(".bear-title");
     if (title === null) throw new Error("title bar has no title");
     expect(title.textContent).toContain(navStrings.routine);
@@ -299,7 +299,7 @@ describe("ShellWithSidebar 今天页标记", () => {
     const { container } = render(
       <ShellWithSidebar {...baseProps({ control: { mood: "idle" }, planbook: <div className="fake-planbook" /> })} />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.planbook}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.planbook}"]`)!);
     expect(container.querySelector(".bear-app")?.hasAttribute("data-today")).toBe(false);
   });
 });
@@ -320,7 +320,7 @@ describe("ShellWithSidebar 跟随会话", () => {
         })}
       />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.shelf}"]`)!);
     expect(container.querySelector('.bear-app[data-page="shelf"]')).not.toBeNull();
 
     const courseTabs = {

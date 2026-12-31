@@ -1,50 +1,63 @@
-/**
- * One navigation row in the Bear sidebar, split out of `sidebar.tsx` to keep
- * that file within its line cap (#196).
- */
-
 import type { ReactElement, ReactNode } from "react";
+import {
+  Content as TooltipContent,
+  Portal as TooltipPortal,
+  Root as Tooltip,
+  Trigger as TooltipTrigger,
+} from "@animate-ui/react/primitives/radix-ui/tooltip";
 import { askStrings } from "../../core/chat/ask-strings.js";
 
-export function Item(props: {
+export function RailTip({ label, children }: { label: string; children: ReactElement }): ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipPortal>
+        <TooltipContent
+          className="bear-tip"
+          side="right"
+          sideOffset={8}
+          transition={{ duration: 0 }}
+          exitTransition={{ duration: 0 }}
+        >
+          {label}
+        </TooltipContent>
+      </TooltipPortal>
+    </Tooltip>
+  );
+}
+
+export function RailItem(props: {
   label: string;
   icon: ReactNode;
   active?: boolean;
   disabled?: boolean;
-  collapsed: boolean;
-  badge?: { text: string; warn: boolean; due?: boolean } | undefined;
-  /** #196: 学根在这个会话里等你答话（待答小标签；有它时不画角标）。 */
+  badge?: { text: string; warn: boolean } | undefined;
   asking?: boolean;
   onClick?: (() => void) | undefined;
 }): ReactElement {
-  const { label, icon, active = false, disabled = false, collapsed, badge, asking = false, onClick } = props;
+  const { label, icon, active = false, disabled = false, badge, asking = false, onClick } = props;
+  const parts = [label, badge?.text, asking ? askStrings.waitingTag : undefined].filter(
+    (part): part is string => part !== undefined && part !== "",
+  );
+  const fullLabel = parts.join(" · ");
+  const warn = !asking && badge?.warn === true;
   return (
-    <button
-      type="button"
-      className={"bear-side-item" + (active ? " is-on" : "")}
-      aria-current={active ? "page" : undefined}
-      disabled={disabled}
-      title={label}
-      onClick={onClick}
-    >
-      <span className="bear-side-glyph" aria-hidden="true">
-        {icon}
-      </span>
-      {!collapsed && <span className="bear-side-text">{label}</span>}
-      {asking && (
-        <span className="bear-side-ask" aria-label={askStrings.waitingDot}>
-          {askStrings.waitingTag}
+    <RailTip label={fullLabel}>
+      <button
+        type="button"
+        className={"bear-side-item bear-side-rail-item" + (active ? " is-on" : "")}
+        aria-label={fullLabel}
+        aria-current={active ? "page" : undefined}
+        aria-disabled={disabled ? true : undefined}
+        onClick={disabled ? undefined : onClick}
+      >
+        <span className="bear-side-glyph" aria-hidden="true">
+          {icon}
+          {(asking || warn) && (
+            <span className="bear-side-rail-dot" data-warn={warn ? "true" : undefined} />
+          )}
         </span>
-      )}
-      {!collapsed && !asking && badge !== undefined && (
-        <span
-          className="bear-side-badge"
-          data-warn={badge.warn ? "true" : undefined}
-          data-due={badge.due ? "true" : undefined}
-        >
-          {badge.text}
-        </span>
-      )}
-    </button>
+      </button>
+    </RailTip>
   );
 }

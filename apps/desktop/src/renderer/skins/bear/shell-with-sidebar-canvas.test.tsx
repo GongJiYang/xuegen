@@ -817,7 +817,7 @@ describe("ShellWithSidebar 画布页", () => {
     expect(keeper).not.toBeNull();
     expect(keeper?.getAttribute("aria-hidden")).toBe("true");
     expect(mounts).toBe(1);
-    await waitFor(() => expect(screen.getByTitle(navStrings.today).textContent).toContain("2"));
+    await waitFor(() => expect(container.querySelector('.bear-side-rail [aria-label^="总控"]')?.getAttribute("aria-label")).toContain("2"));
     expect(container.querySelector(".fake-planbook")).toBe(planbook);
     expect(mounts).toBe(1);
   });
@@ -1127,7 +1127,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
 
   function sidebarText(container: HTMLElement, key = "subject:discrete-math"): string {
     const tile = container.querySelector(".bear-side-subtile");
-    if (tile !== null) return tile.getAttribute("title") ?? "";
+    if (tile !== null) return tile.getAttribute("aria-label") ?? "";
     const row = container.querySelector(
       `.bear-side-folder[data-key="${key}"] .bear-side-today`,
     );
@@ -1556,7 +1556,7 @@ describe("ShellWithSidebar 画布上的学习栏", () => {
     expect(slot.querySelector(".bear-study[data-canvas-study]")).not.toBeNull();
     expect(screen.getByRole("tab", { name: "这节课" }).getAttribute("aria-selected")).toBe("true");
 
-    await userEvent.click(screen.getByTitle(navStrings.today));
+    await userEvent.click(container.querySelector<HTMLButtonElement>('.bear-side-rail [aria-label^="总控"]')!);
     await waitFor(() => expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false));
     const sessionSlot = container.querySelector<HTMLElement>(".bear-study-slot")!;
     expect(sessionSlot.querySelector(".bear-study[data-canvas-study]")).toBeNull();

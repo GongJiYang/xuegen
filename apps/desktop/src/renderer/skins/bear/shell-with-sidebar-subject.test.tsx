@@ -16,7 +16,6 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
 import { learningStrings } from "../../core/learning/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
-import { navStrings } from "../../core/nav/strings.js";
 import { strings } from "../../core/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
@@ -294,7 +293,7 @@ describe("ShellWithSidebar 科目页", () => {
 
   it("计划本页右上角仍是「和总控聊」", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
-    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="计划本"]')!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[aria-label^="计划本"]')!);
     expect(screen.getByRole("button", { name: strings.planbook.chatShow })).toBeTruthy();
     expect(screen.queryByRole("button", { name: subjectStrings.backToCanvas })).toBeNull();
   });
@@ -359,7 +358,7 @@ describe("ShellWithSidebar 科目页", () => {
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     expect(screen.getByTitle("离散数学").className).toContain("is-on");
-    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="计划本"]')!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[aria-label^="计划本"]')!);
     expect(screen.getByTitle("离散数学").className).not.toContain("is-on");
   });
 
@@ -425,7 +424,7 @@ describe("ShellWithSidebar 科目页", () => {
       <ShellWithSidebar {...props({ tabs: courseTabs, sessionTitle: "CTM" })} />,
     );
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
-    await userEvent.click(screen.getByTitle(navStrings.today));
+    await userEvent.click(container.querySelector<HTMLButtonElement>('.bear-side-rail [aria-label^="总控"]')!);
     expect(onPick).toHaveBeenCalledWith("control");
     await act(async () => {
       pending.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: false } });

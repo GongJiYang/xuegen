@@ -1087,7 +1087,7 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     await waitFor(() =>
       expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject" })),
     );
-    await userEvent.click(screen.getByTitle(navStrings.map));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.map }));
     await act(async () => {
       resolveOpen({ ok: true, data: { canvasId: "home-discrete-math", title: "离散数学", created: true } });
       await pending;
@@ -1254,7 +1254,7 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     await userEvent.click(await screen.findByRole("button", { name: "学这节 →" }));
     await waitFor(() => expect(studyCalls()).toHaveLength(1));
     await waitFor(() => expect(document.querySelector(".bear-canvas")).not.toBeNull());
-    await userEvent.click(screen.getByTitle(navStrings.map));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.map }));
     await userEvent.click(screen.getByTitle("离散数学"));
     await waitFor(() => expect(view.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await userEvent.click(screen.getByRole("button", { name: "刷新库" }));

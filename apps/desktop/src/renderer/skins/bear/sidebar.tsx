@@ -4,8 +4,6 @@ import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
 import { useSidebarSearch } from "../../core/nav/use-sidebar-search.js";
 import { FolderView } from "./sidebar-folders.js";
-import { Item } from "./sidebar-item.js";
-import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import { SidebarSubjectInput } from "./sidebar-subject-input.js";
@@ -14,15 +12,13 @@ import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { CanvasType } from "@shared/canvas-types.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
-import { canvasStrings } from "../../core/canvas/strings.js";
 import { strings } from "../../core/strings.js";
 import { filterCanvases, SidebarCanvases } from "./sidebar-canvases.js";
 import { SidebarSearch } from "./sidebar-search.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
-import { sidebarBadge } from "./sidebar-badge.js";
 import { useSidebarMore } from "./sidebar-more.js";
-import logo from "./assets/xuegen-head.png";
-import { IconBook, IconCalendar, IconCanvas, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
+import { SidebarRail } from "./sidebar-rail.js";
+import { IconPlus } from "./side-icons.js";
 
 export function BearSidebar(props: {
   view: SidebarView;
@@ -77,144 +73,100 @@ export function BearSidebar(props: {
   );
   return (
     <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
-      <div className="bear-side-chrome">
-        <button
-          type="button"
-          className="bear-side-toggle bear-btn bear-btn-icon"
-          aria-label={collapsed ? navStrings.expand : navStrings.collapse}
-          title="⌘B"
-          onClick={onToggle}
-        >
-          ◧
-        </button>
-      </div>
-      <div className="bear-side-brand">
-        <img className="bear-side-logo" src={logo} alt="" />
-        {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
-      </div>
-      <SidebarSearch collapsed={collapsed} search={search} />
-      <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
-        <Item
-          label={navStrings.today}
-          icon={<IconHome />}
-          active={page === "session" && view.todayActive}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "today")}
-          asking={view.controlWaiting}
-          disabled={view.onToday === null}
-          onClick={() => {
-            onPage("session");
-            view.onToday?.();
-          }}
-        />
-        <Item
-          label={navStrings.planbook}
-          icon={<IconCalendar />}
-          active={page === "planbook"}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "week", "本周 ")}
-          onClick={() => onPage("planbook")}
-        />
-        <Item
-          label={navStrings.map}
-          icon={<IconMap />}
-          active={page === "map"}
-          collapsed={collapsed}
-          onClick={() => onPage("map")}
-        />
-        <Item
-          label={navStrings.shelf}
-          icon={<IconBook />}
-          active={page === "shelf"}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "shelf")}
-          onClick={() => onPage("shelf")}
-        />
-        <Item
-          label={navStrings.routine}
-          icon={<IconRoutine />}
-          active={page === "routine"}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "routine")}
-          onClick={() => onPage("routine")}
-        />
-        {!collapsed && (
-          <SidebarCanvases
-            canvases={canvasList}
-            canvasId={props.canvasId ?? null}
-            active={page === "canvas"}
-            onOpen={(id) => props.onOpenCanvas?.(id)}
-            onCreate={() => props.onCreateCanvas?.()}
-            onRename={(id, title) => props.onRenameCanvas?.(id, title)}
-            onTrash={(id) => props.onTrashCanvas?.(id)}
-            onChangeType={(id, type) => props.onChangeCanvasType?.(id, type)}
-          />
-        )}
-        {collapsed && (
-          <Item
-            label={canvasStrings.groupTitle}
-            icon={<IconCanvas />}
-            collapsed={collapsed}
+      <SidebarRail
+        view={view}
+        page={page}
+        onPage={onPage}
+        collapsed={collapsed}
+        onToggle={onToggle}
+        onOpenTool={onOpenTool}
+        tiles={tiles}
+        subjectTiles={subjectTiles}
+        subjectId={props.subjectId ?? null}
+        onOpenSubject={props.onOpenSubject}
+        search={search}
+      />
+      {!collapsed && (
+        <div className="bear-side-panel">
+          <div className="bear-side-chrome">
+            <button
+              type="button"
+              className="bear-side-toggle bear-btn bear-btn-icon"
+              aria-label={navStrings.collapse}
+              title="⌘B"
+              onClick={onToggle}
+            >
+              ◧
+            </button>
+          </div>
+          <SidebarSearch collapsed={false} search={search} />
+          <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
+            <SidebarCanvases
+              canvases={canvasList}
+              canvasId={props.canvasId ?? null}
+              active={page === "canvas"}
+              onOpen={(id) => props.onOpenCanvas?.(id)}
+              onCreate={() => props.onCreateCanvas?.()}
+              onRename={(id, title) => props.onRenameCanvas?.(id, title)}
+              onTrash={(id) => props.onTrashCanvas?.(id)}
+              onChangeType={(id, type) => props.onChangeCanvasType?.(id, type)}
+            />
+            <div className="bear-side-group">
+              <span className="bear-side-group-label">{navStrings.subjects}</span>
+              <button
+                type="button"
+                className="bear-side-newfolder"
+                aria-label={navStrings.newFolderLabel}
+                title={navStrings.newFolderLabel}
+                onClick={() => {
+                  createSubject?.clearError();
+                  setCreating(true);
+                }}
+              >
+                <IconPlus size={14} />
+              </button>
+            </div>
+            {filtering && shown.length === 0 && canvasList.length === 0 && (
+              <p className="bear-side-empty">{navStrings.noMatch}</p>
+            )}
+            {creating && (
+              <SidebarSubjectInput createSubject={createSubject} onDone={() => setCreating(false)} />
+            )}
+            {primary.map(renderFolder)}
+            <div className="bear-side-minor">
+              {minor.map(renderFolder)}
+              <button
+                type="button"
+                className={"bear-side-item bear-side-sub bear-side-trash" + (page === "trash" ? " is-on" : "")}
+                title={trashStrings.title}
+                onClick={() => onPage("trash")}
+              >
+                {trashStrings.nav(trashCount)}
+              </button>
+            </div>
+          </div>
+          {cycle !== undefined &&
+            cycle.value !== "" &&
+            cycle.value !== strings.panel.tileNoCycle && (
+              <div className="bear-side-cycle">
+                <b>{cycle.value}</b> {cycle.sub}
+              </div>
+            )}
+        </div>
+      )}
+      {collapsed && (
+        <div className="bear-side-chrome">
+          <button
+            type="button"
+            className="bear-side-toggle bear-btn bear-btn-icon"
+            aria-label={navStrings.expand}
+            title="⌘B"
             onClick={onToggle}
-          />
-        )}
-        {collapsed && subjectTiles.length > 0 && (
-          <SubjectTiles folders={subjectTiles} subjectId={props.subjectId ?? null} onOpenSubject={props.onOpenSubject} onToggle={onToggle} />
-        )}
-        {!collapsed && (
-          <div className="bear-side-group">
-            <span className="bear-side-group-label">{navStrings.subjects}</span>
-            <button
-              type="button"
-              className="bear-side-newfolder"
-              aria-label={navStrings.newFolderLabel}
-              title={navStrings.newFolderLabel}
-              onClick={() => {
-                createSubject?.clearError();
-                setCreating(true);
-              }}
-            >
-              <IconPlus size={14} />
-            </button>
-          </div>
-        )}
-        {!collapsed && filtering && shown.length === 0 && canvasList.length === 0 && (
-          <p className="bear-side-empty">{navStrings.noMatch}</p>
-        )}
-        {!collapsed && creating && (
-          <SidebarSubjectInput createSubject={createSubject} onDone={() => setCreating(false)} />
-        )}
-        {!collapsed && primary.map(renderFolder)}
-        {!collapsed && (
-          <div className="bear-side-minor">
-            {minor.map(renderFolder)}
-            <button
-              type="button"
-              className={"bear-side-item bear-side-sub bear-side-trash" + (page === "trash" ? " is-on" : "")}
-              title={trashStrings.title}
-              onClick={() => onPage("trash")}
-            >
-              {trashStrings.nav(trashCount)}
-            </button>
-          </div>
-        )}
-      </div>
-      {!collapsed &&
-        cycle !== undefined &&
-        cycle.value !== "" &&
-        cycle.value !== strings.panel.tileNoCycle && (
-          <div className="bear-side-cycle">
-            <b>{cycle.value}</b> {cycle.sub}
-          </div>
-        )}
-      <div className="bear-side-foot">
-        <Item
-          label={navStrings.skills}
-          icon={<IconGear />}
-          collapsed={collapsed}
-          onClick={() => onOpenTool("skills")}
-        />
-      </div>
+          >
+            ◧
+          </button>
+        </div>
+      )}
     </nav>
   );
 }

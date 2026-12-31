@@ -153,8 +153,8 @@ describe("BearSidebar", () => {
 
   it("导航项顺序是总控、计划本、地图、书房、每日必做", () => {
     const { container } = renderSidebar();
-    const labels = [...container.querySelectorAll(".bear-side-main .bear-side-item")]
-      .map((item) => item.textContent ?? "")
+    const labels = [...container.querySelectorAll(".bear-side-rail .bear-side-rail-item")]
+      .map((item) => item.getAttribute("aria-label") ?? "")
       .filter((text) => ([navStrings.today, navStrings.planbook, navStrings.map, navStrings.shelf, navStrings.routine] as readonly string[]).includes(text));
     expect(labels).toEqual([
       navStrings.today,
@@ -168,7 +168,7 @@ describe("BearSidebar", () => {
   it("点「地图」切到地图页", async () => {
     const onPage = vi.fn();
     renderSidebar({ onPage });
-    await userEvent.click(screen.getByTitle(navStrings.map));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.map }));
     expect(onPage).toHaveBeenCalledWith("map");
   });
 
@@ -176,23 +176,23 @@ describe("BearSidebar", () => {
     const onPage = vi.fn();
     const onOpenTool = vi.fn();
     renderSidebar({ onPage, onOpenTool });
-    await userEvent.click(screen.getByTitle(navStrings.shelf));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.shelf }));
     expect(onPage).toHaveBeenCalledWith("shelf");
     expect(onOpenTool).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByTitle(navStrings.planbook));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.planbook }));
     expect(onPage).toHaveBeenCalledWith("planbook");
-    await userEvent.click(screen.getByTitle(navStrings.routine));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.routine }));
     expect(onPage).toHaveBeenCalledWith("routine");
 
-    await userEvent.click(screen.getByTitle(navStrings.skills));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.skills }));
     expect(onOpenTool).toHaveBeenCalledWith("skills");
   });
 
   it("page=shelf 时「书房」是当前页，「今天」不是", () => {
     renderSidebar({ page: "shelf", sidebarView: view({ todayActive: true }) });
-    expect(screen.getByTitle(navStrings.shelf).classList.contains("is-on")).toBe(true);
-    expect(screen.getByTitle(navStrings.today).classList.contains("is-on")).toBe(false);
+    expect(screen.getByRole("button", { name: navStrings.shelf }).classList.contains("is-on")).toBe(true);
+    expect(screen.getByRole("button", { name: navStrings.today }).classList.contains("is-on")).toBe(false);
   });
 
   it("收起时只剩图标，没有文字和分组", () => {
@@ -206,14 +206,15 @@ describe("BearSidebar", () => {
     expect(container.querySelectorAll(".bear-side-text")).toHaveLength(0);
     expect(container.querySelector(".bear-side-group")).toBeNull();
     expect(container.querySelector(".bear-side-folder")).toBeNull();
-    for (const button of container.querySelectorAll<HTMLButtonElement>(".bear-side-item")) {
-      expect(button.title).not.toBe("");
+    for (const button of container.querySelectorAll<HTMLButtonElement>(".bear-side-rail .bear-side-item")) {
+      expect(button.getAttribute("title")).toBeNull();
+      expect(button.getAttribute("aria-label")).not.toBeNull();
     }
   });
 
   it("今天激活时带 is-on 与 aria-current", () => {
     renderSidebar({ sidebarView: view({ todayActive: true }) });
-    const today = screen.getByTitle(navStrings.today);
+    const today = screen.getByRole("button", { name: navStrings.today });
     expect(today.classList.contains("is-on")).toBe(true);
     expect(today.getAttribute("aria-current")).toBe("page");
   });
@@ -572,7 +573,7 @@ describe("BearSidebar 改版 2/3", () => {
   it("五个导航项和设置里各有一个线条 svg，不再用字符图标", () => {
     renderSidebar();
     for (const title of [navStrings.today, navStrings.planbook, navStrings.map, navStrings.shelf, navStrings.routine, navStrings.skills]) {
-      const item = screen.getByTitle(title);
+      const item = screen.getByRole("button", { name: title });
       expect(item.querySelector("svg"), `${title} 缺 svg`).not.toBeNull();
       for (const glyph of "◉▦❒▤⚙") {
         expect(item.textContent, `${title} 仍有 ${glyph}`).not.toContain(glyph);
@@ -592,20 +593,20 @@ describe("BearSidebar 改版 2/3", () => {
       tiles: [{ key: "today", value: "0 / 2 项", sub: "", warn: false }, routine],
       sidebarView: view({ todayActive: true }),
     });
-    const todayBadge = screen.getByTitle(navStrings.today).querySelector(".bear-side-badge");
-    expect(todayBadge?.textContent).toBe("0 / 2 项");
-    expect(todayBadge?.hasAttribute("data-due")).toBe(false);
+    const todayButton = screen.getByRole("button", { name: "总控 · 0 / 2 项" });
+    expect(todayButton.getAttribute("aria-label")).toBe("总控 · 0 / 2 项");
+    expect(todayButton.querySelector(".bear-side-badge")).toBeNull();
 
-    const routineBadge = screen.getByTitle(navStrings.routine).querySelector(".bear-side-badge");
-    expect(routineBadge?.textContent).toBe("1 / 3");
-    expect(routineBadge?.hasAttribute("data-due")).toBe(false);
+    const routineButton = screen.getByRole("button", { name: "每日必做 · 1 / 3" });
+    expect(routineButton.getAttribute("aria-label")).toBe("每日必做 · 1 / 3");
+    expect(routineButton.querySelector(".bear-side-badge")).toBeNull();
     expect(container.querySelectorAll(".bear-side-badge[data-due]")).toHaveLength(0);
   });
 
   it("当天没有要做的条目时每日必做不显示角标", () => {
     const routine = { key: "routine", value: "", sub: "", warn: false } as PanelTile;
     renderSidebar({ tiles: [routine] });
-    expect(screen.getByTitle(navStrings.routine).querySelector(".bear-side-badge")).toBeNull();
+    expect(screen.getByRole("button", { name: navStrings.routine }).getAttribute("aria-label")).toBe(navStrings.routine);
   });
 
   it("往日总控、其他沉底，排在所有科目文件夹之后", () => {
@@ -697,16 +698,26 @@ describe("BearSidebar 角标与周期", () => {
 
   it("今天 / 计划本 / 书房 / 每日必做各有角标，文字与面板一致", () => {
     const { container } = renderSidebar({ tiles });
-    const badges = [...container.querySelectorAll(".bear-side-badge")].map((el) => el.textContent);
-    expect(badges).toEqual(["0 / 4 项", "本周 3 / 17 项", "3 本在读", "1/2"]);
+    const labels = [...container.querySelectorAll(".bear-side-rail .bear-side-rail-item")].map(
+      (el) => el.getAttribute("aria-label"),
+    );
+    expect(labels).toEqual([
+      "总控 · 0 / 4 项",
+      "计划本 · 本周 3 / 17 项",
+      "地图",
+      "书房 · 3 本在读",
+      "每日必做 · 1/2",
+      "技能与设置",
+    ]);
   });
 
   it("warn 的角标带 data-warn", () => {
     const { container } = renderSidebar({
       tiles: [{ key: "shelf", value: "3 本在读", sub: "", warn: true }],
     });
-    const warn = container.querySelector(".bear-side-badge[data-warn]");
-    expect(warn?.textContent).toBe("3 本在读");
+    const shelf = screen.getByRole("button", { name: "书房 · 3 本在读" });
+    expect(shelf.querySelector('.bear-side-rail-dot[data-warn="true"]')).not.toBeNull();
+    expect(container.querySelector(".bear-side-badge")).toBeNull();
   });
 
   it("底部有一行周期进度", () => {
@@ -734,7 +745,7 @@ describe("BearSidebar 角标与周期", () => {
       sidebarView: view({ onToday }),
       tiles: [{ key: "cycle", value: "", sub: "", warn: false }],
     });
-    const today = screen.getByTitle(navStrings.today);
+    const today = screen.getByRole("button", { name: navStrings.today });
     expect(today.hasAttribute("disabled")).toBe(false);
     await userEvent.click(today);
     expect(onToday).toHaveBeenCalledTimes(1);
@@ -1077,21 +1088,27 @@ describe("BearSidebar 搜索行", () => {
     );
   }
 
-  it("展开时 .bear-side-chrome 里只有 ◧；搜索行在品牌后、总控前，文字含搜索与 ⌘K", () => {
+  it("展开时 .bear-side-chrome 里只有 ◧；头像和总控在窄栏，搜索行在面板顶上，文字含搜索与 ⌘K", () => {
     const { container } = renderSidebar();
     const chrome = container.querySelector(".bear-side-chrome");
     expect(chrome?.querySelectorAll("button")).toHaveLength(1);
     expect(chrome?.querySelector(".bear-side-toggle")).not.toBeNull();
     expect(chrome?.querySelector(".bear-side-search-btn")).toBeNull();
 
+    const rail = container.querySelector(".bear-side-rail");
+    const panel = container.querySelector(".bear-side-panel");
     const brand = container.querySelector(".bear-side-brand");
     const row = container.querySelector(".bear-side-searchrow");
-    const today = screen.getByTitle(navStrings.today);
+    const today = screen.getByRole("button", { name: navStrings.today });
+    expect(rail).not.toBeNull();
+    expect(panel).not.toBeNull();
     expect(brand).not.toBeNull();
     expect(row).not.toBeNull();
-    if (brand === null || row === null) return;
-    expect(brand.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(row.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    if (rail === null || panel === null || brand === null || row === null) return;
+    expect(rail.contains(brand)).toBe(true);
+    expect(panel.contains(row)).toBe(true);
+    expect(brand.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(row.textContent).toContain(navStrings.searchRow);
     expect(row.textContent).toContain("⌘K");
   });
@@ -1105,10 +1122,12 @@ describe("BearSidebar 搜索行", () => {
     expect(input).not.toBeNull();
     expect(container.querySelector(".bear-side-searchrow")).toBeNull();
     const brand = container.querySelector(".bear-side-brand");
-    const today = screen.getByTitle(navStrings.today);
-    if (brand === null || input === null) return;
+    const panel = container.querySelector(".bear-side-panel");
+    const today = screen.getByRole("button", { name: navStrings.today });
+    if (brand === null || panel === null || input === null) return;
     expect(brand.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(input.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.contains(input)).toBe(true);
+    expect(input.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
 
     fireEvent.keyDown(input, { key: "Escape" });
     expect(container.querySelector(".bear-side-searchrow")).not.toBeNull();
@@ -1163,22 +1182,24 @@ describe("BearSidebar 待答标签 (#196)", () => {
     expect(head?.querySelector(".bear-side-ask")).toBeNull();
   });
 
-  it("总控在等答话时「总控」行带待答标签", () => {
+  it("总控在等答话时图标上有待答的点，读屏名字里写等你答", () => {
     const { container } = renderSidebar({ sidebarView: view({ controlWaiting: true }) });
-    const today = screen.getByTitle(navStrings.today);
-    expect(today.querySelector(".bear-side-ask")?.textContent).toBe(askStrings.waitingTag);
-    expect(container.querySelectorAll(".bear-side-main .bear-side-ask")).toHaveLength(1);
-    expect(container.querySelectorAll(".bear-side-main .bear-side-dot")).toHaveLength(0);
+    const today = screen.getByRole("button", { name: /总控/ });
+    expect(today.getAttribute("aria-label")).toContain(askStrings.waitingTag);
+    expect(today.querySelector(".bear-side-rail-dot")).not.toBeNull();
+    expect(today.querySelector(".bear-side-rail-dot")?.hasAttribute("data-warn")).toBe(false);
+    expect(container.querySelectorAll(".bear-side-rail .bear-side-rail-dot")).toHaveLength(1);
   });
 
-  it("「总控」行有待答标签时不显示角标数字", () => {
+  it("等你答和 warn 角标同时出现时只画等你答的点", () => {
     renderSidebar({
-      tiles: [{ key: "today", value: "0 / 2 项", sub: "", warn: false }],
+      tiles: [{ key: "today", value: "0 / 2 项", sub: "", warn: true }],
       sidebarView: view({ controlWaiting: true }),
     });
-    const today = screen.getByTitle(navStrings.today);
-    expect(today.querySelector(".bear-side-ask")).not.toBeNull();
-    expect(today.querySelector(".bear-side-badge")).toBeNull();
+    const today = screen.getByRole("button", { name: /总控/ });
+    expect(today.getAttribute("aria-label")).toContain(askStrings.waitingTag);
+    expect(today.querySelector(".bear-side-rail-dot")).not.toBeNull();
+    expect(today.querySelector('.bear-side-rail-dot[data-warn="true"]')).toBeNull();
   });
 });
 

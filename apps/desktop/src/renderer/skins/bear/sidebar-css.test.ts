@@ -41,6 +41,18 @@ describe("bear sidebar layout in CSS", () => {
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
   });
 
+  it("opens the first column to 308 with a 52 rail and a 248 panel", () => {
+    expect(rule(`${PREFIX}.bear-app`).replace(/\s+/g, " ")).toContain("grid-template-columns:308px minmax(0,1fr) 0");
+    const rail = rule(`${PREFIX}.bear-side-rail`).replace(/\s+/g, " ");
+    expect(rail).toContain("width:52px");
+    const panel = rule(`${PREFIX}.bear-side-panel`).replace(/\s+/g, " ");
+    expect(panel).toContain("width:248px");
+    const item = rule(`${PREFIX}.bear-side-rail .bear-side-item`).replace(/\s+/g, " ");
+    expect(item).toContain("width:36px");
+    expect(item).toContain("height:36px");
+    expect(item).toContain("border-radius:var(--r-2)");
+  });
+
   it("makes the toggle a 28px icon target", () => {
     const toggle = rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ");
     expect(toggle).toContain("display:inline-flex");
@@ -70,7 +82,7 @@ describe("bear sidebar layout in CSS", () => {
     const chrome = rule(`${inset}.bear-side-chrome`).replace(/\s+/g, " ");
     expect(chrome).toContain("position:fixed");
     expect(chrome).toContain("top:6px");
-    expect(chrome).toContain("left:224px");
+    expect(chrome).toContain("left:284px");
     expect(chrome).toContain("-webkit-app-region:no-drag");
     expect(rule(`${inset}.bear-side[data-collapsed] .bear-side-chrome`).replace(/\s+/g, " ")).toContain(
       "left:80px",
@@ -146,7 +158,7 @@ describe("bear sidebar layout in CSS", () => {
   it("collapses the study column to 0 when the panel is folded", () => {
     const flat = CSS.replace(/\s+/g, " ");
     expect(flat).not.toContain(`${PREFIX}.bear-app:has(.bear-study-slot > .bear-study-show) {`);
-    expect(flat).toContain(`${PREFIX}.bear-app:has(.bear-study-slot:not([hidden]) > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }`);
+    expect(flat).toContain(`${PREFIX}.bear-app:has(.bear-study-slot:not([hidden]) > .bear-study) { grid-template-columns:308px minmax(0,1fr) 420px; }`);
   });
 
   it("every study-width grid rule excludes a hidden study slot", () => {
@@ -212,7 +224,7 @@ function mediaRule(query: string, selector: string): string {
 }
 
 describe("bear sidebar narrow floating layout (#621)", () => {
-  it("floats the open sidebar 260 wide with wide-layout content and edge insets below 1400", () => {
+  it("floats the open sidebar 320 wide with wide-layout content and edge insets below 1400", () => {
     const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side')
       .replace(/\s+/g, " ");
     expect(body).toContain("position:fixed");
@@ -220,7 +232,7 @@ describe("bear sidebar narrow floating layout (#621)", () => {
     expect(body).toContain("left:0");
     expect(body).toContain("top:0");
     expect(body).toContain("bottom:0");
-    expect(body).toContain("width:260px");
+    expect(body).toContain("width:320px");
     expect(body).toContain("padding-top:22px");
     expect(body).toContain("padding-right:8px");
     expect(body).toContain("padding-bottom:22px");
@@ -240,7 +252,7 @@ describe("bear sidebar narrow floating layout (#621)", () => {
     expect(inset).toContain("padding-top:50px");
     const chrome = rule('[data-skin="bear"][data-titlebar="inset"] .bear-side-chrome').replace(/\s+/g, " ");
     expect(chrome).toContain("top:6px");
-    expect(chrome).toContain("left:224px");
+    expect(chrome).toContain("left:284px");
   });
 
   it("keeps 52px for the first column before 1400 and the study column as before", () => {
@@ -267,7 +279,7 @@ describe("bear sidebar narrow floating layout (#621)", () => {
 
   it("keeps the floating sidebar width fixed with no subjects or a very long name", () => {
     const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side');
-    expect(body).toContain("width:260px");
+    expect(body).toContain("width:320px");
     expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("text-overflow:ellipsis");
     expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("overflow:hidden");
   });

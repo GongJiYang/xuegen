@@ -235,7 +235,7 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     const onOpenTool = vi.fn();
     const page = render(<ShellWithSidebar {...props({ onOpenTool })} />);
     await expand(page.container);
-    await userEvent.click(page.container.querySelector<HTMLButtonElement>(`[title="${navStrings.planbook}"]`)!);
+    await userEvent.click(page.container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.planbook}"]`)!);
     expect(page.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("planbook");
     expect(page.container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
     cleanup();
@@ -249,7 +249,7 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     mockMatchMedia(true);
     const skills = render(<ShellWithSidebar {...props({ onOpenTool })} />);
     await expand(skills.container);
-    await userEvent.click(skills.container.querySelector<HTMLButtonElement>(`[title="${navStrings.skills}"]`)!);
+    await userEvent.click(skills.container.querySelector<HTMLButtonElement>(`[aria-label^="${navStrings.skills}"]`)!);
     expect(onOpenTool).toHaveBeenCalledWith("skills");
     expect(skills.container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
   });

@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { SidebarSearch as SidebarSearchState } from "../../core/nav/use-sidebar-search.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { RailTip } from "./sidebar-item.js";
 
 export function SidebarSearch({
   collapsed,
@@ -43,27 +44,28 @@ export function SidebarSearch({
         />
       )}
       {collapsed && (
-        <button
-          type="button"
-          className="bear-side-item bear-side-searchicon bear-btn bear-btn-icon"
-          title={navStrings.search}
-          aria-label={navStrings.search}
-          onClick={search.toggle}
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
+        <RailTip label={navStrings.search}>
+          <button
+            type="button"
+            className="bear-side-item bear-side-searchicon"
+            aria-label={navStrings.search}
+            onClick={search.toggle}
           >
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-4-4" />
-          </svg>
-        </button>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+          </button>
+        </RailTip>
       )}
     </>
   );

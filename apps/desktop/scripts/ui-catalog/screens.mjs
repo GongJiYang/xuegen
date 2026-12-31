@@ -89,6 +89,7 @@ const TABLE = {
   "sidebar-canvases.tsx": "侧栏",
   "sidebar-folders.tsx": "侧栏",
   "sidebar-item.tsx": "侧栏",
+  "sidebar-rail.tsx": "侧栏",
   "sidebar-tiles.tsx": "侧栏",
   "sidebar.tsx": "侧栏",
   "skills-panel.tsx": "科目页",

@@ -202,7 +202,7 @@ describe("SidebarCanvases", () => {
     });
     expect(container.querySelector(".bear-side-canvas")).toBeNull();
     expect(container.querySelector(".bear-side-canvas-icon")).toBeNull();
-    const button = screen.getByTitle(canvasStrings.groupTitle);
+    const button = screen.getByRole("button", { name: canvasStrings.groupTitle });
     expect(button.querySelector("svg")).not.toBeNull();
     await userEvent.click(button);
     expect(onToggle).toHaveBeenCalledTimes(1);
