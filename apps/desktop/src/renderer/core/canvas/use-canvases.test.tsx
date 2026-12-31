@@ -26,6 +26,7 @@ const item = (id: string, over: Partial<CanvasListItem> = {}): CanvasListItem =>
   id,
   title: id,
   subject: null,
+  type: "note",
   created: "2026-12-01T00:00:00.000Z",
   updated: "2026-12-22T09:00:00.000Z",
   nodes: 0,
@@ -124,6 +125,15 @@ describe("useCanvases", () => {
       await captured!.create("第一章", "discrete-math");
     });
     expect(lastCall("canvas.create")).toEqual({ kind: "canvas.create", title: "第一章", subject: "discrete-math" });
+    await act(async () => {
+      await captured!.create("一本书", null, "book");
+    });
+    expect(lastCall("canvas.create")).toEqual({
+      kind: "canvas.create",
+      title: "一本书",
+      subject: null,
+      type: "book",
+    });
     clientMock.data.mockImplementationOnce(() => Promise.resolve({ ok: false, code: "invalid-request", error: "建不了" }));
     let failed: string | null = "x";
     await act(async () => {

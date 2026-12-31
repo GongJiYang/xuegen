@@ -157,6 +157,7 @@ function listItem(id: string, subject: string | null, home: boolean): CanvasList
     id,
     title: "画布",
     subject,
+    type: "note",
     ...(home ? { home: true } : {}),
     created: NOW,
     updated: NOW,

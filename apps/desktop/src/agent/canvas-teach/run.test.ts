@@ -5,7 +5,7 @@ import type { CanvasTeachRequest } from "../../shared/canvas-teach.js";
 import type { RunExecFile } from "../tools/run-script.js";
 import { patchCanvas, readCanvas } from "../canvas-store.js";
 import { runCanvasTeach } from "./run.js";
-import { firstResponse, makeDeps, nextResponse, setupFixture, type Fixture } from "./test-helpers.js";
+import { NOW, firstResponse, makeDeps, nextResponse, setupFixture, type Fixture } from "./test-helpers.js";
 
 const fixtures: Fixture[] = [];
 
@@ -201,6 +201,30 @@ describe("runCanvasTeach next", () => {
     expect(prepared).not.toHaveProperty("nodeId");
     expect(complete).toHaveBeenCalledTimes(1);
     expect(readFileSync(canvasPath, "utf8")).toBe(before);
+  });
+
+  it("type note without plugins prepare does not call the model; type book prepare works as before", async () => {
+    const note = fixture();
+    patchCanvas(note.vault, note.canvasId, { type: "note" }, NOW);
+    const noteComplete = vi.fn();
+    const noteReply = await runCanvasTeach(
+      request({ canvasId: note.canvasId, requestId: "p1", action: "prepare" }),
+      makeDeps(note, { complete: noteComplete }),
+    );
+    expect(noteReply).toEqual({ type: "canvas-teach-reply", requestId: "p1", ok: true, done: false });
+    expect(noteComplete).not.toHaveBeenCalled();
+
+    const book = fixture();
+    patchCanvas(book.vault, book.canvasId, { type: "book" }, NOW);
+    const bookComplete = vi.fn().mockResolvedValueOnce(firstResponse()).mockResolvedValueOnce(nextResponse());
+    const bookDeps = makeDeps(book, { complete: bookComplete });
+    await runCanvasTeach(request({ canvasId: book.canvasId }), bookDeps);
+    const prepared = await runCanvasTeach(
+      request({ canvasId: book.canvasId, requestId: "p1", action: "prepare" }),
+      bookDeps,
+    );
+    expect(prepared).toEqual({ type: "canvas-teach-reply", requestId: "p1", ok: true, done: false });
+    expect(bookComplete).toHaveBeenCalledTimes(2);
   });
 
   it("预备途中关掉讲课，模型回来后照样存进 ready，再打开直接能用", async () => {

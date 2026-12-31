@@ -51,6 +51,35 @@ describe("CanvasPluginsContext", () => {
     expect(screen.getByTestId("teach").textContent).toBe("true");
   });
 
+  it("type: note 没有 plugins 时五个都关，home: true 也一样", () => {
+    render(
+      createElement(CanvasPluginsProvider, {
+        type: "note",
+        home: true,
+        children: createElement(Probe),
+      }),
+    );
+    expect(screen.getByTestId("course").textContent).toBe("false");
+    expect(screen.getByTestId("teach").textContent).toBe("false");
+    expect(screen.getByTestId("ask").textContent).toBe("false");
+    expect(screen.getByTestId("link").textContent).toBe("false");
+    expect(screen.getByTestId("find").textContent).toBe("false");
+  });
+
+  it("type: book 没有 plugins 时五个都开，没有 home 也一样", () => {
+    render(
+      createElement(CanvasPluginsProvider, {
+        type: "book",
+        children: createElement(Probe),
+      }),
+    );
+    expect(screen.getByTestId("course").textContent).toBe("true");
+    expect(screen.getByTestId("teach").textContent).toBe("true");
+    expect(screen.getByTestId("ask").textContent).toBe("true");
+    expect(screen.getByTestId("link").textContent).toBe("true");
+    expect(screen.getByTestId("find").textContent).toBe("true");
+  });
+
   it("值从 plugins 用 canvasPluginOn 算，五个结果", () => {
     render(
       createElement(CanvasPluginsProvider, {

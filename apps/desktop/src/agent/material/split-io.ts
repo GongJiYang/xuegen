@@ -151,7 +151,7 @@ export function materialSplitDeps(
   return {
     read: async (canvasId, nodeId) => {
       const doc = readCanvas(vault, canvasId);
-      if (!canvasPluginOn(doc.xuegen.plugins, "teach")) throw new Error("这张画布关着讲课，没有拆");
+      if (!canvasPluginOn(doc.xuegen, "teach")) throw new Error("这张画布关着讲课，没有拆");
       const node = doc.nodes.find((item) => item.id === nodeId);
       if (node === undefined) throw new Error("画布里没有这个节点");
       if (node.xuegen.kind !== "material") throw new Error("这个节点不是资料");

@@ -62,6 +62,7 @@ export function canvasesRun(request: CanvasRequest | CanvasCourseRequest): DataR
               subject: request.subject,
               today: todayOf(),
               now,
+              ...(request.type === undefined ? {} : { type: request.type }),
             },
             home,
           ),

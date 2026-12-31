@@ -93,6 +93,7 @@ function homeItem(
     id,
     title,
     subject,
+    type: "note",
     created: "2026-01-01T00:00:00.000Z",
     updated: "2026-12-22T09:00:00.000Z",
     nodes: 0,
@@ -437,7 +438,7 @@ describe("ShellWithSidebar 科目页", () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
     expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" }));
-    listItems = [{ id: "own-1", title: "自己的", subject: null, created: "2026-01-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 }];
+    listItems = [{ id: "own-1", title: "自己的", subject: null, type: "note", created: "2026-01-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 }];
     await act(async () => {
       list.resolve({ ok: true, data: listItems });
       await list.promise;

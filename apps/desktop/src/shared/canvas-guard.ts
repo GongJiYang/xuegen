@@ -14,6 +14,7 @@ import {
 import { isLessonKey } from "./canvas-doc-types.js";
 import { isCanvasFreeSection, isCanvasLessonEntry } from "./canvas-doc-lesson.js";
 import { isFoldXuegen } from "./canvas-fold.js";
+import { isCanvasType } from "./canvas-types.js";
 
 const NODE_KINDS = ["material", "card", "answer", "note", "concept", "fold"];
 const EDGE_BYS = ["flow", "ai", "user"];
@@ -216,6 +217,7 @@ function isCanvasPatch(value: unknown): boolean {
     if (!value.placed.every((item) => isConceptPath(item))) return false;
   }
   if (value.plugins !== undefined && !isPluginsPatch(value.plugins)) return false;
+  if (value.type !== undefined && value.type !== null && !isCanvasType(value.type)) return false;
   if (value.home !== undefined && value.home !== true) return false;
   if (value.lessons !== undefined && !isLessonsPatch(value.lessons)) return false;
   if (value.learning !== undefined && !isLearningPatch(value.learning)) return false;
@@ -234,10 +236,11 @@ export function isCanvasRequest(value: Record<string, unknown>): boolean {
       return hasOnlyKeys(value, ["kind", "id"]) && typeof value.id === "string" && isCanvasId(value.id);
     case "canvas.create":
       return (
-        hasOnlyKeys(value, ["kind", "title", "subject"]) &&
+        hasOnlyKeys(value, ["kind", "title", "subject", "type"]) &&
         typeof value.title === "string" &&
         value.title.length <= CANVAS_TITLE_LIMIT &&
-        (value.subject === null || typeof value.subject === "string")
+        (value.subject === null || typeof value.subject === "string") &&
+        (value.type === undefined || isCanvasType(value.type))
       );
     case "canvas.patch":
       return (

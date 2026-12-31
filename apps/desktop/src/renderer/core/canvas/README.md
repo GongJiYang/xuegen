@@ -5,7 +5,7 @@
 | 文件 | 职责 |
 |---|---|
 | `patch-queue.ts` | 纯函数队列：补丁分类、连续移动合并、文字补丁合并、失败补丁回队首、未发补丁重放；读画布回来前攒下的改动重放到刚读到的文档上。 |
-| `use-canvases.ts` | 画布列表：加载、新建、移入回收站、恢复、改名；库变化时重读，失败保留旧列表并给 `error`。 |
+| `use-canvases.ts` | 画布列表：加载、新建（可带 `type`）、移入回收站、恢复、改名、换类型（`changeType`：先读存着的 `type` 和 `plugins`，一次补丁把 `type` 设成新的、把登记过的 `plugins` 键发 `null`，不认识的键不碰，成功返回撤回函数把 `type` 和 `plugins` 恢复成换之前的样子，失败返回 `null` 并记 `error`；`type` 已是目标且没拨过登记过的开关时不发补丁）；库变化时重读，失败保留旧列表并给 `error`。 |
 | `canvas-study.ts` | 画布学习栏纯函数：只取 `xuegen.lesson` 等于在学课次的卡，按讲的顺序出术语（中英文合并去重、库里有的带英文定义、带第一次出现的卡 id）、这节课（按 `lessons[键].sections` 列讲课计划、讲过带卡 id 没讲为空、没对上原书的块、没有书按主题一块）和检查理解（每张带 `想一想` 的卡题目第一行、最近批改结果 还没答 / 对 / 再想想 与 n / m）。 |
 | `study-strings.ts` | 画布学习栏新增文案：空时的说明、没对上原书的那句、检查理解三种状态。 |
 | `study-store.ts` | 画布学习栏开合记在 localStorage 的 `xuegen.canvas.study.hidden`，默认收起，和旧上课的 `xuegen.pin.hidden` 分开。 |
@@ -21,7 +21,7 @@
 | `material-split-request.ts` | 渲染进程发 `material-split` 请求并等 `material-split-reply`（带超时）。 |
 | `stack.ts` | 叠放纯函数：重叠 ≥ 较小卡 30% 连成一摞、顶卡、摊开排布（向右 24px、一行最多 4 张、避开别的卡整块下移）、小胶囊缩放补偿。 |
 | `teach-view.ts` | 画布讲课纯函数：读讲解卡、按资料 + 小节找已有卡片与进度、卡片元数据（是否最新、是否讲完、页码）、骨架卡摆位。 |
-| `plugins-context.ts` | 画布插件开关的 React context：`CanvasPluginsProvider` 按 `doc.xuegen.plugins` 和是不是科目画布（`home`）用 `canvasPluginOn` 算五个结果并 `useMemo`，`useCanvasPlugin(id)` 读当前开关，没有 Provider 时课程进度为 `false`、其余四个为 `true`。 |
+| `plugins-context.ts` | 画布插件开关的 React context：`CanvasPluginsProvider` 按 `doc.xuegen`（`plugins`、`home`、存着的 `type`）用 `canvasPluginOn` 算五个结果并 `useMemo`，顺序是用户拨过的 → 存着的 `type` 默认（`note` 全关、`book` 全开）→ 没有 `type` 时老默认（课程进度看 `home`，其余看 `defaultOn`）；推出来的类型不参与，`useCanvasPlugin(id)` 读当前开关，没有 Provider 时课程进度为 `false`、其余四个为 `true`。 |
 | `plugins-strings.ts` | 画布插件面板的全部文案：按钮、标题、说明、只用画布、恢复默认、自动连线被流程与设定关着的说明。 |
 | `course-line.ts` | 课程进度那一行的纯函数：从 `subject.outline` 和 `course.today` 去掉停用 / 没有排期的课，选默认或用户选过的课程与课次，给出 `next` / `done` / `all-done`、日期说法（学了一半 / 今天 / 排在 MM-DD / 空）、主题与换一节的课程菜单（没学的 / 学过的分组，按日期再按 id，用 `compareText`）。 |
 | `use-course-line.ts` | 课程进度取数：按科目和插件开关取 `subject.outline` 与 `course.today`，关着或没科目不发请求，刷新时保留旧的一行，失败给错误状态和 `reload`，记住用户选的课程 / 课次并在那节学完或不在排期里时回到默认。 |

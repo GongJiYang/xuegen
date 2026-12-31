@@ -148,10 +148,26 @@ export function applyCanvasPatch(
       if (value === null) delete merged[key];
       else merged[key] = value;
     }
-    const next = Object.keys(merged).length > 0 ? merged : undefined;
+    const next =
+      Object.keys(merged).length > 0
+        ? merged
+        : current !== undefined && Object.keys(current).length === 0
+          ? current
+          : undefined;
     if (!sameValue(current, next)) {
       if (next === undefined) delete editXuegen(w).plugins;
       else editXuegen(w).plugins = next;
+      w.changed = true;
+    }
+  }
+  if (patch.type !== undefined) {
+    if (patch.type === null) {
+      if (w.xuegen.type !== undefined) {
+        delete editXuegen(w).type;
+        w.changed = true;
+      }
+    } else if (w.xuegen.type !== patch.type) {
+      editXuegen(w).type = patch.type;
       w.changed = true;
     }
   }

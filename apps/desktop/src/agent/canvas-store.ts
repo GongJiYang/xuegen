@@ -18,6 +18,7 @@ import {
   type CanvasPatch,
   type CanvasTrashEntry,
 } from "../shared/canvas-doc.js";
+import { canvasTypeOf, type CanvasType } from "../shared/canvas-types.js";
 import { hydratePageOffsets } from "./canvas/hydrate.js";
 import {
   assertDirSafe,
@@ -60,15 +61,16 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
     try {
       text = readFileSync(file, "utf8");
     } catch {
-      entries.push({ id, title: "", subject: null, created: "", updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, type: "note", created: "", updated: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const parsed = parseCanvasDoc(text);
     if (!parsed.ok) {
-      entries.push({ id, title: "", subject: null, created: "", updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, type: "note", created: "", updated: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const updated = parsed.doc.xuegen.updated === "" ? mtimeIso : parsed.doc.xuegen.updated;
+    const hasMaterial = parsed.doc.nodes.some((node) => node.xuegen.kind === "material");
     const learningKey = parsed.doc.xuegen.learning;
     const lessons = parsed.doc.xuegen.lessons;
     const learningEntry = learningKey === undefined ? undefined : lessons?.[learningKey];
@@ -79,6 +81,11 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
       id,
       title: parsed.doc.xuegen.title,
       subject: parsed.doc.xuegen.subject,
+      type: canvasTypeOf({
+        type: parsed.doc.xuegen.type,
+        home: parsed.doc.xuegen.home === true,
+        hasMaterial,
+      }),
       created: parsed.doc.xuegen.created,
       updated,
       nodes: parsed.doc.nodes.length,
@@ -148,7 +155,7 @@ export function readCanvas(vault: string, id: string): CanvasDoc {
 
 export function createCanvas(
   vault: string,
-  input: { title: string; subject: string | null; today: string; now: string; home?: true },
+  input: { title: string; subject: string | null; today: string; now: string; home?: true; type?: CanvasType },
   home: string,
 ): { id: string; doc: CanvasDoc } {
   if (!isRealDay(input.today)) throw new Error("画布日期不合法。");
@@ -164,6 +171,7 @@ export function createCanvas(
       withLock(dir, id, () => {
         if (existsSync(target)) throw new Error("__exists");
         const doc = emptyCanvasDoc({ title: input.title, subject: input.subject, now: input.now });
+        if (input.type !== undefined) doc.xuegen.type = input.type;
         if (input.home === true) doc.xuegen.home = true;
         writeAtomic(dir, target, serializeCanvasDoc(doc));
         created = doc;

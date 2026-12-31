@@ -5,6 +5,7 @@ import {
   canvasPluginOn,
   clearCanvasPlugins,
 } from "./plugins.js";
+import type { CanvasType } from "./canvas-types.js";
 
 describe("canvas plugins registry", () => {
   it("按固定顺序和文案登记五个插件，课程进度排第一", () => {
@@ -48,30 +49,57 @@ describe("canvas plugins registry", () => {
   });
 
   it("有选择用选择，没有用默认值", () => {
-    expect(canvasPluginOn(undefined, "teach")).toBe(true);
-    expect(canvasPluginOn({}, "ask")).toBe(true);
-    expect(canvasPluginOn({ teach: false }, "teach")).toBe(false);
-    expect(canvasPluginOn({ teach: true, ask: false }, "ask")).toBe(false);
-    expect(canvasPluginOn({ teach: true, ask: false }, "teach")).toBe(true);
-    expect(canvasPluginOn({ unknown: false }, "find")).toBe(true);
+    expect(canvasPluginOn({}, "teach")).toBe(true);
+    expect(canvasPluginOn({ plugins: {} }, "ask")).toBe(true);
+    expect(canvasPluginOn({ plugins: { teach: false } }, "teach")).toBe(false);
+    expect(canvasPluginOn({ plugins: { teach: true, ask: false } }, "ask")).toBe(false);
+    expect(canvasPluginOn({ plugins: { teach: true, ask: false } }, "teach")).toBe(true);
+    expect(canvasPluginOn({ plugins: { unknown: false } }, "find")).toBe(true);
   });
 
   it("课程进度默认看画布：科目画布开、自己建的关，写过 false 就关", () => {
-    expect(canvasPluginOn(undefined, "course")).toBe(false);
     expect(canvasPluginOn({}, "course")).toBe(false);
-    expect(canvasPluginOn(undefined, "course", false)).toBe(false);
-    expect(canvasPluginOn(undefined, "course", true)).toBe(true);
-    expect(canvasPluginOn({}, "course", true)).toBe(true);
-    expect(canvasPluginOn({ course: false }, "course", true)).toBe(false);
-    expect(canvasPluginOn({ course: false }, "course", false)).toBe(false);
-    expect(canvasPluginOn({ course: true }, "course", false)).toBe(true);
+    expect(canvasPluginOn({ plugins: {} }, "course")).toBe(false);
+    expect(canvasPluginOn({ home: false }, "course")).toBe(false);
+    expect(canvasPluginOn({ home: true }, "course")).toBe(true);
+    expect(canvasPluginOn({ plugins: {}, home: true }, "course")).toBe(true);
+    expect(canvasPluginOn({ plugins: { course: false }, home: true }, "course")).toBe(false);
+    expect(canvasPluginOn({ plugins: { course: false }, home: false }, "course")).toBe(false);
+    expect(canvasPluginOn({ plugins: { course: true }, home: false }, "course")).toBe(true);
   });
 
   it("另外四个在两种画布上默认都是开，不随 home 改", () => {
     for (const id of ["teach", "ask", "link", "find"] as const) {
-      expect(canvasPluginOn(undefined, id, true)).toBe(true);
-      expect(canvasPluginOn(undefined, id, false)).toBe(true);
+      expect(canvasPluginOn({ home: true }, id)).toBe(true);
+      expect(canvasPluginOn({ home: false }, id)).toBe(true);
     }
+  });
+
+  it("note 没有 plugins 时五个都关，home: true 也一样", () => {
+    for (const id of PLUGINS.map((plugin) => plugin.id)) {
+      expect(canvasPluginOn({ type: "note" }, id), id).toBe(false);
+      expect(canvasPluginOn({ type: "note", home: true }, id), id).toBe(false);
+    }
+  });
+
+  it("book 没有 plugins 时五个都开，没有科目也一样", () => {
+    for (const id of PLUGINS.map((plugin) => plugin.id)) {
+      expect(canvasPluginOn({ type: "book" }, id), id).toBe(true);
+      expect(canvasPluginOn({ type: "book", home: false }, id), id).toBe(true);
+    }
+  });
+
+  it("自己拨过的开关优先于类型默认", () => {
+    expect(canvasPluginOn({ type: "note", plugins: { teach: true } }, "teach")).toBe(true);
+    expect(canvasPluginOn({ type: "note", plugins: { teach: true } }, "ask")).toBe(false);
+    expect(canvasPluginOn({ type: "book", plugins: { course: false } }, "course")).toBe(false);
+    expect(canvasPluginOn({ type: "book", plugins: { course: false } }, "teach")).toBe(true);
+  });
+
+  it("坏 type 当没有，照老默认", () => {
+    expect(canvasPluginOn({ type: "别的" as CanvasType, home: true }, "course")).toBe(true);
+    expect(canvasPluginOn({ type: "别的" as CanvasType, home: false }, "course")).toBe(false);
+    expect(canvasPluginOn({ type: "别的" as CanvasType }, "teach")).toBe(true);
   });
 
   it("allCanvasPluginsOff 五个都关", () => {

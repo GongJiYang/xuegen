@@ -42,7 +42,7 @@ describe("TrashPage 画布组", () => {
 
   it("会话为空但有画布时不显示回收站是空的", () => {
     const view = canvasTrash({
-      entries: [{ id: "c1", title: "代数笔记", subject: null, created: "2026-12-22T09:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 2 }],
+      entries: [{ id: "c1", title: "代数笔记", subject: null, type: "note", created: "2026-12-22T09:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 2 }],
     });
     render(<TrashPage trash={trash()} canvases={view} />);
     expect(screen.queryByText(trashStrings.empty)).toBeNull();
@@ -60,7 +60,7 @@ describe("TrashPage 画布组", () => {
       },
     ];
     const view = canvasTrash({
-      entries: [{ id: "c1", title: "代数笔记", subject: null, created: "2026-12-22T09:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 2 }],
+      entries: [{ id: "c1", title: "代数笔记", subject: null, type: "note", created: "2026-12-22T09:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 2 }],
     });
     render(<TrashPage trash={sessions} canvases={view} />);
     expect(screen.getByText("会话")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("TrashPage 画布组", () => {
 
   it("有画布时显示标题、说明和恢复，恢复后用返回的新号打开", async () => {
     const view = canvasTrash({
-      entries: [{ id: "c1", title: "代数笔记", subject: null, created: "2026-12-22T09:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 2 }],
+      entries: [{ id: "c1", title: "代数笔记", subject: null, type: "note", created: "2026-12-22T09:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 2 }],
       restore: vi.fn().mockResolvedValue("c2"),
     });
     const onRestored = vi.fn();

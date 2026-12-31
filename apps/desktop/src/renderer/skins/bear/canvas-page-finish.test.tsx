@@ -283,6 +283,7 @@ function listItem(id: string): CanvasListItem {
     id,
     title: "画布",
     subject: "subject-a",
+    type: "note",
     home: true,
     created: NOW,
     updated: NOW,

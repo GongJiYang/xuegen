@@ -1,5 +1,6 @@
 import type { CanvasColor } from "./lesson-canvas.js";
 import type { TeachSectionState } from "./canvas-teach-state.js";
+import type { CanvasType } from "./canvas-types.js";
 
 export type CanvasNodeKind = "material" | "card" | "answer" | "note" | "concept" | "fold";
 export type CanvasNodeType = "text" | "file" | "link";
@@ -94,6 +95,7 @@ export interface CanvasDocXuegen {
   updated: string;
   placed?: string[];
   plugins?: Record<string, boolean>;
+  type?: CanvasType;
   home?: true;
   lessons?: Record<string, CanvasLessonEntry>;
   learning?: string;
@@ -140,6 +142,7 @@ export interface CanvasPatch {
   subject?: string | null;
   placed?: string[];
   plugins?: Record<string, boolean | null>;
+  type?: CanvasType | null;
   home?: true;
   lessons?: Record<string, CanvasLessonEntry | null>;
   learning?: string | null;
@@ -150,6 +153,7 @@ export interface CanvasListItem {
   id: string;
   title: string;
   subject: string | null;
+  type: CanvasType;
   created: string;
   updated: string;
   nodes: number;
@@ -164,7 +168,7 @@ export type CanvasTrashEntry = CanvasListItem;
 export type CanvasRequest =
   | { kind: "canvas.list" }
   | { kind: "canvas.read"; id: string }
-  | { kind: "canvas.create"; title: string; subject: string | null }
+  | { kind: "canvas.create"; title: string; subject: string | null; type?: CanvasType }
   | { kind: "canvas.patch"; id: string; patch: CanvasPatch }
   | { kind: "canvas.trash"; id: string }
   | { kind: "canvas.trashList" }
@@ -191,10 +195,10 @@ export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer
 export const CANVAS_EDGE_BYS: readonly string[] = ["flow", "ai", "user"];
 export const CANVAS_NODE_TYPES: readonly string[] = ["text", "file", "link"];
 export const CANVAS_TOP_KEYS = ["nodes", "edges", "xuegen"];
-export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated", "placed", "plugins", "home", "lessons", "learning", "free"];
+export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated", "placed", "plugins", "type", "home", "lessons", "learning", "free"];
 export const CANVAS_NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
 export const CANVAS_EDGE_KEYS = ["id", "fromNode", "toNode", "label", "color", "xuegen"];
-export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed", "plugins", "home", "lessons", "learning", "free"];
+export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed", "plugins", "type", "home", "lessons", "learning", "free"];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
