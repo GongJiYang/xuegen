@@ -5,7 +5,7 @@
 | 文件 | 职责 |
 |---|---|
 | `patch-queue.ts` | 纯函数队列：补丁分类、连续移动合并、文字补丁合并、失败补丁回队首、未发补丁重放；读画布回来前攒下的改动重放到刚读到的文档上。 |
-| `use-canvases.ts` | 画布列表：加载、新建（可带 `type`）、移入回收站、恢复、改名、换类型（`changeType`：先读存着的 `type` 和 `plugins`，一次补丁把 `type` 设成新的、把登记过的 `plugins` 键发 `null`，不认识的键不碰，成功返回撤回函数把 `type` 和 `plugins` 恢复成换之前的样子，失败返回 `null` 并记 `error`；`type` 已是目标且没拨过登记过的开关时不发补丁）；库变化时重读，失败保留旧列表并给 `error`。 |
+| `use-canvases.ts` | 画布列表：加载、新建（可带 `type`）、移入回收站、恢复、改名、换类型（`changeType`：先读存着的 `type` 和 `plugins`，一次补丁把 `type` 设成新的、把登记过的 `plugins` 键发 `null`，不认识的键不碰，成功返回 `{ ok: true, undo }`（`undo` 把 `type` 和 `plugins` 恢复成换之前的样子，返回是否成功），失败返回 `{ ok: false, error }` 并记 `error`；`type` 已是目标且没拨过登记过的开关时不发补丁）；库变化时重读，失败保留旧列表并给 `error`。 |
 | `canvas-study.ts` | 画布学习栏纯函数：只取 `xuegen.lesson` 等于在学课次的卡，按讲的顺序出术语（中英文合并去重、库里有的带英文定义、带第一次出现的卡 id）、这节课（按 `lessons[键].sections` 列讲课计划、讲过带卡 id 没讲为空、没对上原书的块、没有书按主题一块）和检查理解（每张带 `想一想` 的卡题目第一行、最近批改结果 还没答 / 对 / 再想想 与 n / m）。 |
 | `study-strings.ts` | 画布学习栏新增文案：空时的说明、没对上原书的那句、检查理解三种状态。 |
 | `study-store.ts` | 画布学习栏开合记在 localStorage 的 `xuegen.canvas.study.hidden`，默认收起，和旧上课的 `xuegen.pin.hidden` 分开。 |

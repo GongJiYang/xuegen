@@ -46,6 +46,20 @@ export function IconBook({ size = 16 }: IconProps): ReactElement {
   );
 }
 
+export function IconBookOpen({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <path
+      d="M12 6.5C10 5 7 4.5 3.5 4.5v13.5c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V4.5C17 4.5 14 5 12 6.5zM12 6.5V20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />,
+  );
+}
+
 export function IconRoutine({ size = 16 }: IconProps): ReactElement {
   return icon(
     size,

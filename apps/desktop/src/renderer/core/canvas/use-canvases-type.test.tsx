@@ -10,11 +10,12 @@ import {
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
 import { PLUGINS, canvasPluginOn } from "@shared/plugins.js";
+import type { CanvasType } from "@shared/canvas-types.js";
 import { VaultReloadProvider } from "../board/reload-registry.js";
 import { useVaultReloadTriggers } from "../board/use-vault-reload.js";
 import { CanvasPluginsProvider, useCanvasPlugin } from "./plugins-context.js";
 import { useCanvasDoc } from "./use-canvas-doc.js";
-import { useCanvases, type CanvasesResource } from "./use-canvases.js";
+import { useCanvases, type CanvasesResource, type ChangeTypeResult } from "./use-canvases.js";
 
 const clientMock = vi.hoisted(() => {
   const listeners: ((event: unknown) => void)[] = [];
@@ -136,6 +137,15 @@ function mountCanvases(): void {
   );
 }
 
+async function changeType(id: string, type: CanvasType): Promise<ChangeTypeResult> {
+  const box: { result: ChangeTypeResult | null } = { result: null };
+  await act(async () => {
+    box.result = await captured!.changeType(id, type);
+  });
+  if (box.result === null) throw new Error("changeType returned nothing");
+  return box.result;
+}
+
 function PluginProbe(): React.ReactElement {
   return (
     <div>
@@ -204,11 +214,10 @@ describe("useCanvases.changeType", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    let undo: (() => Promise<boolean>) | null = null;
-    await act(async () => {
-      undo = await captured!.changeType("a", "note");
-    });
-    expect(undo).not.toBeNull();
+    const result = await changeType("a", "note");
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("changeType failed");
+    const undo = result.undo;
     const readIndex = clientMock.data.mock.calls.findIndex(
       (call: Record<string, unknown>[]) => call[0]?.kind === "canvas.read",
     );
@@ -274,37 +283,29 @@ describe("useCanvases.changeType", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    let undo: (() => Promise<boolean>) | null = null;
-    await act(async () => {
-      undo = await captured!.changeType("a", "note");
-    });
-    expect(undo).not.toBeNull();
+    const result = await changeType("a", "note");
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("changeType failed");
     expect(patchCalls()).toHaveLength(0);
     await act(async () => {
-      await undo!();
+      await result.undo();
     });
     expect(patchCalls()).toHaveLength(0);
   });
 
-  it("读或写失败返回 null 并记 error", async () => {
+  it("读或写失败把这一次的原因带回来并记 error", async () => {
     mountCanvases();
     await act(async () => {
       await Promise.resolve();
     });
-    let missing: (() => Promise<boolean>) | null = "x" as never;
-    await act(async () => {
-      missing = await captured!.changeType("nope", "note");
-    });
-    expect(missing).toBeNull();
+    const missing = await changeType("nope", "note");
+    expect(missing).toEqual({ ok: false, error: "找不到画布。" });
     expect(captured?.error).toBe("找不到画布。");
 
     docs.set("a", baseDoc());
     failPatch = "写不了";
-    let failed: (() => Promise<boolean>) | null = "x" as never;
-    await act(async () => {
-      failed = await captured!.changeType("a", "note");
-    });
-    expect(failed).toBeNull();
+    const failed = await changeType("a", "note");
+    expect(failed).toEqual({ ok: false, error: "写不了" });
     expect(captured?.error).toBe("写不了");
   });
 

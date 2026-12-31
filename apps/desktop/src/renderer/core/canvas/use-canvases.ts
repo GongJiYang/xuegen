@@ -7,6 +7,10 @@ import { useVaultReload } from "../board/reload-registry.js";
 
 export type CanvasesStatus = "loading" | "ready" | "error";
 
+export type ChangeTypeResult =
+  | { ok: true; undo: () => Promise<boolean> }
+  | { ok: false; error: string };
+
 export interface CanvasesResource {
   status: CanvasesStatus;
   items: CanvasListItem[];
@@ -15,7 +19,7 @@ export interface CanvasesResource {
   trash(id: string): Promise<string | null>;
   restore(trashId: string): Promise<string | null>;
   rename(id: string, title: string): Promise<boolean>;
-  changeType(id: string, type: CanvasType): Promise<(() => Promise<boolean>) | null>;
+  changeType(id: string, type: CanvasType): Promise<ChangeTypeResult>;
   reload(): void;
 }
 
@@ -130,18 +134,18 @@ export function useCanvases(): CanvasesResource {
   );
 
   const changeType = useCallback(
-    async (id: string, type: CanvasType): Promise<(() => Promise<boolean>) | null> => {
+    async (id: string, type: CanvasType): Promise<ChangeTypeResult> => {
       const read = await client.data({ kind: "canvas.read", id });
       if (!read.ok) {
         fail(read.error);
-        return null;
+        return { ok: false, error: read.error };
       }
       const storedType = read.data.xuegen.type;
       const storedPlugins = read.data.xuegen.plugins;
       const touched = PLUGINS.some((plugin) => Object.hasOwn(storedPlugins ?? {}, plugin.id));
       if (storedType === type && !touched) {
         setError(null);
-        return async (): Promise<boolean> => true;
+        return { ok: true, undo: async (): Promise<boolean> => true };
       }
       const clearPlugins: Record<string, null> = {};
       for (const plugin of PLUGINS) clearPlugins[plugin.id] = null;
@@ -149,7 +153,7 @@ export function useCanvases(): CanvasesResource {
       const result = await client.data({ kind: "canvas.patch", id, patch });
       if (!result.ok) {
         fail(result.error);
-        return null;
+        return { ok: false, error: result.error };
       }
       setError(null);
       reload();
@@ -159,15 +163,18 @@ export function useCanvases(): CanvasesResource {
         restorePlugins[plugin.id] = typeof value === "boolean" ? value : null;
       }
       const undoPatch: CanvasPatch = { type: storedType ?? null, plugins: restorePlugins };
-      return async (): Promise<boolean> => {
-        const undone = await client.data({ kind: "canvas.patch", id, patch: undoPatch });
-        if (!undone.ok) {
-          fail(undone.error);
-          return false;
-        }
-        setError(null);
-        reload();
-        return true;
+      return {
+        ok: true,
+        undo: async (): Promise<boolean> => {
+          const undone = await client.data({ kind: "canvas.patch", id, patch: undoPatch });
+          if (!undone.ok) {
+            fail(undone.error);
+            return false;
+          }
+          setError(null);
+          reload();
+          return true;
+        },
       };
     },
     [fail, reload],
