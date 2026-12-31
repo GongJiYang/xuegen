@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>侧栏一个列表</title>
+<style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-4:#e8e8e7;--hov:#e0e0dd;--gray-6:#e6e6e4;--rule:#d9d9d6;--soft:#5c5c58;--ink:#1f2124;--card:#fff;--shell:#ebebe8;--on:#fff;--accent-3:#dcedfb;--accent-9:#1aa3ff;--accent-11:#0a5c93;--danger:#b3261e;--sh:0 8px 24px rgb(0 0 0/.14);--sh1:0 1px 2px rgb(0 0 0/.12)}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-4:#2a2a29;--hov:#262625;--gray-6:#2e2e2c;--rule:#3e3e3b;--soft:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--shell:#131314;--on:#30302e;--accent-3:#12344d;--accent-11:#6cc3ff;--danger:#f2766e;--sh:0 8px 24px rgb(0 0 0/.5)}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1240px;padding:24px 20px 64px;background:var(--gray-1);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:40px 0 8px}h3{font-size:14px;margin:16px 0 4px}p{margin:0 0 12px;max-width:60em}li{margin-bottom:4px;max-width:60em}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--gray-6)}th{font-weight:600}.scroll{overflow-x:auto}.soft{color:var(--soft)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 24px;margin:12px 0}.ctl div{display:flex;align-items:center;gap:4px}.ctl span{color:var(--soft);font-size:13px;margin-right:4px}
+.ctl button,.b{height:28px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);font-size:13px}.ctl button[aria-pressed=true]{background:var(--ink);color:var(--gray-1);border-color:var(--ink)}
+.app{display:flex;height:690px;border-radius:16px;background:var(--shell);padding:8px;gap:8px;position:relative;overflow:hidden}
+.main{flex:1;min-width:0;border-radius:12px;background:var(--card);padding:16px 20px;display:flex;flex-direction:column;background-image:radial-gradient(var(--rule) 1px,transparent 1px);background-size:20px 20px}
+.top{display:flex;align-items:center;gap:8px}.top b{flex:1;font-size:16px}.bar{display:flex;gap:12px;padding:4px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--card);font-size:13px}
+.mid{margin:auto;text-align:center;background:var(--card);padding:16px 24px;border-radius:12px}.mid b{font-size:18px;display:block;margin-bottom:4px}.mid .b{margin:12px 4px 0}
+.ask{align-self:center;padding:8px 24px;border:1px solid var(--rule);border-radius:16px;background:var(--card);color:var(--soft)}
+.rail{flex:none;width:52px;display:flex;flex-direction:column;gap:4px;align-items:center;padding-top:8px}.rail button{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;position:relative}.rail button:hover{background:var(--hov)}.rail .sp{flex:1}
+.rail i{position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}
+.side{flex:none;width:248px;display:flex;flex-direction:column;min-height:0;font-size:13px;line-height:20px;padding:8px 4px 0}
+.side .find{height:30px;width:100%;border:1px solid var(--rule);border-radius:8px;background:var(--card);padding:0 10px;font:inherit;color:var(--ink);margin-bottom:8px}
+.nav{display:flex;gap:10px;align-items:center;width:100%;height:32px;padding:0 8px;border-radius:8px}.nav:hover{background:var(--hov)}.nav em{margin-left:auto;font-style:normal;color:var(--soft);font-size:12px}
+.hd{display:flex;align-items:center;padding:8px 4px 4px 8px;color:var(--soft);font-size:12px}.hd span{flex:1}.plus{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--ink)}.plus:hover{background:var(--hov)}
+.bots{margin:4px 0;padding:8px;border:1px dashed var(--soft);border-radius:8px;color:var(--soft);font-size:12px}
+.list{scrollbar-width:none;flex:1;overflow:auto;min-height:0;padding:1px 1px 8px}
+.row{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 4px 0 8px;border-radius:8px;position:relative;cursor:pointer;user-select:none}.row:hover{background:var(--hov)}.row.on{background:var(--on);box-shadow:var(--sh1)}.row.drop{outline:2px solid var(--accent-9);outline-offset:-2px}
+.row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .w{font-size:12px;color:var(--soft);flex:none;padding-right:4px}.row .m{display:none;width:24px;height:24px;border-radius:6px;text-align:center;flex:none}.row .m:hover{background:var(--gray-4)}.row:hover .m,.row:focus-within .m,.row.open .m{display:block}.row:hover .w,.row:focus-within .w,.row.open .w{display:none}
+.row .ic{flex:none;width:18px;height:24px;display:grid;place-items:center;color:var(--soft)}.row.tb .ic{color:var(--accent-11)}.row.tf .n{font-weight:600}.row .dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}
+.row .chev{transition:transform .12s}.row .chev.o{transform:rotate(90deg)}
+.kids{margin-left:16px;padding-left:4px;border-left:1px solid var(--rule)}
+.s-b .row:not(.tf){height:50px;border-radius:0;border-bottom:1px solid var(--rule)}.s-b .row.on{border-radius:8px}.s-b .row .n small{display:block;font-size:12px;line-height:16px;color:var(--soft);font-weight:400}.s-b .row:not(.tf) .w{display:none}
+.s-c .row{height:34px}.s-c .row .ic{width:26px;height:26px;border-radius:7px;background:var(--gray-4);border:1px solid var(--rule);color:var(--ink)}.s-c .row.tb .ic{background:var(--accent-3);border-color:transparent;color:var(--accent-11)}.s-c .row.tf .ic{background:none;border-color:transparent}
+.row input{flex:1;min-width:0;height:24px;font:inherit;border:1px solid var(--accent-9);border-radius:6px;padding:0 6px;background:var(--card);color:var(--ink)}
+.tile{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:600;border:1px solid var(--rule);background:var(--gray-4)}.tile.tb{background:var(--accent-3);border-color:transparent;color:var(--accent-11)}.tile.on{outline:2px solid var(--ink)}
+.menu{position:fixed;z-index:50;min-width:190px;padding:4px;border:1px solid var(--rule);border-radius:10px;background:var(--card);box-shadow:var(--sh);font-size:13px;line-height:20px}.menu button{display:flex;gap:8px;align-items:center;width:100%;padding:5px 10px;border-radius:6px}.menu button:focus,.menu button:hover{background:var(--gray-4);outline:none}.menu hr{border:0;border-top:1px solid var(--gray-6);margin:4px 0}.menu .del{color:var(--danger)}.menu small{color:var(--soft);font-size:12px;line-height:16px;display:block}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--gray-1);padding:8px 16px;border-radius:8px;font-size:13px;z-index:9}.toast button{text-decoration:underline;margin-left:12px}
+.cmp{display:flex;flex-wrap:wrap;gap:24px}.cmp figure{margin:0;width:264px}.cmp figcaption{margin-bottom:8px;min-height:88px}.cmp .box{background:var(--shell);border-radius:12px;padding:8px;height:600px;display:flex}.cmp .side{width:248px;padding:0}
+.tag{color:var(--accent-11);font-weight:600}
+</style></head><body>
+<button class="b" id="dk" style="float:right">深色</button>
+<h1>侧栏一个列表，画布分类型</h1>
+<p>所有画布放在一个列表里，前面的图标说明拿它做什么；只有一个「＋」。全部插件关掉以后，仍是一张完整能用的画布。对应 #678、#613、#700。总控和今天卡的样子不在这份稿里（#677）。</p>
+<h2>已定（用户 12-31 批准）</h2>
+<ol><li>入口放左边窄图标栏；停上去显示名字，键盘也能走到。</li><li>每一项用丙：一行，图标带底块。</li><li>点「＋」先选类型。</li><li>一科有好几张画布，用户自己用文件夹收。</li><li>自己拨过插件开关，图标不变；想换就右键「换用法」。</li><li>改名到处一起变，改之前先备份。</li><li>放 PDF、看目录、打开原文算基础。</li><li>基础缺的五样都补，先做笔记排版和多选。</li></ol>
+<p class="soft">下面的开关还能切到没选的做法，留着对照。</p>
+
+<h2>一、点着走</h2>
+<p>可以试：点「＋」新建；在一项上点右键或「⋯」；把画布拖进文件夹；改名后回车，Esc 取消；键盘上下选，菜单键或 Shift+F10 打开菜单，F2 改名。</p>
+<div class="ctl" id="ctl"></div>
+<div class="app" id="app"></div>
+
+<h2>二、每一项怎么分得清：三种并排</h2>
+<p>同样的 16 项，侧栏是现在的宽度 248。三种都改了一处：选中的那一项用白底加细影。现在选中的底色和侧栏底色几乎一样，看不出来。同一时刻只有一项选中（#494）。</p>
+<div class="cmp" id="cmp"></div>
+
+<h2>三、类型：一个图标加一组开关</h2>
+<div class="scroll"><table><tr><th>类型</th><th>讲课</th><th>提问</th><th>自动连线</th><th>找资料</th><th>课程进度</th><th>什么时候用</th></tr>
+<tr><td>画布笔记</td><td>关</td><td>关</td><td>关</td><td>关</td><td>关</td><td>思维导图、计划、草稿、自己整理</td></tr>
+<tr><td>书籍学习</td><td>开</td><td>开</td><td>开</td><td>开</td><td>开</td><td>放一本书，点哪节讲哪节；就是现在的「科目」</td></tr></table></div>
+<ul><li>类型只在新建和「换用法」时把开关拨成这一组，之后每个开关照样能单独拨。</li><li>换用法不动卡片。书籍学习换成画布笔记，学习记录和排期都留着，换回来接着学。</li><li>已有的画布：开关一个都不动。科目画布和放过资料的标成书籍学习，其余标成画布笔记。</li></ul>
+
+<h2>四、科目现在管的东西，合并后去哪</h2>
+<div class="scroll"><table><tr><th>现在</th><th>合并后</th><th>旧数据</th></tr>
+<tr><td>科目的主画布</td><td>就是列表里那一项</td><td>文件不动</td></tr>
+<tr><td>还没打开过画布的科目</td><td>照样列出来，第一次点开时才建画布（和现在一样）</td><td>不提前写文件</td></tr>
+<tr><td>科目资料页（章节、知识点、知识结构、讲义、问这门课、资料）</td><td>画布右上角「科目资料」照旧，右键菜单里也能打开</td><td>不动，页面本身归 #614</td></tr>
+<tr><td>课程、排期、计划本</td><td>不动。它们认的是科目的编号，不认画布和文件夹，所以改名、移动都不影响</td><td>不动</td></tr>
+<tr><td>「今天有课」蓝点、「等你答」</td><td>留在那一项上</td><td>不动</td></tr>
+<tr><td>以前的上课对话、书的对话</td><td>不再占列表，右键「以前的对话」打开</td><td>对话文件不动；搜索照样找得到</td></tr>
+<tr><td>以前自己建的文件夹（里面是对话）</td><td>变成新列表里的文件夹，里面的对话还在</td><td>从本机设置搬进库里，搬之前留一份</td></tr>
+<tr><td>往日总控、其他、回收站</td><td>留在列表最下面，样子不变</td><td>不动</td></tr>
+<tr><td>总控里「从一个科目开始」</td><td>和「＋ 书籍学习」做同一件事，放在哪归 #677</td><td>不动</td></tr></table></div>
+<h3>改名和删除</h3>
+<ul><li>现在科目不能改名，科目名和它的画布标题各存一份。合并后只有一个名字，改一处就行。</li>
+<li>现在侧栏里的科目也不能删。合并后可以移到回收站，这一项从列表里消失，学习记录和排期留着。从总控或计划本点到这一科时，先问要不要恢复，不会悄悄新建一张空的。</li>
+<li>删文件夹只拆掉文件夹，里面的画布回到上一层。</li></ul>
+
+<h2>五、基础有哪些，全关后还缺什么</h2>
+<p>12-31 在真窗口里走过：新建空画布，五个插件全关，画了三张卡、连线、删除、撤回，关掉重开都还在。</p>
+<div class="scroll"><table><tr><th>归类</th><th>内容</th></tr>
+<tr><td>基础，已经能用</td><td>新建、改名、删除和恢复；写卡、改卡、拖动；连线，线上加字和颜色；卡片颜色和三种形状；撤回、重做；缩放、看全部、整理、只看不改；放 PDF、epub、Markdown 和网址，看自带的目录，打开原文</td></tr>
+<tr><td>基础，还缺</td><td>① 笔记卡不排版，<code>**粗体**</code> 和公式原样显示；② 不能一次选多张（框选、Shift 点、⌘A 都选不了）；③ 不能放图片，提示「现在只收 PDF、epub、Markdown」；④ 卡片不能复制粘贴；⑤ 没有「按一下就接出下一张」的快捷键，画导图每张都要双击再连线</td></tr>
+<tr><td>全关后还露出来的</td><td>空画布写着「想学什么，放进来」；没有目录的 PDF 上还有「让学根拆」，点了会用模型（看代码得出，没在窗口里走到）；没写标题的画布放进资料后，标题自动变成资料名</td></tr>
+<tr><td>插件</td><td>讲课（连同「想一想」「让学根拆」）、提问、自动连线、找资料、课程进度（连同学习栏、学完了）；以后的写卡帮手、排到日志、Bots</td></tr></table></div>
+<p>讲过的卡、问答卡关掉插件后照样留着，当普通卡片看。以后每个新功能都要写明归哪边；归插件的没登记，检查就报错。</p>
+
+<h2>六、分几步做</h2>
+<div class="scroll"><table><tr><th>步</th><th>做什么</th><th>单子</th></tr>
+<tr><td>1</td><td>全关后收干净：空画布换说法，「让学根拆」跟着讲课开关走；加自动检查，全关时按钮只剩基础那些</td><td>#700</td></tr>
+<tr><td>2</td><td>类型和图标：画布记住自己的类型，已有的按上面的规则标好；能换用法</td><td>#613</td></tr>
+<tr><td>3</td><td>两组合成一个列表，图标、选中样子、收起时的窄栏；以前的对话挪进菜单</td><td>#678 #494</td></tr>
+<tr><td>4</td><td>一个「＋」、浮动菜单、改名、删除和恢复</td><td>#678 #498</td></tr>
+<tr><td>5</td><td>文件夹：新建、拖动、一层套一层（最多三层），搬旧文件夹</td><td>#678</td></tr>
+<tr><td>6</td><td>补基础缺的五样，一样一个 PR，先做笔记排版和多选</td><td>#700</td></tr></table></div>
+<p>每一步都能单独合并。顺序是 #700 的收尾 → #613 → #678 → #700 的补缺：先定清楚「全关是什么」，类型才有意义；有了类型，列表才有图标可放。</p>
+
+<script>
+const I={n:'<rect x="3" y="5" width="7" height="6" rx="1.5"/><rect x="14" y="13" width="7" height="6" rx="1.5"/><path d="M10 8l4 8"/>',b:'<path d="M12 6.5C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20"/>',f:'<path d="M3.500 6.500a1.500 1.500 0 0 1 1.500-1.500h4.500l2 2.500H19a1.500 1.500 0 0 1 1.500 1.500v8.500A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500z"/>',c:'<path d="m10 7 5 5-5 5"/>',p:'<path d="M12 5v14M5 12h14"/>',home:'<path d="M3 10.500 12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',map:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',shelf:'<path d="M5 4h4v16H5zM9 4h4v16H9zM14 5l4-1 3 15-4 1z"/>',chk:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12.500 2.600 2.600L16 9.500"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>'};
+const ic=(k,s=16,c='')=>`<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${I[k]}</svg>`;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D=[['f1','f','这学期',0,'',1],['a1','b','线性代数','f1','10 分钟',0,1],['a2','b','操作系统','f1','2 小时'],['a3','n','线性代数错题整理','f1','昨天'],['f2','f','论文',0,'',1],['f3','f','综述','f2','',1],['b1','b','分布式系统综述','f3','3 天'],['b2','n','几篇文章的异同','f3','3 天'],['b3','n','论文大纲','f2','5 天'],['c1','b','微观经济学',0,'1 小时'],['c2','n','读书计划',0,'4 小时'],['c3','n','旅行安排',0,'昨天'],['c4','b','西方哲学史',0,'2 天'],['c5','n','没有标题的画布',0,'2 天'],['c6','n','下个月要做的事和一个特别长的名字',0,'6 天'],['c7','b','概率论',0,'8 天']].map(([id,t,name,p,w,open,dot])=>({id,t,name,p,w,open,dot}));
+const S={lay:'rail',row:'c',w:'open',neu:'menu',bots:'no',on:'a2',edit:null,draft:null,toast:null,q:''};
+const OPT=[['lay','入口放哪',[['rail','左边窄图标栏（已定）'],['stack','上下排（现在）']]],['row','每一项',[['a','甲 一行'],['b','乙 两行'],['c','丙 图标底块（已定）']]],['w','侧栏',[['open','展开'],['shut','收起']]],['neu','点「＋」',[['menu','A 先选类型（已定）'],['first','B 先建再选']]],['bots','Bots',[['no','不显示'],['yes','看留的位置']]]];
+const NAV=[['home','总控','0 / 4 项'],['cal','计划本','本周 0 / 12 项'],['map','地图',''],['shelf','书房','3 本在读'],['chk','每日必做','']];
+const by=id=>D.find(x=>x.id===id),kids=p=>D.filter(x=>x.p===p);
+function row(x,st){const f=x.t==='f',n=kids(x.id).length;const name=S.edit===x.id?`<input data-e="${x.id}" value="${esc(x.name)}" placeholder="${x.t==='b'?'想学什么，比如 操作系统':'名字'}" aria-label="名字">`:`<span class="n">${esc(x.name)}${st==='b'&&!f?`<small>${x.t==='b'?'书籍学习':'画布笔记'} · ${x.w}${/昨天|刚刚/.test(x.w)?'':'前'}</small>`:''}</span>`;
+return `<div class="row t${x.t}${S.on===x.id?' on':''}" role="treeitem" tabindex="0" draggable="${S.edit!==x.id}" data-id="${x.id}" title="${esc(x.name)}" ${f?`aria-expanded="${!!x.open}"`:''}><span class="ic">${f?ic('c',14,'chev'+(x.open?' o':'')):ic(x.t)}</span>${f?ic('f',16):''}${name}${S.edit===x.id?'':`${x.dot?'<span class="dot" title="今天有课"></span>':''}<span class="w">${f?n:x.w}</span><button class="m" data-m="${x.id}" aria-label="${esc(x.name)} 的更多操作">⋯</button>`}</div>${f&&x.open?`<div class="kids" role="group">${kids(x.id).map(k=>row(k,st)).join('')}</div>`:''}`}
+function list(st){const q=S.q.trim();const src=q?D.filter(x=>x.t!=='f'&&x.name.includes(q)):kids(0);return `<div class="list s-${st}" role="tree" aria-label="画布">${src.map(x=>row(x,st)).join('')||'<p class="soft" style="padding:8px">没有找到</p>'}</div>`}
+const head=`<div class="hd"><span>画布</span><button class="plus" data-plus aria-label="新建">${ic('p')}</button></div>`;
+function draw(){
+ctl.innerHTML=OPT.map(([k,l,o])=>`<div><span>${l}</span>${o.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${t}</button>`).join('')}</div>`).join('');
+const shut=S.w==='shut',rail=S.lay==='rail';let h='';
+if(rail||shut)h+=`<div class="rail">${NAV.map((n,i)=>`<button title="${n[1]}${n[2]?'　'+n[2]:''}" aria-label="${n[1]}">${ic(n[0],18)}${i===0?'<i></i>':''}</button>`).join('')}${shut?`<button data-k="w" data-v="open" title="展开画布列表" aria-label="展开画布列表">${ic('n',18)}</button>${D.filter(x=>x.t!=='f').slice(0,6).map(x=>`<button class="tile t${x.t}${S.on===x.id?' on':''}" data-go="${x.id}" title="${esc(x.name)}">${esc(x.name[0]||'新')}</button>`).join('')}`:''}<span class="sp"></span><button title="技能与设置" aria-label="技能与设置">${ic('gear',18)}</button></div>`;
+if(!shut)h+=`<div class="side"><input class="find" id="q" placeholder="搜索　⌘K" aria-label="搜索" value="${esc(S.q)}">${rail?'':NAV.map(n=>`<button class="nav">${ic(n[0])}${n[1]}<em>${n[2]}</em></button>`).join('')}${S.bots==='yes'?'<div class="bots">Bots 的位置（内容归 #702；做出来以前这里什么都不显示）</div>':''}${head}${list(S.row)}<button class="nav soft">回收站 · 2</button>${rail?'':`<button class="nav">${ic('gear')}技能与设置</button>`}</div>`;
+const c=by(S.on);
+h+=`<div class="main">${c?`<div class="top"><b>${esc(c.name)}</b>${c.t==='b'?'<button class="b">科目资料</button>':''}<div class="bar"><span>＋ 资料</span><span>插件</span><span>－ 100% ＋</span><span>看全部</span></div></div>`:''}
+<div class="mid">${!c?'<b>选一张画布，或点「＋」新建</b>':c.t==='x'?'<b>拿这张画布做什么</b><span class="soft">以后随时能换，卡片都留着</span><br><button class="b" data-pick="n">画布笔记</button><button class="b" data-pick="b">书籍学习</button><br><span class="soft">不选也行，双击空白处直接写</span>':c.t==='b'?'<b>想学什么，放进来</b><span class="soft">书、论文、网页都行；把文件拖到这里</span><br><button class="b">从电脑选</button><button class="b">从书房选</button><button class="b">贴网址</button>':'<b>双击空白处，写第一张卡</b><span class="soft">也可以把文件拖进来</span>'}</div>${c&&c.t==='b'?'<div class="ask">问学根</div>':''}</div>${S.toast?`<div class="toast" role="status">${S.toast.t}${S.toast.u?'<button data-undo>撤销</button>':''}</div>`:''}`;
+app.innerHTML=h;
+cmp.innerHTML=[['a','甲　一行，缩进加竖线','最省地方，图标是灰的线条。项目多时一眼扫过去还是有点像一片字。'],['b','乙　两行，中间细线','写得最全。16 项要滚动才看得完，线多了显得碎。'],['c','丙　一行，图标带底块 <span class="tag">已定</span>','每个底块就是一项的开头，两类颜色和形状都不同，不用读字也分得开；16 项一屏放得下。']].map(([k,t,d])=>`<figure><figcaption><b>${t}</b><br><span class="soft">${d}</span></figcaption><div class="box"><div class="side">${list(k)}</div></div></figure>`).join('')+`<figure style="width:180px"><figcaption><b>收起时，宽 52</b><br><span class="soft">最近六张的第一个字；停上去看全名。</span></figcaption><div class="box" style="width:60px"><div class="rail">${D.filter(x=>x.t!=='f').slice(0,6).map(x=>`<button class="tile t${x.t}${S.on===x.id?' on':''}" data-go="${x.id}" title="${esc(x.name)}">${esc(x.name[0]||'新')}</button>`).join('')}</div></div></figure>`;
+if(S.edit){const e=app.querySelector(`[data-e="${S.edit}"]`);if(e){e.focus({preventScroll:true});e.select()}}}
+function toast(t,u){S.toast={t,u};draw();clearTimeout(toast.h);toast.h=setTimeout(()=>{S.toast=null;if(!S.edit)draw()},5000)}
+let M=null,back=null;function shutMenu(f){if(!M)return;M.remove();M=null;document.querySelectorAll('.row.open').forEach(e=>e.classList.remove('open'));if(f&&back)app.querySelector(`.row[data-id="${back}"]`)?.focus()}
+function menu(x,y,items){shutMenu();M=document.createElement('div');M.className='menu';M.setAttribute('role','menu');for(const it of items){if(!it){M.append(document.createElement('hr'));continue}const b=document.createElement('button');b.setAttribute('role','menuitem');b.innerHTML=it[0];if(it[2])b.className=it[2];b.onclick=()=>{shutMenu();it[1]()};M.append(b)}document.body.append(M);const r=M.getBoundingClientRect();M.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';M.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';M.querySelector('button').focus()}
+let N=0;function add(t,p){const id='z'+ ++N;const x={id,t,name:t==='f'?'新文件夹':'',p:p||0,w:'刚刚',open:1};S.draft={on:S.on};D.unshift(x);if(p)by(p).open=1;if(t!=='f')S.on=id;S.edit=id;S.q='';S.w='open';draw()}
+function plus(x,y,p){if(S.neu==='first'&&!p){add('x',0);return}menu(x,y,[[ic('n')+'<span>画布笔记<small>空白画布，自己写</small></span>',()=>add('n',p)],[ic('b')+'<span>书籍学习<small>放一本书，学根跟着讲</small></span>',()=>add('b',p)],0,[ic('f')+'文件夹',()=>add('f',p)]])}
+function end(ok){const x=by(S.edit),e=document.querySelector(`#app [data-e="${S.edit}"]`);if(!x||!e)return;const v=e.value.trim();if(ok&&x.t==='b'&&!v){if(S.draft){ok=false}else{S.edit=null;draw();return}}const d=S.draft;S.edit=null;S.draft=null;if(!ok&&d){D=D.filter(k=>k!==x);S.on=d.on}else if(ok)x.name=v||(x.t==='f'?'新文件夹':'没有标题的画布');draw()}
+function inside(a,b){for(let k=b;k;k=by(k)?.p)if(k===a)return true;return false}
+function depth(p){let n=0;for(let k=p;k;k=by(k)?.p)n++;return n}
+function move(id,p){const x=by(id);if(!x||x.p===p||inside(id,p))return;if(x.t==='f'&&depth(p)>=3){toast('文件夹最多套三层');return}const o=x.p;x.p=p;if(p)by(p).open=1;toast(p?`移到「${esc(by(p).name)}」了`:'移到最外层了',()=>{x.p=o})}
+function trash(id){const x=by(id),o=[...D],c=S.on;if(x.t==='f'){const k=kids(id);k.forEach(y=>y.p=x.p);D=D.filter(y=>y!==x);toast('文件夹拆掉了，里面的画布还在',()=>{D=o;k.forEach(y=>y.p=id)})}else{D=D.filter(y=>y!==x);if(S.on===id)S.on=D.find(y=>y.t!=='f')?.id;toast(x.t==='b'?'已移到回收站，学习记录和排期还在':'已移到回收站',()=>{D=o;S.on=c})}}
+function rowMenu(id,x,y){const k=by(id);back=id;const ren=['改名',()=>{S.edit=id;S.w='open';draw()}],mv=['移到文件夹…',()=>menu(x,y,[['最外层',()=>move(id,0)],0,...D.filter(f=>f.t==='f'&&!inside(id,f.id)).map(f=>[ic('f')+esc(f.name),()=>move(id,f.id)])])];
+const sw=['换用法…',()=>menu(x,y,[[ic('n')+'画布笔记'+(k.t==='n'?' ✓':''),()=>{k.t='n';toast('换成画布笔记，卡片都在')}],[ic('b')+'书籍学习'+(k.t==='b'?' ✓':''),()=>{k.t='b';toast('换成书籍学习，讲课和提问打开了')}]])];
+menu(x,y,k.t==='f'?[['在这里新建…',()=>plus(x,y,id)],0,ren,mv,0,['拆掉文件夹',()=>trash(id),'del']]:[...(k.t==='b'?[['科目资料',()=>toast('打开科目资料页（样子不变）')],['以前的对话 12',()=>toast('列出这一科以前的对话')],0]:[]),ren,sw,mv,['在访达中显示',()=>toast('在访达里打开所在的文件夹')],0,['移到回收站',()=>trash(id),'del']]);
+app.querySelector(`.row[data-id="${id}"]`)?.classList.add('open')}
+document.addEventListener('pointerdown',e=>{if(M&&!M.contains(e.target))shutMenu()});
+document.addEventListener('click',e=>{const t=e.target.closest('button,.row,input');if(!t||M?.contains(t)||t.matches('input'))return;const d=t.dataset,r=t.getBoundingClientRect();
+if(t.id==='dk'){document.documentElement.toggleAttribute('data-dark')}else if(d.k){S[d.k]=d.v;draw()}else if('plus' in d)plus(r.left,r.bottom+4);else if(d.m)rowMenu(d.m,r.left,r.bottom+4);else if(d.go){S.on=d.go;draw()}else if(d.pick){const x=by(S.on);x.t=d.pick;draw()}else if('undo' in d){const u=S.toast.u;S.toast=null;u();draw()}else if(d.id){if(S.edit)return;const x=by(d.id);if(x.t==='f')x.open=!x.open;else S.on=x.id;const inApp=app.contains(t);draw();if(inApp)app.querySelector(`.row[data-id="${x.id}"]`)?.focus({preventScroll:true})}});
+document.addEventListener('contextmenu',e=>{const r=e.target.closest('.row');if(r&&!S.edit){e.preventDefault();rowMenu(r.dataset.id,e.clientX,e.clientY)}});
+document.addEventListener('focusout',e=>{if(e.target.dataset?.e&&e.target.isConnected&&app.contains(e.target))setTimeout(()=>{if(S.edit===e.target.dataset.e&&e.target.isConnected)end(true)},0)});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;const p=e.target.selectionStart;draw();q.focus();q.setSelectionRange(p,p)}});
+document.addEventListener('keydown',e=>{if(M){const b=[...M.querySelectorAll('button')],i=b.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();shutMenu(true)}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();b[(i+(e.key==='ArrowDown'?1:-1)+b.length)%b.length].focus()}return}
+if(e.target.dataset?.e){if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();end(true)}else if(e.key==='Escape'){e.preventDefault();end(false)}return}
+const r=e.target.closest?.('.row');if(!r||e.target!==r)return;const all=[...r.closest('.list').querySelectorAll('.row')],i=all.indexOf(r);
+if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();all[i+(e.key==='ArrowDown'?1:-1)]?.focus()}else if(e.key==='Enter'){e.preventDefault();r.click()}else if(e.key==='F2'){S.edit=r.dataset.id;draw()}else if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();const b=r.getBoundingClientRect();rowMenu(r.dataset.id,b.left+40,b.bottom)}});
+let G=null;document.addEventListener('dragstart',e=>{const r=e.target.closest?.('.row');if(r){G=r.dataset.id;e.dataTransfer.setData('text/plain',G)}});
+document.addEventListener('dragover',e=>{if(!G||!e.target.closest?.('.list'))return;e.preventDefault();document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));const r=e.target.closest('.row.tf');if(r)r.classList.add('drop')});
+document.addEventListener('drop',e=>{if(!G||!e.target.closest?.('.list'))return;e.preventDefault();const r=e.target.closest('.row'),k=r&&by(r.dataset.id),g=G;G=null;move(g,k?(k.t==='f'?k.id:k.p):0);draw()});
+document.addEventListener('dragend',()=>{G=null;document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'))});
+I.x=I.n;draw();
+</script></body></html>
