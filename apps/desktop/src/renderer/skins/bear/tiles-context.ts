@@ -42,3 +42,8 @@ export const KeysFocusMarkHandledContext = createContext<(count: number) => void
 export const CourseSubjectContext = createContext<{ id: string; title: string } | null>(null);
 
 export const CourseLessonContext = createContext<string | null>(null);
+
+export function withDomain(sink: DomainsSink | null, id: string, title: string): DomainsSink | null {
+  if (sink === null || sink.domains.some((domain) => domain.id === id)) return sink;
+  return { ...sink, domains: [...sink.domains, { id, title, courses: [] }] };
+}

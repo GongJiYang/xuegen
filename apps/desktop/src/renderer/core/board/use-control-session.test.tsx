@@ -8,46 +8,73 @@ import { splitActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import {
+  CONTROL_KEY,
   PAST_CONTROL_KEEP,
-  controlCycleOf,
+  currentControlFile,
   isControlSession,
   useControlSession,
   type ControlSession,
 } from "./use-control-session.js";
 
-describe("isControlSession", () => {
-  const settings = { controlSessions: { C1: "/sessions/c1.jsonl" } };
-
-  it("is true only for the cycle's own 总控 session file", () => {
-    expect(isControlSession(settings, "C1", "/sessions/c1.jsonl")).toBe(true);
-    expect(isControlSession(settings, "C1", "/sessions/course.jsonl")).toBe(false);
+describe("currentControlFile", () => {
+  it("uses the control key when present", () => {
+    const settings = {
+      controlSessions: {
+        [CONTROL_KEY]: "/sessions/control.jsonl",
+        C1: "/sessions/newer.jsonl",
+      },
+    };
+    expect(currentControlFile(settings)).toBe("/sessions/control.jsonl");
   });
 
-  it("is false outside a cycle or before any session is open", () => {
-    expect(isControlSession(settings, null, "/sessions/c1.jsonl")).toBe(false);
-    expect(isControlSession(settings, "C1", null)).toBe(false);
-    expect(isControlSession(settings, "C2", "/sessions/c1.jsonl")).toBe(false);
+  it("falls back to the newest non-past file name from old keys", () => {
+    const settings = {
+      controlSessions: {
+        C1: "/sessions/2026-12-01T01-00-00-000Z_old.jsonl",
+        C2: "/sessions/2026-12-03T01-00-00-000Z_new.jsonl",
+        "past-control:/sessions/2026-12-04T01-00-00-000Z_past.jsonl":
+          "/sessions/2026-12-04T01-00-00-000Z_past.jsonl",
+      },
+    };
+    expect(currentControlFile(settings)).toBe("/sessions/2026-12-03T01-00-00-000Z_new.jsonl");
+  });
+
+  it("returns null when there is no remembered control session", () => {
+    expect(currentControlFile({ controlSessions: {} })).toBeNull();
+    expect(
+      currentControlFile({
+        controlSessions: { "past-control:/sessions/old.jsonl": "/sessions/old.jsonl" },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("isControlSession", () => {
+  const settings = { controlSessions: { [CONTROL_KEY]: "/sessions/c1.jsonl" } };
+
+  it("is true only for the current 总控 session file", () => {
+    expect(isControlSession(settings, "/sessions/c1.jsonl")).toBe(true);
+    expect(isControlSession(settings, "/sessions/course.jsonl")).toBe(false);
+  });
+
+  it("is false before any session is open", () => {
+    expect(isControlSession(settings, null)).toBe(false);
+    expect(isControlSession({ controlSessions: {} }, "/sessions/c1.jsonl")).toBe(false);
   });
 
   it("is false for a past-control entry, even when named by its key", () => {
     const withPast = {
-      controlSessions: { C1: "/sessions/c1.jsonl", "past-control:/sessions/old.jsonl": "/sessions/old.jsonl" },
+      controlSessions: {
+        [CONTROL_KEY]: "/sessions/c1.jsonl",
+        "past-control:/sessions/old.jsonl": "/sessions/old.jsonl",
+      },
     };
-    expect(isControlSession(withPast, "past-control:/sessions/old.jsonl", "/sessions/old.jsonl")).toBe(false);
-  });
-});
-
-describe("controlCycleOf", () => {
-  it("returns the cycle whose current 总控 session it is", () => {
-    const settings = { controlSessions: { C1: "/sessions/c1.jsonl" } };
-    expect(controlCycleOf(settings, "/sessions/c1.jsonl")).toBe("C1");
+    expect(isControlSession(withPast, "/sessions/old.jsonl")).toBe(false);
   });
 
-  it("skips past-control entries so an old 总控 file is not read as a cycle", () => {
-    const settings = {
-      controlSessions: { C1: "/sessions/c1.jsonl", "past-control:/sessions/old.jsonl": "/sessions/old.jsonl" },
-    };
-    expect(controlCycleOf(settings, "/sessions/old.jsonl")).toBeNull();
+  it("recognises an old cycle key's file", () => {
+    const legacy = { controlSessions: { C1: "/sessions/c1.jsonl" } };
+    expect(isControlSession(legacy, "/sessions/c1.jsonl")).toBe(true);
   });
 });
 
@@ -78,21 +105,19 @@ let captured: ControlSession | null = null;
 function Harness({
   controller,
   settings = DEFAULT_DESKTOP_SETTINGS,
-  cycleId,
   ready,
-  cycleLoading = false,
+  loading = false,
   update = vi.fn(),
   handoff = async () => null,
 }: {
   controller: ChatController;
   settings?: DesktopSettings;
-  cycleId: string | null;
   ready: boolean;
-  cycleLoading?: boolean;
+  loading?: boolean;
   update?: (patch: SettingsPatch) => void;
   handoff?: () => Promise<string | null>;
 }) {
-  const control = useControlSession(controller, settings, update, cycleId, vi.fn(), vi.fn(), ready, cycleLoading, handoff);
+  const control = useControlSession(controller, settings, update, vi.fn(), vi.fn(), ready, loading, handoff);
   useEffect(() => {
     captured = control;
   });
@@ -114,47 +139,110 @@ function appliedPatch(
 describe("useControlSession", () => {
   it("jumps to the 总控 session once ready, exactly once, sending nothing", async () => {
     const controller = fakeController();
-    const { rerender } = render(<Harness controller={controller} cycleId="C1" ready={false} />);
+    const { rerender } = render(<Harness controller={controller} ready={false} />);
     await act(async () => {});
     expect(controller.openSession).not.toHaveBeenCalled();
 
-    rerender(<Harness controller={controller} cycleId="C1" ready />);
+    rerender(<Harness controller={controller} ready />);
     await act(async () => {});
     expect(controller.openSession).toHaveBeenCalledTimes(1);
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "control" });
     // The auto-open never sends a message.
     expect(controller.sendCommand).not.toHaveBeenCalled();
 
-    rerender(<Harness controller={controller} cycleId="C1" ready />);
+    rerender(<Harness controller={controller} ready />);
     await act(async () => {});
     expect(controller.openSession).toHaveBeenCalledTimes(1);
   });
 
   it("jumps over a restored session, course session or not", async () => {
     const restored = fakeController({ messages: [{ id: "m1" } as ChatController["messages"][number]] });
-    render(<Harness controller={restored} cycleId="C1" ready />);
+    render(<Harness controller={restored} ready />);
     await act(async () => {});
     expect(restored.openSession).toHaveBeenCalledTimes(1);
 
     const onCourse = fakeController();
-    render(<Harness controller={onCourse} cycleId="C1" ready />);
+    render(<Harness controller={onCourse} ready />);
     await act(async () => {});
     expect(onCourse.openSession).toHaveBeenCalledTimes(1);
   });
 
-  it("a restored 总控 session counts as 总控 while the cycle data is still loading", () => {
+  it("a restored 总控 session is recognised from settings without a cycle", () => {
     const settings: DesktopSettings = {
       ...DEFAULT_DESKTOP_SETTINGS,
       controlSessions: { C1: "/sessions/c1.jsonl" },
     };
     const controller = fakeController({ sessionFile: "/sessions/c1.jsonl" });
-    const { rerender } = render(<Harness controller={controller} settings={settings} cycleId={null} ready={false} />);
-    expect(captured?.isControl).toBe(false);
-    rerender(<Harness controller={controller} settings={settings} cycleId={null} ready={false} cycleLoading />);
-    expect([captured?.isControl, captured?.cycle]).toEqual([true, "C1"]);
+    const { rerender } = render(<Harness controller={controller} settings={settings} ready={false} />);
+    expect(captured?.isControl).toBe(true);
     const course = fakeController({ sessionFile: "/sessions/course.jsonl" });
-    rerender(<Harness controller={course} settings={settings} cycleId={null} ready={false} cycleLoading />);
-    expect([captured?.isControl, captured?.cycle]).toEqual([false, null]);
+    rerender(<Harness controller={course} settings={settings} ready={false} />);
+    expect(captured?.isControl).toBe(false);
+  });
+
+  it("加载中时 isControl 仍只看设置", () => {
+    const today = `${new Date().toISOString().replace(/[:.]/g, "-")}_x.jsonl`;
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { [CONTROL_KEY]: today },
+    };
+    const controller = fakeController({ sessionFile: today });
+    render(<Harness controller={controller} settings={settings} ready={false} loading />);
+    expect(captured?.isControl).toBe(true);
+  });
+
+  it("没有周期、设置里没有总控会话：就绪后自动开一个，写成 control 键", async () => {
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) => Promise.resolve(file ?? "/sessions/new.jsonl")),
+    });
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        settings={DEFAULT_DESKTOP_SETTINGS}
+        ready
+        update={update}
+      />,
+    );
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "control" });
+    expect(appliedPatch(update.mock.calls[0]?.[0], DEFAULT_DESKTOP_SETTINGS)).toEqual({
+      controlSessions: { [CONTROL_KEY]: "/sessions/new.jsonl" },
+    });
+  });
+
+  it("设置还没读完时不开会话；读完后只开一次，开的是设置里记着的", async () => {
+    const today = `${new Date().toISOString().replace(/[:.]/g, "-")}_x.jsonl`;
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { [CONTROL_KEY]: today },
+    };
+    const controller = fakeController();
+    const update = vi.fn();
+    const { rerender } = render(
+      <Harness controller={controller} settings={settings} ready loading update={update} />,
+    );
+    await act(async () => {});
+    expect(controller.openSession).not.toHaveBeenCalled();
+    await act(async () => {
+      captured?.openControl();
+      captured?.sendInControl("x");
+    });
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(controller.sendCommand).not.toHaveBeenCalled();
+
+    rerender(
+      <Harness controller={controller} settings={settings} ready loading={false} update={update} />,
+    );
+    await waitFor(() => expect(controller.openSession).toHaveBeenCalledTimes(1));
+    expect(controller.openSession).toHaveBeenCalledWith(today, { kind: "control" });
+    expect(update).not.toHaveBeenCalled();
+
+    rerender(
+      <Harness controller={controller} settings={settings} ready loading={false} update={update} />,
+    );
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledTimes(1);
   });
 
   it("askBrief sends the brief prompt folded as 今日简报", () => {
@@ -163,7 +251,7 @@ describe("useControlSession", () => {
       controlSessions: { C1: "/sessions/c1.jsonl" },
     };
     const controller = fakeController({ sessionFile: "/sessions/c1.jsonl" });
-    render(<Harness controller={controller} settings={settings} cycleId="C1" ready />);
+    render(<Harness controller={controller} settings={settings} ready />);
     act(() => captured?.askBrief());
     const sent = splitActionMarker(controller.sendCommand.mock.calls[0]?.[0] ?? "");
     expect(sent.action).toBe("brief");
@@ -178,7 +266,7 @@ describe("useControlSession — sendInControl", () => {
       controlSessions: { C1: "/sessions/c1.jsonl" },
     };
     const controller = fakeController({ sessionFile: "/sessions/c1.jsonl" });
-    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} />);
+    render(<Harness controller={controller} settings={settings} ready={false} />);
     act(() => captured?.sendInControl("x"));
     expect(controller.sendCommand).toHaveBeenCalledWith("x");
     expect(controller.openSession).not.toHaveBeenCalled();
@@ -190,7 +278,7 @@ describe("useControlSession — sendInControl", () => {
       controlSessions: { C1: "/sessions/c1.jsonl" },
     };
     const controller = fakeController({ sessionFile: "/sessions/course.jsonl", disabled: true });
-    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} />);
+    render(<Harness controller={controller} settings={settings} ready={false} />);
     await act(async () => {
       captured?.sendInControl("x");
     });
@@ -204,7 +292,7 @@ describe("useControlSession — sendInControl", () => {
       controlSessions: { C1: "/sessions/c1.jsonl" },
     };
     const controller = fakeController({ sessionFile: "/sessions/course.jsonl" });
-    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} />);
+    render(<Harness controller={controller} settings={settings} ready={false} />);
 
     await act(async () => {
       captured?.sendInControl("x");
@@ -226,7 +314,6 @@ describe("useControlSession — sendInControl", () => {
       <Harness
         controller={controller}
         settings={settings}
-        cycleId="C1"
         ready={false}
         handoff={handoff}
       />,
@@ -251,7 +338,7 @@ describe("useControlSession — session-switch guard", () => {
         held.push(run);
       }),
     });
-    render(<Harness controller={controller} cycleId="C1" ready={false} />);
+    render(<Harness controller={controller} ready={false} />);
 
     act(() => captured?.openControl());
 
@@ -269,7 +356,7 @@ describe("useControlSession — session-switch guard", () => {
         held.push(run);
       }),
     });
-    render(<Harness controller={controller} cycleId="C1" ready={false} />);
+    render(<Harness controller={controller} ready={false} />);
 
     act(() => captured?.askBrief());
 
@@ -300,7 +387,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-        cycleId="C1"
         ready={false}
         update={update}
         handoff={handoff}
@@ -314,7 +400,7 @@ describe("useControlSession — 每天一个总控会话", () => {
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "control" });
     expect(appliedPatch(update.mock.calls[0]?.[0], settings)).toEqual({
       controlSessions: {
-        C1: "/sessions/new.jsonl",
+        [CONTROL_KEY]: "/sessions/new.jsonl",
         [`past-control:${stale}`]: stale,
       },
     });
@@ -363,7 +449,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-        cycleId="C1"
         ready={false}
         handoff={handoff}
       />,
@@ -405,7 +490,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-        cycleId="C1"
         ready={false}
         handoff={handoff}
       />,
@@ -439,7 +523,7 @@ describe("useControlSession — 每天一个总控会话", () => {
       openSession: vi.fn((file: string | null) => Promise.resolve(file ?? "/sessions/new.jsonl")),
     });
     const update = vi.fn();
-    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} update={update} />);
+    render(<Harness controller={controller} settings={settings} ready={false} update={update} />);
 
     await act(async () => {
       captured?.openControl();
@@ -475,7 +559,7 @@ describe("useControlSession — 每天一个总控会话", () => {
           return next;
         });
       };
-      const control = useControlSession(controller, settings, update, "C1", vi.fn(), vi.fn(), false);
+      const control = useControlSession(controller, settings, update, vi.fn(), vi.fn(), false);
       useEffect(() => {
         captured = control;
       });
@@ -490,7 +574,128 @@ describe("useControlSession — 每天一个总控会话", () => {
 
     expect(controller.openSession).toHaveBeenCalledWith(missing, { kind: "control" });
     expect(exists).toHaveBeenCalledWith({ kind: "sessions.exists", file: missing });
-    expect(currentSettings.controlSessions).toEqual({ C1: opened });
+    expect(currentSettings.controlSessions).toEqual({ [CONTROL_KEY]: opened });
+  });
+
+  it("旧键记着今天的文件：打开的就是它，认作总控，不新开也不写设置", async () => {
+    const today = fileAt(0);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: today },
+    };
+    const controller = fakeController({ sessionFile: today });
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        ready={false}
+        update={update}
+      />,
+    );
+
+    expect(captured?.isControl).toBe(true);
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("旧键有好几个：认文件名最新的；换新后旧键全进 past-control，键都删掉", async () => {
+    const older = fileAt(-4);
+    const newer = fileAt(-3);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: older, C2: newer },
+    };
+    const controller = fakeController({ sessionFile: newer });
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        ready={false}
+        update={update}
+      />,
+    );
+
+    expect(captured?.isControl).toBe(true);
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "control" });
+    expect(appliedPatch(update.mock.calls[0]?.[0], settings)).toEqual({
+      controlSessions: {
+        [CONTROL_KEY]: "/sessions/new.jsonl",
+        [`past-control:${older}`]: older,
+        [`past-control:${newer}`]: newer,
+      },
+    });
+  });
+
+  it("旧键换成别的名字也一样：认最新，换新后都保留", async () => {
+    const older = fileAt(-4);
+    const newer = fileAt(-3);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { "old-cycle": older, "another-cycle": newer },
+    };
+    const controller = fakeController({ sessionFile: newer });
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        ready={false}
+        update={update}
+      />,
+    );
+
+    expect(captured?.isControl).toBe(true);
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(appliedPatch(update.mock.calls[0]?.[0], settings)).toEqual({
+      controlSessions: {
+        [CONTROL_KEY]: "/sessions/new.jsonl",
+        [`past-control:${older}`]: older,
+        [`past-control:${newer}`]: newer,
+      },
+    });
+  });
+
+  it("旧键记着昨天的文件：新开一个，写成 control，昨天的进 past-control，旧键没了", async () => {
+    const stale = fileAt(-2);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: stale },
+    };
+    const controller = fakeController();
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        ready={false}
+        update={update}
+      />,
+    );
+
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "control" });
+    const written = appliedPatch(update.mock.calls[0]?.[0], settings).controlSessions ?? {};
+    expect(written).toEqual({
+      [CONTROL_KEY]: "/sessions/new.jsonl",
+      [`past-control:${stale}`]: stale,
+    });
+    expect(written.C1).toBeUndefined();
   });
 
   it("今天的总控会话照旧打开，不发交接", async () => {
@@ -506,7 +711,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-        cycleId="C1"
         ready={false}
         update={update}
         handoff={handoff}

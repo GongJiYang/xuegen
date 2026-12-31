@@ -12,6 +12,7 @@ import type { CycleDay } from "@shared/data-protocol.js";
 import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SessionRow } from "./session-list.js";
 import { strings } from "../strings.js";
+import { navStrings } from "../nav/strings.js";
 import { compareText } from "../../../shared/text-order.js";
 import { sessionDay } from "./session-freshness.js";
 import { openLessonOf, type CourseTodayMap } from "./course-today.js";
@@ -33,7 +34,6 @@ export interface SessionTab {
 }
 
 export interface SessionTabsInput {
-  /** The cycle id (「C1」); null outside every cycle, where there are no tabs. */
   cycleId: string | null;
   isControl: boolean;
   currentFile: string | null;
@@ -112,7 +112,6 @@ function lessonId(
 }
 
 export function sessionTabs(input: SessionTabsInput): SessionTab[] {
-  if (input.cycleId === null) return [];
   const byFile = new Map(input.rows.map((row) => [row.file, row]));
   const tab = (partial: Omit<SessionTab, "active" | "busy">, active: boolean): SessionTab => ({
     ...partial,
@@ -125,7 +124,7 @@ export function sessionTabs(input: SessionTabsInput): SessionTab[] {
       {
         key: "control",
         kind: "control",
-        label: strings.control.title(input.cycleId),
+        label: input.cycleId === null ? navStrings.today : strings.control.title(input.cycleId),
         file: null,
         slug: null,
       },

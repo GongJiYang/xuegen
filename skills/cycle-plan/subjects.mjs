@@ -1,14 +1,11 @@
 #!/usr/bin/env node
-// Xuegen 科目骨架：读 wiki/subjects/*.md（frontmatter、资料、课程）与当天所在的周期，供总进度按科目分组。
-// 只读，不写任何文件。无第三方依赖。
-//   node subjects.mjs list <vault> [--date YYYY-MM-DD] [--json]
-// <vault> 是库根目录（含 wiki/）。
-import { readFile, readdir } from "node:fs/promises";
-import { realpathSync } from "node:fs";
-import { basename, join } from "node:path";
+import { readFile, readdir, writeFile, mkdir, lstat, realpath } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import { basename, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isValidDate } from "../course/course-schedule.mjs";
 import { cycleWeeks, findCycle, parseCycle, weekOf } from "./cycle.mjs";
+import { jjCommit } from "../course/close/jj.mjs";
 
 const MARKS = { "●": "now", "!": "warn", "✓": "done", "○": "plan", "◌": "none" };
 
@@ -152,6 +149,159 @@ export async function listSubjects(vault, date) {
   return { date, cycle, subjects };
 }
 
+const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+const BAD_TITLE_RE = /[\[\]|]/;
+
+function normalizeTitle(raw) {
+  return String(raw ?? "").replace(/\s+/g, " ").trim();
+}
+
+function titleKey(title) {
+  return title.replace(/\s+/g, "").toLowerCase();
+}
+
+function withinDir(child, parent) {
+  return child === parent || child.startsWith(`${parent}${sep}`);
+}
+
+async function vaultReal(vault) {
+  return realpath(vault).catch(() => resolve(vault));
+}
+
+async function checkDir(vaultRoot, dir, label) {
+  let info;
+  try {
+    info = await lstat(dir);
+  } catch (error) {
+    if (error && error.code === "ENOENT") return false;
+    throw error;
+  }
+  if (info.isSymbolicLink()) throw new Error(`${label}是符号链接，拒绝写入：${dir}`);
+  if (!info.isDirectory()) throw new Error(`${label}不是目录：${dir}`);
+  const real = await realpath(dir);
+  if (!withinDir(real, vaultRoot)) throw new Error(`${label}指向库外，拒绝写入：${dir}`);
+  return true;
+}
+
+async function checkTarget(vaultRoot, file, label) {
+  let info;
+  try {
+    info = await lstat(file);
+  } catch (error) {
+    if (error && error.code === "ENOENT") return false;
+    throw error;
+  }
+  if (info.isSymbolicLink()) throw new Error(`${label}是符号链接，拒绝写入：${file}`);
+  const real = await realpath(file);
+  if (!withinDir(real, vaultRoot)) throw new Error(`${label}指向库外，拒绝写入：${file}`);
+  return true;
+}
+
+async function prepareSubjectsDir(vault) {
+  const vaultAbs = resolve(vault);
+  if (!existsSync(vaultAbs)) throw new Error(`库根目录不存在：${vaultAbs}`);
+  const rootReal = await vaultReal(vaultAbs);
+  const wiki = join(vaultAbs, "wiki");
+  const subjects = join(wiki, "subjects");
+  await checkDir(rootReal, wiki, "wiki 目录");
+  await checkDir(rootReal, subjects, "科目目录");
+  const indexFile = join(wiki, "index.md");
+  if (existsSync(wiki)) await checkTarget(rootReal, indexFile, "wiki/index.md");
+  if (!existsSync(subjects)) await mkdir(subjects, { recursive: true });
+  await checkDir(rootReal, wiki, "wiki 目录");
+  await checkDir(rootReal, subjects, "科目目录");
+  return { vaultAbs, rootReal, subjects, indexFile };
+}
+
+async function availableId(subjectsDir, id) {
+  const file = join(subjectsDir, `${id}.md`);
+  let info;
+  try {
+    info = await lstat(file);
+  } catch (error) {
+    if (error && error.code === "ENOENT") return true;
+    throw error;
+  }
+  if (info.isSymbolicLink()) throw new Error(`科目页是符号链接，拒绝写入：${file}`);
+  return false;
+}
+
+async function chooseId(subjectsDir, title, today) {
+  let base = null;
+  if (/^[A-Za-z0-9 -]+$/.test(title)) {
+    const slug = title.toLowerCase().replace(/ /g, "-");
+    if (SUBJECT_ID_RE.test(slug)) base = slug;
+  }
+  if (base !== null) {
+    for (let n = 1; ; n += 1) {
+      const candidate = n === 1 ? base : `${base}-${n}`;
+      if (await availableId(subjectsDir, candidate)) return candidate;
+    }
+  }
+  const date = today.replace(/-/g, "");
+  for (let n = 1; ; n += 1) {
+    const candidate = `subject-${date}-${n}`;
+    if (await availableId(subjectsDir, candidate)) return candidate;
+  }
+}
+
+function renderSubjectPage(title) {
+  return `---\nroute: 路线外\nrelated: []\n---\n\n# ${title}\n\n## Materials\n\n## Courses\n`;
+}
+
+function addIndexLine(text, id, title) {
+  const line = `- [[subjects/${id}]] - ${title}`;
+  const lines = text.split("\n");
+  if (lines.includes(line)) return null;
+  let lastSubject = -1;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lines[index].trimStart().startsWith("- [[subjects/")) lastSubject = index;
+  }
+  let at;
+  if (lastSubject !== -1) {
+    at = lastSubject + 1;
+  } else {
+    const heading = lines.findIndex((item) => /^##\s+科目\s*$/.test(item.trim()));
+    if (heading === -1) return null;
+    at = heading + 1;
+    while (at < lines.length - 1 && lines[at].trim() === "") at += 1;
+  }
+  lines.splice(at, 0, line, ...(/^#/.test(lines[at] ?? "") ? [""] : []));
+  return lines.join("\n");
+}
+
+export async function createSubject(vault, rawTitle, today = localToday()) {
+  const title = normalizeTitle(rawTitle);
+  if (title === "") throw new Error("科目名不能为空");
+  if (title.length > 60) throw new Error(`科目名最多 60 个字（现在 ${title.length} 个）`);
+  if (BAD_TITLE_RE.test(title)) throw new Error("科目名里不能有 [、] 或 |");
+  if (!isValidDate(today)) throw new Error(`--today 必须是 YYYY-MM-DD，收到 ${today}`);
+  const vaultAbs = resolve(vault);
+  if (!existsSync(vaultAbs)) throw new Error(`库根目录不存在：${vaultAbs}`);
+  const existing = await loadSubjects(vaultAbs);
+  const key = titleKey(title);
+  const same = existing.find((item) => titleKey(item.title) === key);
+  if (same) return { ok: true, id: same.slug, title: same.title, created: false };
+  const dir = await prepareSubjectsDir(vaultAbs);
+  const id = await chooseId(dir.subjects, title, today);
+  const rel = `wiki/subjects/${id}.md`;
+  const file = join(vaultAbs, rel);
+  await checkTarget(dir.rootReal, file, `科目页 ${rel}`);
+  await writeFile(file, renderSubjectPage(title), { encoding: "utf8", flag: "wx" });
+  let indexRel = null;
+  if (existsSync(dir.indexFile)) {
+    const before = await readFile(dir.indexFile, "utf8");
+    const after = addIndexLine(before, id, title);
+    if (after !== null) {
+      await writeFile(dir.indexFile, after, "utf8");
+      indexRel = "wiki/index.md";
+    }
+  }
+  const paths = [rel, ...(indexRel === null ? [] : [indexRel])];
+  const jj = jjCommit(vaultAbs, `新建科目 ${title}`, paths);
+  return { ok: true, id, title, created: true, jj };
+}
+
 // ---- CLI ----
 
 function localToday() {
@@ -166,26 +316,79 @@ function fail(message) {
 }
 
 function usage() {
-  return ["用法：", "  node subjects.mjs list <vault> [--date YYYY-MM-DD] [--json]"].join("\n");
+  return [
+    "用法：",
+    "  node subjects.mjs list <vault> [--date YYYY-MM-DD] [--json]",
+    "  node subjects.mjs create <vault> --title <科目名> [--today YYYY-MM-DD] [--json]",
+  ].join("\n");
+}
+
+function parseCli(argv) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg.startsWith("--")) {
+      positional.push(arg);
+      continue;
+    }
+    const key = arg.slice(2);
+    if (key === "json" || key === "help") {
+      flags[key] = true;
+      continue;
+    }
+    if (key === "date" || key === "today" || key === "title") {
+      const value = argv[i + 1];
+      if (value === undefined) throw new Error(`--${key} 缺少值`);
+      flags[key] = value;
+      i += 1;
+      continue;
+    }
+    throw new Error(`未知参数：${arg}`);
+  }
+  return { positional, flags };
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const flags = { json: args.includes("--json"), help: args.includes("--help") };
-  const dateIndex = args.indexOf("--date");
-  const date = dateIndex === -1 ? localToday() : args[dateIndex + 1];
-  const positional = args.filter((arg, index) => !arg.startsWith("--") && (dateIndex === -1 || index !== dateIndex + 1));
+  let parsed;
+  try {
+    parsed = parseCli(process.argv.slice(2));
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
+  const { positional, flags } = parsed;
   const [command, vault] = positional;
   if (flags.help || !command) {
     process.stdout.write(`${usage()}\n`);
     return;
   }
-  if (command !== "list") fail(`未知命令：${command}\n${usage()}`);
+  if (command !== "list" && command !== "create") fail(`未知命令：${command}\n${usage()}`);
   if (!vault) fail(`缺少库根目录\n${usage()}`);
-  if (!isValidDate(date ?? "")) fail(`--date 必须是 YYYY-MM-DD，收到 ${date ?? "（空）"}`);
   let result;
+  if (command === "list") {
+    const date = flags.date ?? localToday();
+    if (!isValidDate(date)) fail(`--date 必须是 YYYY-MM-DD，收到 ${date ?? "（空）"}`);
+    try {
+      result = await listSubjects(vault, date);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+    }
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+      return;
+    }
+    const lines = [result.cycle ? `${result.cycle.cycle} · 第 ${result.cycle.week} / ${result.cycle.weeks} 周` : `${date} 不在任何周期内`];
+    for (const subject of result.subjects) {
+      lines.push(`${subject.main ? "主项" : "    "} ${subject.title}  课程 ${subject.courses.length} · 资料 ${subject.materials.length}`);
+    }
+    process.stdout.write(`${lines.join("\n")}\n`);
+    return;
+  }
+  if (flags.title === undefined) fail(`create 需要 --title <科目名>\n${usage()}`);
+  const today = flags.today ?? localToday();
+  if (!isValidDate(today)) fail(`--today 必须是 YYYY-MM-DD，收到 ${today ?? "（空）"}`);
   try {
-    result = await listSubjects(vault, date);
+    result = await createSubject(vault, flags.title, today);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
@@ -193,11 +396,9 @@ async function main() {
     process.stdout.write(`${JSON.stringify(result)}\n`);
     return;
   }
-  const lines = [result.cycle ? `${result.cycle.cycle} · 第 ${result.cycle.week} / ${result.cycle.weeks} 周` : `${date} 不在任何周期内`];
-  for (const subject of result.subjects) {
-    lines.push(`${subject.main ? "主项" : "    "} ${subject.title}  课程 ${subject.courses.length} · 资料 ${subject.materials.length}`);
-  }
-  process.stdout.write(`${lines.join("\n")}\n`);
+  process.stdout.write(
+    result.created ? `已新建科目 ${result.title}（${result.id}）\n` : `已有科目 ${result.title}（${result.id}）\n`,
+  );
 }
 
 function isMainModule() {

@@ -18,6 +18,8 @@ import { setTodayOverride } from "../today.js";
 import type { ControlPlanbookInput } from "./use-control-planbook.js";
 import { useControlPlanbook, type ControlPlanbook } from "./use-control-planbook.js";
 import { digestTodayPrompt } from "./control-prompts.js";
+import { strings } from "../strings.js";
+import { boardStrings } from "./strings.js";
 import type { BoardResource } from "./use-resource.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
@@ -78,12 +80,12 @@ function day(date = TODAY): CycleDay {
 const OVERVIEW: CycleOverview = { date: TODAY, route: null, cycle: null, courses: [] };
 const SUBJECTS: SubjectsOverview = { date: TODAY, cycle: null, subjects: [] };
 
-function mockClient(studied: StudiedSpan[] = []): void {
+function mockClient(studied: StudiedSpan[] = [], cycleMonth: CycleMonth = CYCLE_NOV): void {
   clientMock.data.mockImplementation((request: { kind: string; month?: string; date?: string }) => {
     const ok = (data: unknown) => Promise.resolve({ ok: true, data });
     switch (request.kind) {
       case "cycle.month":
-        return ok(request.month === "2026-11" ? CYCLE_NOV : emptyCycle(request.month ?? ""));
+        return ok(request.month === "2026-11" ? cycleMonth : emptyCycle(request.month ?? ""));
       case "calendar.month":
         return ok({ month: request.month, days: {} });
       case "cycle.day":
@@ -180,7 +182,7 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
       systemNotes: [],
       send: vi.fn(),
     } as unknown as ControlPlanbookInput["controller"],
-    control: { isControl: true, cycle: "C1", openControl: vi.fn(), askBrief: vi.fn(), sendInControl: vi.fn() },
+    control: { isControl: true, openControl: vi.fn(), askBrief: vi.fn(), sendInControl: vi.fn() },
     fold: { messages: [], systemNotes: [], older: null, open: false, toggle: vi.fn() },
     courses: resource([]),
     calendar: {
@@ -240,6 +242,40 @@ describe("useControlPlanbook 组装", () => {
     expect(hook.current().panelProps.week).not.toBeNull();
     expect(hook.current().panelProps.week?.start).toBe("2026-11-06");
     expect(hook.current().panelProps.month).toBeNull();
+    expect(hook.current().panelProps.dayNote).toBe(strings.planbook.otherDayNote);
+  });
+
+  it("没有周期时今天块按当天有没有事项写提示", async () => {
+    const base = input();
+    const noCycleDay: CycleDay = {
+      ...day(),
+      cycle: null,
+      week: null,
+      type: null,
+      subject: null,
+      course: null,
+      lessons: [],
+      overdue: [],
+    };
+    const hook = render({ ...base, cycle: { ...base.cycle, today: resource(noCycleDay) } });
+    await settle();
+    expect(hook.current().panelProps.dayNote).toBe(boardStrings.planbook.todayEmptyNote);
+    expect(hook.current().props.dayNote).toBe(strings.planbook.otherDayNote);
+
+    act(() => hook.current().panelProps.onOpenDay("2026-11-09"));
+    await settle();
+    expect(hook.current().panelProps.dayNote).toBe(strings.planbook.otherDayNote);
+    act(() => hook.current().panelProps.onBackToToday());
+    await settle();
+
+    clientMock.data.mockReset();
+    mockClient([], {
+      ...CYCLE_NOV,
+      lessons: { [TODAY]: [{ course: "discrete-math", id: "D3", content: "Ch2 有效论证" }] },
+    });
+    const withItems = render({ ...base, cycle: { ...base.cycle, today: resource(noCycleDay) } });
+    await settle();
+    expect(withItems.current().panelProps.dayNote).toBe(boardStrings.planbook.todayItemsNote);
   });
 
   it("panelProps 带上每日必做的状态与写入口", async () => {

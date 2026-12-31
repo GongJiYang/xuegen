@@ -37,7 +37,6 @@ function writeFolders(folders: CustomFolder[]): void {
 
 export interface CustomFoldersApi {
   folders: CustomFolder[];
-  create(name: string): void;
   rename(id: string, name: string): void;
   remove(id: string): void;
   move(file: string, id: string | null): void;
@@ -50,15 +49,6 @@ export function useCustomFolders(): CustomFoldersApi {
     setFolders(next);
     writeFolders(next);
   }, []);
-
-  const create = useCallback(
-    (name: string): void => {
-      const trimmed = name.trim();
-      if (trimmed === "") return;
-      persist([...folders, { id: Date.now().toString(36), name: trimmed, files: [] }]);
-    },
-    [folders, persist],
-  );
 
   const rename = useCallback(
     (id: string, name: string): void => {
@@ -94,5 +84,5 @@ export function useCustomFolders(): CustomFoldersApi {
     [folders, persist],
   );
 
-  return { folders, create, rename, remove, move };
+  return { folders, rename, remove, move };
 }

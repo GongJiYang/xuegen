@@ -72,6 +72,7 @@ export type ScriptCallKind =
   | "course.today"
   | "course.record"
   | "subjects.list"
+  | "subject.create"
   | "prefs.list";
 
 /** The script call for `request`, or null when the handler needs its own code. */
@@ -244,6 +245,18 @@ export function scriptCallFor(request: DataRequest, vault: string, today: string
       return {
         script: "cycle-plan/subjects.mjs",
         args: ["list", vault, "--date", request.date, "--json"],
+      };
+    case "subject.create":
+      return {
+        script: "cycle-plan/subjects.mjs",
+        args: [
+          "create",
+          vault,
+          "--title",
+          request.title,
+          ...(today === null ? [] : ["--today", today]),
+          "--json",
+        ],
       };
     case "prefs.list":
       return { script: "course/subject-prefs.mjs", args: ["list", vault, "--json"] };

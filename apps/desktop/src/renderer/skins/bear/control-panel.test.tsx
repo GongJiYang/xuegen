@@ -16,11 +16,13 @@ import type { PlanDay } from "../../core/board/planbook.js";
 import type { RecallGroup } from "../../core/board/recall.js";
 import type { ControlPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { boardStrings } from "../../core/board/strings.js";
 import { routineStrings } from "../../core/board/routine-strings.js";
 import type { RoutineState } from "@shared/routine.js";
 import { ControlPanel, StatusStrip } from "./control-panel.js";
 import { NavSectionContext, type NavSection } from "./nav-section.js";
 import { TilesSinkContext } from "./tiles-context.js";
+import { CreateSubjectContext, type CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 
 afterEach(cleanup);
 
@@ -153,6 +155,7 @@ describe("Bear 总控面板布局", () => {
     cards: null,
     todayCard: null,
     tomorrow: null,
+    dayNote: strings.planbook.otherDayNote,
     onOpenDay: vi.fn(),
     onOpenAnki: vi.fn(),
     onAsk: vi.fn(),
@@ -168,6 +171,20 @@ describe("Bear 总控面板布局", () => {
     changes: null,
     studied: [],
     ...over,
+  });
+
+  it("没有周期看今天：没有今日卡时写今天没有安排，不写这天只能看", () => {
+    const { container } = render(
+      <ControlPanel
+        {...props({
+          day: { ...day, type: null },
+          todayCard: null,
+          dayNote: boardStrings.planbook.todayEmptyNote,
+        })}
+      />,
+    );
+    expect(container.textContent).toContain(boardStrings.planbook.todayEmptyNote);
+    expect(container.textContent).not.toContain(strings.planbook.otherDayNote);
   });
 
   const childrenOf = (root: HTMLElement): Element[] => [...root.children];
@@ -368,6 +385,99 @@ describe("Bear 总控面板布局", () => {
     expect(labels2).not.toContain(strings.panel.todaySettings);
   });
 
+  function createApi(overrides: Partial<CreateSubjectApi> = {}): CreateSubjectApi {
+    return {
+      create: vi.fn().mockResolvedValue(true),
+      busy: false,
+      error: null,
+      clearError: vi.fn(),
+      ...overrides,
+    };
+  }
+
+  it("没有科目时单独放「从一个科目开始」，不套在「今天」里；读取中或有科目时照旧放「今天」", () => {
+    const shown = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    expect(shown.container.textContent).toContain(boardStrings.startSubject.title);
+    expect(shown.container.textContent).toContain(boardStrings.startSubject.body);
+    expect(shown.container.querySelector(".bear-start")).not.toBeNull();
+    expect(shown.container.querySelector("#bear-cp-today")).toBeNull();
+    cleanup();
+    const loading = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: null })} />
+      </CreateSubjectContext.Provider>,
+    );
+    expect(loading.container.querySelector(".bear-start")).toBeNull();
+    expect(loading.container.querySelector("#bear-cp-today")).not.toBeNull();
+    cleanup();
+    const withSubjects = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: [{ id: "os", title: "操作系统", pages: 0, terms: 0, fresh: 0 }] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    expect(withSubjects.container.querySelector(".bear-start")).toBeNull();
+    expect(withSubjects.container.querySelector("#bear-cp-today")).not.toBeNull();
+  });
+
+  it("科目名空着点「新建科目」写「先写一个科目名」，不发请求；回车和按钮一样", async () => {
+    const api = createApi();
+    render(
+      <CreateSubjectContext.Provider value={api}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: boardStrings.startSubject.submit }));
+    expect(screen.getByRole("status").textContent).toBe(boardStrings.startSubject.empty);
+    expect(api.create).not.toHaveBeenCalled();
+    const input = screen.getByPlaceholderText(boardStrings.startSubject.placeholder);
+    await userEvent.type(input, "操作系统{Enter}");
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.create).toHaveBeenCalledWith("操作系统");
+  });
+
+  it("有周期、没有科目时先放「从一个科目开始」，下面照旧放今天的卡", () => {
+    const card = <div className="bear-cp-card-under-test">今日卡</div>;
+    const { container } = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: [], todayCard: card })} />
+      </CreateSubjectContext.Provider>,
+    );
+    const start = container.querySelector(".bear-start");
+    const todayCard = container.querySelector(".bear-cp-card-under-test");
+    if (start === null || todayCard === null) throw new Error("missing start card or today card");
+    expect(start.closest("#bear-cp-today")).toBeNull();
+    expect(todayCard.closest("#bear-cp-today")).not.toBeNull();
+    expect(start.compareDocumentPosition(todayCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("正在建科目时总控输入框只读不 disabled", () => {
+    render(
+      <CreateSubjectContext.Provider value={createApi({ busy: true })}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    const input = screen.getByPlaceholderText(boardStrings.startSubject.placeholder);
+    expect(input.getAttribute("readonly")).not.toBeNull();
+    expect(input.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("总控卡新建失败写「没建成：原因」", async () => {
+    const api = createApi({ create: vi.fn().mockResolvedValue(false), error: "坏了" });
+    render(
+      <CreateSubjectContext.Provider value={api}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    const input = screen.getByPlaceholderText(boardStrings.startSubject.placeholder);
+    await userEvent.type(input, "操作系统");
+    await userEvent.click(screen.getByRole("button", { name: boardStrings.startSubject.submit }));
+    expect(screen.getByRole("status").textContent).toBe("没建成：坏了");
+  });
+
   it("今天卡头部动作按钮按容器 14px 加中号文字链", () => {
     const { container } = render(
       <NavSectionContext.Provider value="today">
@@ -419,6 +529,7 @@ describe("Bear 总控面板按页裁剪", () => {
     cards: null,
     todayCard: null,
     tomorrow: null,
+    dayNote: strings.planbook.otherDayNote,
     onOpenDay: vi.fn(),
     onOpenAnki: vi.fn(),
     onAsk: vi.fn(),
@@ -514,6 +625,7 @@ describe("Bear 总控面板：今天页与侧栏数字", () => {
     cards: null,
     todayCard: null,
     tomorrow: null,
+    dayNote: strings.planbook.otherDayNote,
     onOpenDay: vi.fn(),
     onOpenAnki: vi.fn(),
     onAsk: vi.fn(),

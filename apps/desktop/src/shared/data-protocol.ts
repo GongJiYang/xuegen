@@ -22,7 +22,7 @@ import type { DomainSubject } from "./domain-subject.js";
 import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js";
 import type { RoutineRequest, RoutineResponseMap } from "./routine.js";
 import type { SubjectOutline } from "./subject-outline.js";
-import type { SubjectStructure, SubjectStructureRequest, SubjectStructureResponseMap } from "./subject-structure.js";
+import type { SubjectCreateRequest, SubjectCreateResponseMap, SubjectStructure, SubjectStructureRequest, SubjectStructureResponseMap } from "./subject-structure.js";
 import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
 import type { CourseEndRequest, CourseEndResponseMap } from "./course-end.js";
 import type { CourseTodayRequest, CourseTodayResponseMap } from "./course-today.js";
@@ -700,7 +700,7 @@ export type DataRequest =
   | { kind: "cycle.month"; month: string } | { kind: "cycle.overview"; date: string } | CourseTodayRequest
   | { kind: "cycle.accept"; cycle: string }
   | { kind: "cycle.preview"; from: string; start: string; main: string[] }
-  | { kind: "subjects.list"; date: string }
+  | { kind: "subjects.list"; date: string } | SubjectCreateRequest
   | { kind: "plan.undoable"; since: string } | { kind: "plan.undo"; since: string }
   | { kind: "history.list"; days: number } | { kind: "history.undo"; ids: string[] }
   | { kind: "sessions.list"; current: string } | { kind: "sessions.exists"; file: string } | SessionTrashRequest
@@ -719,7 +719,7 @@ export type DataRequest =
   | { kind: "update.install" } | { kind: "agent.restart" } | CanvasRequest | MaterialRequest | CanvasCourseRequest;
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, CourseTodayResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap, CanvasResults, CanvasCourseResults, MaterialResults {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, CourseTodayResponseMap, PlanDraftResponseMap, SubjectCreateResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap, CanvasResults, CanvasCourseResults, MaterialResults {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

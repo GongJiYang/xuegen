@@ -78,7 +78,8 @@ node "$Y" sync "$W" [--dry-run] [--json]            # 把存盘日期同步成�
 - `overview --json` 返回 `{ date, route, cycle, courses }`：`route`（没有路线页时为 `null`）含 `start, end, bufferWeeks, weeksLeft, cycles, recovery`；`cycle`（不在周期内为 `null`）含 `cycle, title, start, end, week, weeks, daysLeft, next`；`courses` 是周模板链接的每门课 `{ slug, name, total, done, end, next }`（只算新课次，`next` 是第一节未完成的课，可能已过期）。问「什么时候学完」「还剩多久」时用它。
 - `check --json` 返回 `{ ok, problems: [string] }`。
 - 科目骨架用同目录的 `subjects.mjs`：`node "<技能实际目录>/subjects.mjs" list "$W" [--date YYYY-MM-DD] --json` 返回 `{ date, cycle: { cycle, week, weeks, aux } | null, subjects: [{ slug, title, layer, route, main, courses, materials }] }`。`main` 表示它是当前周期的主项（`route` 以「C1 主项」这样的文字开头）；资料行按 `### 书籍` 等分类解析出记号、状态、角色、标题和链接的课程。登记资料后可以用它核对科目页格式。
-- 脚本只读，不写任何文件。报错就停下如实报告，不改用别的方式推算。
+- 新建科目：`node "<技能实际目录>/subjects.mjs" create "$W" --title <科目名> [--today YYYY-MM-DD] --json` 写 `wiki/subjects/<id>.md`（frontmatter 只有 `route: 路线外` 和 `related: []`，正文 `# <名字>`、`## Materials`、`## Courses`）并登记 `wiki/index.md`；同名科目返回 `created: false` 不写文件，库是 jj 仓库时提交「新建科目 <名字>」。界面总控的空库卡和侧栏「＋」走这个命令，模型不要拿它代替开周期或建课。
+- `list` 只读；`create` 只写科目页和 `wiki/index.md`。报错就停下如实报告，不改用别的方式推算。
 
 ## 流程
 

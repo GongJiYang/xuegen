@@ -3,6 +3,7 @@ import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { Folder } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { BearSidebar } from "./sidebar.js";
@@ -20,6 +21,7 @@ export interface ShellSidebarProps {
   tiles: PanelTile[];
   folders: Folder[];
   customApi: CustomFoldersApi;
+  createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubject(id: string): void;
   subjectId: string | null;
@@ -43,6 +45,14 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
   const onOpenSubject = (id: string): void => {
     props.onOpenSubject(id);
     dismiss();
+  };
+  const createSubject = {
+    ...props.createSubject,
+    create: async (title: string): Promise<boolean> => {
+      const ok = await props.createSubject.create(title);
+      if (ok) dismiss();
+      return ok;
+    },
   };
   const onOpenTool = (tool: ToolId): void => {
     props.onOpenTool(tool);
@@ -74,6 +84,7 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       tiles={props.tiles}
       folders={props.folders}
       customApi={props.customApi}
+      createSubject={createSubject}
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
       subjectId={props.subjectId}

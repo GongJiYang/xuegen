@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { ControlPlan } from "./use-control-plan.js";
 import type { PlanbookResult } from "./use-planbook.js";
 import type { PlanDay, PlanWeek } from "./planbook.js";
-import { planbookProps } from "./planbook-props.js";
+import { dayNoteOf, planbookProps } from "./planbook-props.js";
+import { boardStrings } from "./strings.js";
+import { strings } from "../strings.js";
 
 const TODAY = "2026-11-11";
 
@@ -116,6 +118,62 @@ describe("planbookProps", () => {
     );
     expect(props.state).toBe("ready");
     expect(props.month).toHaveLength(2);
+  });
+
+  it("dayNoteOf：不是今天或有周期写这天只能看，没有周期按有没有事项写两句", () => {
+    expect(dayNoteOf(day(TODAY), TODAY, true)).toBe(strings.planbook.otherDayNote);
+    expect(dayNoteOf(day("2026-11-13"), TODAY, false)).toBe(strings.planbook.otherDayNote);
+    expect(dayNoteOf({ ...day(TODAY), items: [] }, TODAY, false)).toBe(
+      boardStrings.planbook.todayEmptyNote,
+    );
+    expect(dayNoteOf(day(TODAY), TODAY, false)).toBe(boardStrings.planbook.todayItemsNote);
+  });
+
+  it("没有周期看今天：按当天有没有事项写提示；看别的日子和周期内照旧写这天只能看", () => {
+    const noCycleToday: PlanbookResult = { view: "day", day: { ...day(TODAY), type: null } };
+    const todayProps = planbookProps(
+      plan({ data: { status: "ready", value: noCycleToday } }),
+      null,
+      null,
+      TODAY,
+      false,
+    );
+    expect(todayProps.dayNote).toBe(boardStrings.planbook.todayItemsNote);
+
+    const noCycleEmpty: PlanbookResult = {
+      view: "day",
+      day: { ...day(TODAY), type: null, items: [] },
+    };
+    const emptyProps = planbookProps(
+      plan({ data: { status: "ready", value: noCycleEmpty } }),
+      null,
+      null,
+      TODAY,
+      false,
+    );
+    expect(emptyProps.dayNote).toBe(boardStrings.planbook.todayEmptyNote);
+
+    const noCycleOther: PlanbookResult = {
+      view: "day",
+      day: { ...day("2026-11-13"), type: null },
+    };
+    const otherProps = planbookProps(
+      plan({ anchor: "2026-11-13", data: { status: "ready", value: noCycleOther } }),
+      null,
+      null,
+      TODAY,
+      false,
+    );
+    expect(otherProps.dayNote).toBe(strings.planbook.otherDayNote);
+
+    const cycleProps = planbookProps(
+      plan({ data: { status: "ready", value: { view: "day", day: day(TODAY) } } }),
+      card,
+      null,
+      TODAY,
+      true,
+    );
+    expect(cycleProps.dayNote).toBe(strings.planbook.otherDayNote);
   });
 
   it("loading：state=loading、视图模型为空", () => {

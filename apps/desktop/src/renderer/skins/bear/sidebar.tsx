@@ -7,11 +7,14 @@ import { FolderView } from "./sidebar-folders.js";
 import { Item } from "./sidebar-item.js";
 import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
+import { SidebarSubjectInput } from "./sidebar-subject-input.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { strings } from "../../core/strings.js";
 import { filterCanvases, SidebarCanvases } from "./sidebar-canvases.js";
 import { SidebarSearch } from "./sidebar-search.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
@@ -30,6 +33,7 @@ export function BearSidebar(props: {
   tiles: PanelTile[];
   folders: Folder[];
   customApi: CustomFoldersApi;
+  createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
@@ -44,7 +48,7 @@ export function BearSidebar(props: {
   const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession, trashCount = 0 } = props;
   const canvases = props.canvases ?? [];
   const [creating, setCreating] = useState(false);
-  const [draft, setDraft] = useState("");
+  const { createSubject } = props;
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const shown = filtering ? filterFolders(folders, search.query) : folders;
@@ -56,11 +60,6 @@ export function BearSidebar(props: {
   );
   const { mainRef, more } = useSidebarMore(collapsed, search.query, folders);
   const cycle = tiles.find((item) => item.key === "cycle");
-  const create = (): void => {
-    customApi.create(draft);
-    setDraft("");
-    setCreating(false);
-  };
   const renderFolder = (folder: Folder): ReactElement => (
     <FolderView
       key={filtering ? `${folder.key}:search` : folder.key}
@@ -167,7 +166,10 @@ export function BearSidebar(props: {
               className="bear-side-newfolder"
               aria-label={navStrings.newFolderLabel}
               title={navStrings.newFolderLabel}
-              onClick={() => setCreating(true)}
+              onClick={() => {
+                createSubject?.clearError();
+                setCreating(true);
+              }}
             >
               <IconPlus size={14} />
             </button>
@@ -177,18 +179,7 @@ export function BearSidebar(props: {
           <p className="bear-side-empty">{navStrings.noMatch}</p>
         )}
         {!collapsed && creating && (
-          <input
-            className="bear-input bear-input--sm bear-side-folder-input"
-            placeholder={navStrings.folderNamePlaceholder}
-            value={draft}
-            autoFocus
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") create();
-              if (event.key === "Escape") setCreating(false);
-            }}
-            onBlur={() => setCreating(false)}
-          />
+          <SidebarSubjectInput createSubject={createSubject} onDone={() => setCreating(false)} />
         )}
         {!collapsed && primary.map(renderFolder)}
         {!collapsed && (
@@ -205,11 +196,14 @@ export function BearSidebar(props: {
           </div>
         )}
       </div>
-      {!collapsed && cycle !== undefined && (
-        <div className="bear-side-cycle">
-          <b>{cycle.value}</b> {cycle.sub}
-        </div>
-      )}
+      {!collapsed &&
+        cycle !== undefined &&
+        cycle.value !== "" &&
+        cycle.value !== strings.panel.tileNoCycle && (
+          <div className="bear-side-cycle">
+            <b>{cycle.value}</b> {cycle.sub}
+          </div>
+        )}
       <div className="bear-side-foot">
         <Item
           label={navStrings.skills}

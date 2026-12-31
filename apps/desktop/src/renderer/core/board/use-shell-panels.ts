@@ -77,7 +77,6 @@ export interface ShellPanelsArgs {
   controller: ReturnType<typeof useChat>;
   /** `control` — its `openControl` and `sendInControl` are read. */
   control: ReturnType<typeof useControlSession>;
-  cycleId: string | null;
   sessionList: ReturnType<typeof useSessionList>;
   /** The `useCourseSessions` handlers the panels wire to. */
   handleResume(): void;
@@ -95,7 +94,7 @@ export interface ShellPanelsArgs {
 }
 
 export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
-  const { calendar, controller, control, cycleId, sessionList } = input;
+  const { calendar, controller, control, sessionList } = input;
   return shellPanels({
     courses: input.courses,
     reading: input.reading,
@@ -130,7 +129,7 @@ export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
     onStudyCourse: input.studyCourse,
     onVerifyCourse: (slug) =>
       input.handleStartSession(slug, verifyMessage(slug, courseTitleOf(input.courses, slug))),
-    onOpenControl: cycleId ? control.openControl : null,
+    onOpenControl: control.openControl,
     sessions: sessionList.view,
     onViewDigest: input.onViewDigest,
   });

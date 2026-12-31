@@ -3076,7 +3076,10 @@ describe("CanvasView 回答时按 Esc 撤回 (#647)", () => {
     const paragraph = container.querySelector<HTMLElement>('.bear-node[data-kind="card"] [data-para="0"]')!;
     window.getSelection()!.selectAllChildren(paragraph);
     fireEvent.mouseUp(paragraph);
-    await waitFor(() => expect(container.querySelector(".bear-canvas-sel-tool")).not.toBeNull());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector(".bear-canvas-sel-tool")).not.toBeNull();
     canvas.focus();
     fireEvent.keyDown(canvas, { key: "Escape" });
     expect(container.querySelector(".bear-canvas-sel-tool")).toBeNull();

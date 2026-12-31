@@ -7,6 +7,7 @@ import type { PlanbookProps } from "../contract.js";
 import type { PlanDay, PlanItem, PlanWeek } from "../../core/board/planbook.js";
 import { weekdayOf } from "../../core/board/planbook.js";
 import { strings } from "../../core/strings.js";
+import { boardStrings } from "../../core/board/strings.js";
 import { Planbook } from "./planbook.js";
 
 afterEach(cleanup);
@@ -67,6 +68,7 @@ function props(overrides: Partial<PlanbookProps>): PlanbookProps {
     month: null,
     todayCard: null,
     tomorrow: null,
+    dayNote: strings.planbook.otherDayNote,
     onOpenDay: noop,
     onOpenAnki: noop,
     ...overrides,
@@ -295,6 +297,34 @@ describe("Bear Planbook", () => {
     expect(screen.getByText("自读 · Epp Ch1 pp.10–18")).toBeTruthy();
     expect(screen.getByText(strings.planbook.otherDayNote)).toBeTruthy();
     expect(screen.queryByTestId("today-card")).toBeNull();
+  });
+
+  it("日视图没有今日卡：按 core 给的说明写，没有周期看今天不写「这天只能看」", () => {
+    const { rerender } = render(
+      <Planbook
+        {...props({
+          view: "day",
+          week: null,
+          day: day("2026-11-11", null),
+          todayCard: null,
+          dayNote: boardStrings.planbook.todayEmptyNote,
+        })}
+      />,
+    );
+    expect(screen.getByText(boardStrings.planbook.todayEmptyNote)).toBeTruthy();
+    expect(screen.queryByText(strings.planbook.otherDayNote)).toBeNull();
+    rerender(
+      <Planbook
+        {...props({
+          view: "day",
+          week: null,
+          day: day("2026-11-12", null),
+          todayCard: null,
+          dayNote: strings.planbook.otherDayNote,
+        })}
+      />,
+    );
+    expect(screen.getByText(strings.planbook.otherDayNote)).toBeTruthy();
   });
 
   it("月视图：今天格有 is-today，格子可点", async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { handleDataRequest } from "./handler.js";
-import { runDataRequest, writesVault } from "./vault-notify.js";
+import { runDataRequest, writeScope, writesVault } from "./vault-notify.js";
 
 vi.mock("./handler.js", () => ({ handleDataRequest: vi.fn() }));
 
@@ -21,9 +21,14 @@ describe("writesVault", () => {
       "plan.draftAccept",
       "plan.undo",
       "history.undo",
+      "subject.create",
     ] as const) {
       expect(writesVault(kind)).toBe(true);
     }
+  });
+
+  it("subject.create 写库，通知范围是全部", () => {
+    expect(writeScope("subject.create")).toBe("all");
   });
 
   it("读库的请求种类不算写入", () => {

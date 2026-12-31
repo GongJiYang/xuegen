@@ -10,13 +10,24 @@
 import type { PlanbookProps } from "../../skins/contract.js";
 import type { ControlPlan } from "./use-control-plan.js";
 import type { PlanDay, PlanWeek } from "./planbook.js";
+import { strings } from "../strings.js";
+import { boardStrings } from "./strings.js";
 
 export type PlanbookAssembly = Omit<PlanbookProps, "todayCard" | "onOpenAnki"> & { showCard: boolean };
+
+export function dayNoteOf(day: PlanDay | null, today: string, hasCycle: boolean): string {
+  if (day === null || day.date !== today || hasCycle) return strings.planbook.otherDayNote;
+  return day.items.length === 0
+    ? boardStrings.planbook.todayEmptyNote
+    : boardStrings.planbook.todayItemsNote;
+}
+
 export function planbookProps(
   plan: ControlPlan["plan"],
   card: ControlPlan["card"],
   tomorrow: string | null,
   today: string,
+  hasCycle = true,
 ): PlanbookAssembly {
   const data = plan.data;
   let state: PlanbookProps["state"] = "loading";
@@ -51,6 +62,7 @@ export function planbookProps(
     day,
     month,
     tomorrow,
+    dayNote: dayNoteOf(day, today, hasCycle),
     onOpenDay: plan.openDay,
     showCard: plan.view === "day" && plan.anchor === today && card !== null,
   };

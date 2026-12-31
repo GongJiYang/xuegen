@@ -11,6 +11,7 @@
 import type { PlanbookProps } from "../skins/contract.js";
 import type { PlanDay, PlanItem, PlanWeek } from "../core/board/planbook.js";
 import { weekdayOf } from "../core/board/planbook.js";
+import { strings } from "../core/strings.js";
 
 const noop = (): void => undefined;
 const TODAY = "2026-11-11";
@@ -89,6 +90,7 @@ const BASE = {
   month: null,
   todayCard: null,
   tomorrow: null,
+  dayNote: strings.planbook.otherDayNote,
   todayDisabled: false,
 };
 
