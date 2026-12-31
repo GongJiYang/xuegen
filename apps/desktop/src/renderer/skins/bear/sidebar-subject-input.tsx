@@ -30,8 +30,8 @@ export function SidebarSubjectInput({
     <div className="bear-side-subject-input">
       <input
         className="bear-input bear-input--sm bear-side-folder-input"
-        placeholder={navStrings.folderNamePlaceholder}
-        aria-label={navStrings.folderNamePlaceholder}
+        placeholder={navStrings.subjectPlaceholder}
+        aria-label={navStrings.subjectPlaceholder}
         value={draft}
         autoFocus
         readOnly={createSubject?.busy ?? false}

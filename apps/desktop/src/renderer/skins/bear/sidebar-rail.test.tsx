@@ -229,20 +229,23 @@ describe("SidebarRail", () => {
     expect(third.container.querySelector(".bear-side-panel")).not.toBeNull();
   });
 
-  it("收起时科目方块和画布图标留在窄栏里，科目方块也有提示、没有 title", async () => {
+  it("收起时列表方块和画布图标留在窄栏里，方块也有提示、没有 title", async () => {
     const onOpenSubject = vi.fn();
     const { container } = renderSidebar({
       collapsed: true,
+      page: "subject",
       onOpenSubject,
       subjectId: "discrete",
       folders: [folder({ today: { label: "D9", full: "离散 D9", topic: "强归纳", busy: false, active: false, started: true, when: "learning", date: null, open: vi.fn() } })],
     });
-    const tile = container.querySelector<HTMLButtonElement>(".bear-side-subtile");
+    const tile = container.querySelector<HTMLButtonElement>(".bear-side-tile");
     expect(tile).not.toBeNull();
     expect(tile?.getAttribute("title")).toBeNull();
-    expect(tile?.getAttribute("aria-label")).toBe("离散数学 · 在学 D9");
+    expect(tile?.getAttribute("aria-label")).toBe("离散数学");
     expect(tile?.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: canvasStrings.groupTitle }).getAttribute("title")).toBeNull();
+    await userEvent.hover(tile as HTMLButtonElement);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("离散数学");
     await userEvent.click(tile as HTMLButtonElement);
     expect(onOpenSubject).toHaveBeenCalledWith("discrete");
   });

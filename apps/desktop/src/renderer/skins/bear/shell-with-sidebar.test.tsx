@@ -147,9 +147,8 @@ describe("ShellWithSidebar", () => {
     act(() => {
       listener?.({ type: "busy-sessions", sessionFiles: ["/sessions/ctm.jsonl"] });
     });
-    const today = container.querySelector(".bear-side-today");
-    expect(today?.textContent).toContain(navStrings.busy);
-    expect(today?.querySelector(".bear-side-pulse")).not.toBeNull();
+    const row = container.querySelector('.bear-side-row[data-key="course:ctm"]');
+    expect(row?.querySelector(".bear-side-pulse")?.getAttribute("aria-label")).toBe(navStrings.busy);
   });
 
   it("课程会话时标题用传入的 sessionTitle", () => {

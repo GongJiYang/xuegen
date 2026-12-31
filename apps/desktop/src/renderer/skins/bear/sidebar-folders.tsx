@@ -1,4 +1,11 @@
 import { useState, type DragEvent, type ReactElement } from "react";
+import {
+  Content as DropdownMenuContent,
+  Item as DropdownMenuItem,
+  Portal as DropdownMenuPortal,
+  Root as DropdownMenu,
+  Trigger as DropdownMenuTrigger,
+} from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
 import type { Folder, FolderToday } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
@@ -6,9 +13,7 @@ import { navStrings } from "../../core/nav/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconChevron } from "./side-icons.js";
 import { SessionRowButton, SESSION_MIME } from "./sidebar-session-row.js";
-import { PastLessons } from "./sidebar-past-lessons.js";
 
-/** 课程行的前缀：「今天」「明天」，或下一节那天（`MM-DD`）；`none` 行不加前缀。 */
 function whenLabel(today: FolderToday): string {
   if (today.when === "today") return navStrings.todayRow;
   if (today.when === "tomorrow") return navStrings.tomorrowRow;
@@ -20,31 +25,21 @@ function customIdOf(folder: Folder): string | null {
   return folder.custom ? folder.key.slice("custom:".length) : null;
 }
 
-/** One 科目 folder: its head, today's lesson and recent sessions. */
 export function FolderView(props: {
   folder: Folder;
   defaultOpen: boolean;
   onPage(page: NavPage): void;
   onPickSession(file: string): void;
   customApi: CustomFoldersApi;
-  onOpenSubject?: ((id: string) => void) | undefined;
-  subjectId?: string | null;
-  filtering?: boolean | undefined;
 }): ReactElement {
   const { folder, defaultOpen, onPage, onPickSession, customApi } = props;
   const [open, setOpen] = useState(defaultOpen);
   const [showAll, setShowAll] = useState(false);
   const [drop, setDrop] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(folder.name);
   const id = customIdOf(folder);
-  const subjectId = folder.key.startsWith("subject:") ? folder.key.slice("subject:".length) : null;
-  const isSubject = subjectId !== null;
-  const hasKids = !isSubject || folder.rows.length > 0;
-  const listed = isSubject ? folder.rows.filter((row) => row.book === true) : folder.rows;
-  const courseRows = isSubject ? folder.rows.filter((row) => row.book !== true) : [];
-  const rows = showAll ? listed : listed.slice(0, 3);
+  const rows = showAll ? folder.rows : folder.rows.slice(0, 3);
 
   const saveRename = (): void => {
     if (id !== null && draft.trim() !== "") customApi.rename(id, draft);
@@ -87,38 +82,27 @@ export function FolderView(props: {
           onBlur={() => setRenaming(false)}
         />
       ) : (
-        <div className="bear-side-folder-headrow" data-solo={isSubject && !hasKids ? "true" : undefined}>
-          {hasKids && (
-            <button
-              type="button"
-              className="bear-side-caret-btn"
-              aria-label="展开 / 收起"
-              aria-expanded={open}
-              onClick={() => setOpen((value) => !value)}
-            >
-              <span
-                className="bear-side-glyph bear-side-caret"
-                data-open={open ? "true" : undefined}
-                aria-hidden="true"
-              >
-                <IconChevron size={14} />
-              </span>
-            </button>
-          )}
+        <div className="bear-side-folder-headrow">
           <button
             type="button"
-            className={
-              "bear-side-item bear-side-folder-head" +
-              (subjectId !== null && props.subjectId === subjectId ? " is-on" : "")
-            }
+            className="bear-side-caret-btn"
+            aria-label="展开 / 收起"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <span
+              className="bear-side-glyph bear-side-caret"
+              data-open={open ? "true" : undefined}
+              aria-hidden="true"
+            >
+              <IconChevron size={14} />
+            </span>
+          </button>
+          <button
+            type="button"
+            className="bear-side-item bear-side-folder-head"
             title={folder.name}
-            onClick={() => {
-              if (subjectId !== null && props.onOpenSubject !== undefined) {
-                props.onOpenSubject(subjectId);
-              } else {
-                setOpen((value) => !value);
-              }
-            }}
+            onClick={() => setOpen((value) => !value)}
           >
             <span className="bear-side-text">{folder.name}</span>
             {folder.waiting ? (
@@ -129,46 +113,45 @@ export function FolderView(props: {
               folder.dot === "today" && <span className="bear-side-dot" aria-label="今天有课" />
             )}
           </button>
-          {folder.custom && (
-            <button
-              type="button"
-              className="bear-side-folder-more"
-              aria-label={navStrings.rename}
-              onClick={() => setMenu((value) => !value)}
-            >
-              ⋯
-            </button>
+          {folder.custom && id !== null && (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="bear-side-folder-more"
+                  aria-label={navStrings.rename}
+                >
+                  ⋯
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuContent transition={{ duration: 0 }} exitTransition={{ duration: 0 }} className="bear-menu bear-side-row-menu" align="end" sideOffset={4}>
+                  <DropdownMenuItem
+                    className="bear-menu-item bear-menu-item--sm"
+                    onSelect={() => {
+                      setDraft(folder.name);
+                      setRenaming(true);
+                    }}
+                  >
+                    {navStrings.rename}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="bear-menu-item bear-menu-item--sm"
+                    onSelect={() => {
+                      if (window.confirm(navStrings.removeConfirm(folder.name))) customApi.remove(id);
+                    }}
+                  >
+                    {navStrings.removeFolder}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenuPortal>
+            </DropdownMenu>
           )}
         </div>
       )}
-      {menu && id !== null && (
-        <div className="bear-side-folder-menu">
-          <button
-            type="button"
-            className="bear-menu-item bear-menu-item--sm"
-            onClick={() => {
-              setDraft(folder.name);
-              setRenaming(true);
-              setMenu(false);
-            }}
-          >
-            {navStrings.rename}
-          </button>
-          <button
-            type="button"
-            className="bear-menu-item bear-menu-item--sm"
-            onClick={() => {
-              if (window.confirm(navStrings.removeConfirm(folder.name))) customApi.remove(id);
-              setMenu(false);
-            }}
-          >
-            {navStrings.removeFolder}
-          </button>
-        </div>
-      )}
-      {open && hasKids && (
+      {open && (
         <div className="bear-side-folder-kids">
-          {!isSubject && (folder.todayRows ?? (folder.today === null ? [] : [folder.today])).map((today, index) => (
+          {(folder.todayRows ?? (folder.today === null ? [] : [folder.today])).map((today, index) => (
             <button
               key={`${today.full}-${today.label}-${index}`}
               type="button"
@@ -199,21 +182,12 @@ export function FolderView(props: {
               {today.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
             </button>
           ))}
-          {isSubject && (
-            <PastLessons
-              rows={courseRows}
-              subjectName={folder.name}
-              filtering={props.filtering}
-              onPage={onPage}
-              onPickSession={onPickSession}
-            />
-          )}
           {rows.map((row) => (
             <SessionRowButton key={row.file} row={row} onPage={onPage} onPickSession={onPickSession} />
           ))}
-          {listed.length > 3 && (
+          {folder.rows.length > 3 && (
             <button type="button" className="bear-link bear-link--soft bear-side-more" onClick={() => setShowAll((value) => !value)}>
-              {showAll ? navStrings.less : navStrings.older(listed.length - 3)}
+              {showAll ? navStrings.less : navStrings.older(folder.rows.length - 3)}
             </button>
           )}
         </div>

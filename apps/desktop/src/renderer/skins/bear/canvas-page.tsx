@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { CanvasType } from "@shared/canvas-types.js";
 import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -12,7 +13,7 @@ import { CanvasPageError, CanvasPageNoCanvas } from "./canvas-page-parts.js";
 export interface CanvasPageProps {
   canvasId: string | null;
   items: readonly CanvasListItem[];
-  create: () => Promise<string | null>;
+  create: (type?: CanvasType) => Promise<string | null>;
   rename: (id: string, title: string) => Promise<boolean>;
   onOpen: (id: string | null) => void;
   itemsLoading?: boolean;
@@ -213,7 +214,7 @@ export function CanvasPage({
   const createCanvas = useCallback((): void => {
     if (creating) return;
     setCreating(true);
-    void create()
+    void create("note")
       .then((id) => {
         if (id === null) return;
         writeCurrentCanvasId(id);

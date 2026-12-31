@@ -24,7 +24,9 @@ export interface ShellSidebarProps {
   createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubject(id: string): void;
+  onOpenSubjectPage(id: string): void;
   subjectId: string | null;
+  subjectsReady: boolean;
   trashCount: number;
   canvas: ShellCanvasSidebar;
 }
@@ -44,6 +46,10 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
   };
   const onOpenSubject = (id: string): void => {
     props.onOpenSubject(id);
+    dismiss();
+  };
+  const onOpenSubjectPage = (id: string): void => {
+    props.onOpenSubjectPage(id);
     dismiss();
   };
   const createSubject = {
@@ -67,7 +73,7 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (target.closest(".bear-side") !== null) return;
+      if (target.closest(".bear-side, .bear-menu, .bear-pop, [data-radix-popper-content-wrapper]") !== null) return;
       collapse();
     };
     document.addEventListener("pointerdown", onPointerDown);
@@ -87,7 +93,9 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       createSubject={createSubject}
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
+      onOpenSubjectPage={onOpenSubjectPage}
       subjectId={props.subjectId}
+      subjectsReady={props.subjectsReady}
       trashCount={props.trashCount}
       {...props.canvas}
       onOpenCanvas={onOpenCanvas}

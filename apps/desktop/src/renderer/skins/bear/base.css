@@ -47,6 +47,7 @@
   --pane: #ffffff;
   --pane-2: #f3f3f1;
   --side-hi: var(--gray-4);
+  --side-row-hover: #e0e0dd;
   --ink: var(--gray-12);
   --soft: var(--gray-11);
   --rule: var(--gray-7);
@@ -74,6 +75,7 @@
     --pane: #1e1f20;
     --pane-2: #282a2c;
     --side-hi: #2a2b2d;
+    --side-row-hover: #262625;
     --accent-3: #0f2a3d; --accent-4: #133a55; --accent-9: #1aa3ff; --accent-11: #6cc3ff;
     --warn-9: #d99a2b; --warn-11: #e8b45a; --done-11: #6cc092;
     --series-1: #3987e5; --series-2: #199e70; --series-3: #c98500; --series-4: #9085e9; --series-0: #5c5c59;
@@ -203,6 +205,7 @@
 [data-skin="bear"] .bear-menu-item--sm { padding:4px 8px; min-height:24px; font-size:var(--fs-1); line-height:var(--lh-1); }
 [data-skin="bear"] .bear-menu-item:not(:disabled):hover, [data-skin="bear"] .bear-menu-item[data-selected="true"], [data-skin="bear"] .bear-menu :where([data-highlighted]) { background:var(--menu-hi, var(--gray-4)); color:var(--ink); }
 [data-skin="bear"] .bear-menu-item--accent, [data-skin="bear"] .bear-menu .bear-menu-item--accent[data-highlighted] { color:var(--accent-11); }
+[data-skin="bear"] .bear-menu-item--danger, [data-skin="bear"] .bear-menu .bear-menu-item--danger[data-highlighted] { color:var(--danger); }
 [data-skin="bear"] .bear-menu :where([data-disabled]) { color:var(--gray-8); }
 [data-skin="bear"] .bear-menu-sep { height:1px; margin:4px 0; background:var(--hairline); }
 [data-skin="bear"] .bear-menu-label { padding:6px 10px 2px; font-size:var(--fs-1); line-height:var(--lh-1); font-weight:600; color:var(--soft); }

@@ -2,9 +2,9 @@
 
 总控改版（设计稿 `control-chat-first-1205`）的侧栏逻辑，皮肤无关：
 
-- `strings.ts`：侧栏文案（`core/strings.ts` 已到上限，单放）。
+- `strings.ts`：侧栏文案（`core/strings.ts` 已到上限，单放）：导航、搜索占位「搜索画布和对话」、以前的对话、多久以前、新建输入框占位等。
 - `sidebar-view.ts`：`sidebarView(tabs, sessions)` 把标题栏标签和今天没有标签的课程合并成侧栏列表，纯函数。
 - `use-nav-page.ts`：`useNavPage()` 记住侧栏当前页（会话 / 计划本 / 书房 / 每日必做 / 科目），存 localStorage；旧存档里的 `cards` 当成 `routine`。
 - `use-sidebar-collapsed.ts`：收起状态（localStorage + ⌘B + 899px 窄窗按收起显示）。
 - `escape-blockers.ts`：按 Esc 前要避开的选择器（弹框、菜单、搜索框等），侧栏和撤回提问共用。
-- `canvas-list.ts`：侧栏一个列表的数据：`buildCanvasList` 把科目文件夹、没连上科目的课程文件夹和其余画布合成一份 `SidebarEntry`（对话全带上、今天有课、等答、忙、最近使用时间），`sidebarCanvasItems` 判断哪些画布已归科目（从 Bear 侧栏搬来），`filterCanvasList` 按名字或对话标题搜，`selectedEntryKey` 选当前高亮的那一项，`agoLabel` 写「多久以前」（文案在 `strings.ts`）。纯函数，不碰 React、不读时钟。
+- `canvas-list.ts`：侧栏一个列表的数据：`buildCanvasList` 把科目文件夹、没连上科目的课程文件夹和其余画布合成一份 `SidebarEntry`（对话全带上、今天有课、等答、忙、最近使用时间），`sidebarCanvasItems` 判断哪些画布已归科目，`filterCanvasList` 按名字或对话标题搜（对上的对话一起返回），`selectedEntryKey` 选当前高亮的那一项，`agoLabel` 写「多久以前」（文案在 `strings.ts`）。纯函数，不碰 React、不读时钟；Bear 侧栏列表、菜单和窄栏方块都只读它。

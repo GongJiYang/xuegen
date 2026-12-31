@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Folder } from "../../core/nav/folders.js";
 import type * as foldersModule from "../../core/nav/folders.js";
 import type { ShellProps } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { CANVAS_TYPES } from "@shared/canvas-types.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { strings } from "../../core/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
@@ -187,7 +188,8 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     }) as never);
     const { container } = render(<ShellWithSidebar {...props()} />);
     await expand(container);
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.newFolderLabel}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.create}"]`)!);
+    await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(CANVAS_TYPES[1]!.name) }));
     const input = container.querySelector<HTMLInputElement>(".bear-side-folder-input");
     expect(input).not.toBeNull();
     await userEvent.type(input!, "操作系统{Enter}");
@@ -208,7 +210,9 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     );
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
     await expand(container);
-    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="D5 集合"]')!);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.moreActions("离散数学") }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.previousChats(1) }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /D5 12-10 集合/ }));
     expect(onPick).toHaveBeenCalledWith("e1");
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
   });
@@ -242,7 +246,7 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     mockMatchMedia(true);
     const subject = render(<ShellWithSidebar {...props()} />);
     await expand(subject.container);
-    await userEvent.click(subject.container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
+    await userEvent.click(subject.container.querySelector<HTMLButtonElement>('[title="离散数学 · 书籍学习"]')!);
     expect(subject.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
     expect(subject.container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
     cleanup();
@@ -257,7 +261,8 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
   it("新建文件夹输入框按 Esc 只取消输入，侧栏仍开着；再按一次收回", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await expand(container);
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.newFolderLabel}"]`)!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.create}"]`)!);
+    await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(CANVAS_TYPES[1]!.name) }));
     const input = container.querySelector<HTMLInputElement>(".bear-side-folder-input");
     expect(input).not.toBeNull();
     await userEvent.type(input!, "新科");
@@ -273,7 +278,7 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     await expand(container);
     const folder = container.querySelector<HTMLElement>('.bear-side-folder[data-key="custom:f1"]')!;
     await userEvent.click(folder.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.rename}"]`)!);
-    await userEvent.click(folder.querySelector<HTMLButtonElement>(".bear-side-folder-menu button")!);
+    await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.rename }));
     const input = folder.querySelector<HTMLInputElement>(".bear-side-folder-input");
     expect(input?.value).toBe("考研");
     await userEvent.keyboard("{Escape}");
@@ -287,15 +292,15 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
   it("改画布名输入框按 Esc 只取消改名，侧栏仍开着；再按一次收回", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await expand(container);
-    const canvas = container.querySelector<HTMLElement>('.bear-side-canvas[data-key="c1"]')!;
+    const canvas = container.querySelector<HTMLElement>('.bear-side-row[data-key="canvas:c1"]')!;
     await userEvent.click(
       canvas.querySelector<HTMLButtonElement>(`[aria-label="${canvasStrings.moreActions("画布一")}"]`)!,
     );
-    await userEvent.click(canvas.querySelector<HTMLButtonElement>(".bear-side-folder-menu button")!);
-    const input = canvas.querySelector<HTMLInputElement>(".bear-side-canvas-input");
+    await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.rename }));
+    const input = canvas.querySelector<HTMLInputElement>(".bear-side-row-input");
     expect(input?.value).toBe("画布一");
     await userEvent.keyboard("{Escape}");
-    expect(canvas.querySelector(".bear-side-canvas-input")).toBeNull();
+    expect(canvas.querySelector(".bear-side-row-input")).toBeNull();
     expect(canvas.querySelector<HTMLButtonElement>('[title="画布一 · 画布笔记"]')).not.toBeNull();
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
     await userEvent.keyboard("{Escape}");
@@ -313,7 +318,9 @@ describe("ShellWithSidebar 宽窗侧栏不受影响", () => {
     await userEvent.click(container.querySelector<HTMLButtonElement>(".bear-side-caret-btn")!);
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
     await userEvent.click(container.querySelector<HTMLButtonElement>(".bear-side-caret-btn")!);
-    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="D5 集合"]')!);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.moreActions("离散数学") }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.previousChats(1) }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /D5 12-10 集合/ }));
     expect(onPick).toHaveBeenCalledWith("e1");
     fireEvent.pointerDown(container.querySelector(".bear-col")!);
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");

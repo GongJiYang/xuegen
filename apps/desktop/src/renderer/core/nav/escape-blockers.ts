@@ -1,2 +1,2 @@
 export const ESCAPE_BLOCKERS =
-  "[role='dialog'], [role='menu'], [role='listbox'], dialog[open], .bear-menu, .bear-pop, .bear-side-folder-menu, input.bear-side-search";
+  "[role='dialog'], [role='menu']:not([data-state='closed']), [role='listbox'], dialog[open], .bear-menu:not([data-state='closed']), .bear-pop, input.bear-side-search";

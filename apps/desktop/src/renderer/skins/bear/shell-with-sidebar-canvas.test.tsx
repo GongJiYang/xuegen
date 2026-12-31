@@ -50,6 +50,21 @@ function titleWithType(title: string, type: CanvasListItem["type"] = "note"): st
   return `${title} · ${name}`;
 }
 
+async function switchRowType(row: Element, target: CanvasListItem["type"]): Promise<void> {
+  const more = row.querySelector<HTMLButtonElement>(".bear-side-row-more");
+  if (more === null) throw new Error("no more button");
+  await userEvent.click(more);
+  await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchMenu }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.switchType(target) }));
+}
+
+async function trashRow(row: Element): Promise<void> {
+  const more = row.querySelector<HTMLButtonElement>(".bear-side-row-more");
+  if (more === null) throw new Error("no more button");
+  await userEvent.click(more);
+  await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.moveToTrash }));
+}
+
 vi.mock("../../core/client.js", () => ({
   data: clientMock.data,
   send: clientMock.send,
@@ -354,10 +369,23 @@ function props(overrides: Partial<ShellProps> = {}): ShellProps {
 }
 
 describe("ShellWithSidebar 画布页", () => {
-  it("点 ＋ 新建画布，打开后光标进标题框", async () => {
+  it("点 ＋ 新建画布笔记，请求带 type: note，打开后光标进标题框", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.newCanvas }));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.create }));
+    await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(CANVAS_TYPES[0]!.name) }));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.create", type: "note" }));
+    const input = await screen.findByPlaceholderText(canvasStrings.titlePlaceholder);
+    await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it("没有画布时中间的新建画布按钮也传 type: note 并聚焦标题", async () => {
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    const button = await screen.findByRole("button", { name: canvasStrings.newCanvas });
+    await userEvent.click(button);
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.create", type: "note" }));
     const input = await screen.findByPlaceholderText(canvasStrings.titlePlaceholder);
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
@@ -368,9 +396,8 @@ describe("ShellWithSidebar 画布页", () => {
     listItems = [{ id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }];
     const { container } = render(<ShellWithSidebar {...props()} />);
     await screen.findByTitle(titleWithType("甲"));
-    const row = container.querySelector('.bear-side-canvas[data-key="a"]')!;
-    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    const row = container.querySelector('.bear-side-row[data-key="canvas:a"]')!;
+    await switchRowType(row, "book");
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain(canvasStrings.typeChanged("book"));
     await screen.findByTitle(titleWithType("甲", "book"));
@@ -394,9 +421,8 @@ describe("ShellWithSidebar 画布页", () => {
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
     await screen.findByDisplayValue("甲");
-    const row = container.querySelector('.bear-side-canvas[data-key="b"]')!;
-    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    const row = container.querySelector('.bear-side-row[data-key="canvas:b"]')!;
+    await switchRowType(row, "book");
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain(canvasStrings.typeChanged("book"));
     await screen.findByTitle(titleWithType("乙", "book"));
@@ -413,15 +439,13 @@ describe("ShellWithSidebar 画布页", () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await screen.findByTitle(titleWithType("甲"));
     readErrors.set("a", "第一次没写成");
-    const row = container.querySelector('.bear-side-canvas[data-key="a"]')!;
-    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    const row = container.querySelector('.bear-side-row[data-key="canvas:a"]')!;
+    await switchRowType(row, "book");
     const first = await screen.findByRole("status");
     expect(first.textContent).toBe(canvasStrings.changeTypeFailed("第一次没写成"));
     expect(within(first).queryByRole("button", { name: canvasStrings.undo })).toBeNull();
     readErrors.set("a", "第二次没写成");
-    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    await switchRowType(row, "book");
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(canvasStrings.changeTypeFailed("第二次没写成")),
     );
@@ -442,10 +466,9 @@ describe("ShellWithSidebar 画布页", () => {
     });
     const { container } = render(<ShellWithSidebar {...props()} />);
     await screen.findByTitle(titleWithType("甲"));
-    const row = container.querySelector('.bear-side-canvas[data-key="a"]')!;
+    const row = container.querySelector('.bear-side-row[data-key="canvas:a"]')!;
     const clickChange = async (): Promise<void> => {
-      await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
-      await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+      await switchRowType(row, "book");
     };
     await clickChange();
     await clickChange();
@@ -495,12 +518,10 @@ describe("ShellWithSidebar 画布页", () => {
     await screen.findByDisplayValue("甲");
     const row = screen
       .getAllByTitle(titleWithType("甲"))
-      .map((element) => element.closest(".bear-side-canvas"))
+      .map((element) => element.closest(".bear-side-row"))
       .find((element) => element !== null);
-    const more = row?.querySelector<HTMLButtonElement>(".bear-side-folder-more");
-    if (more === null || more === undefined) throw new Error("no more button");
-    await userEvent.click(more);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.moveToTrash }));
+    if (row === null || row === undefined) throw new Error("no row");
+    await trashRow(row);
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain(canvasStrings.trashedCanvas);
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("b");
@@ -530,11 +551,9 @@ describe("ShellWithSidebar 画布页", () => {
     ];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
-    const row = (await screen.findByTitle(titleWithType("乙"))).closest(".bear-side-canvas");
-    const more = row?.querySelector<HTMLButtonElement>(".bear-side-folder-more");
-    if (more === null || more === undefined) throw new Error("no more button");
-    await userEvent.click(more);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.moveToTrash }));
+    const row = (await screen.findByTitle(titleWithType("乙"))).closest(".bear-side-row");
+    if (row === null) throw new Error("no row");
+    await trashRow(row);
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain(canvasStrings.trashedCanvas);
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a");
@@ -560,12 +579,10 @@ describe("ShellWithSidebar 画布页", () => {
     await screen.findByDisplayValue("甲");
     const row = screen
       .getAllByTitle(titleWithType("甲"))
-      .map((element) => element.closest(".bear-side-canvas"))
+      .map((element) => element.closest(".bear-side-row"))
       .find((element) => element !== null);
-    const more = row?.querySelector<HTMLButtonElement>(".bear-side-folder-more");
-    if (more === null || more === undefined) throw new Error("no more button");
-    await userEvent.click(more);
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.moveToTrash }));
+    if (row === null || row === undefined) throw new Error("no row");
+    await trashRow(row);
     await screen.findByRole("status");
     await userEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
     await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a-3"));
@@ -810,7 +827,7 @@ describe("ShellWithSidebar 画布页", () => {
         })}
       />,
     );
-    await waitFor(() => expect(screen.getByTitle("计算理论")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "计算理论" })).toBeTruthy());
     const planbook = container.querySelector(".fake-planbook");
     expect(planbook).not.toBeNull();
     const keeper = planbook?.closest("[hidden]");
@@ -867,10 +884,10 @@ describe("ShellWithSidebar 画布页", () => {
       <ShellWithSidebar {...props({ planbook: <DomainsPlanbook domains={domains} /> })} />,
     );
     await screen.findByTitle(titleWithType("自己的"));
-    expect(container.querySelector('.bear-side-canvas[data-key="own-1"]')).not.toBeNull();
-    expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
-    expect(container.querySelector('.bear-side-canvas[data-key="orphan-1"]')).not.toBeNull();
-    expect(container.querySelector('.bear-side-folder[data-key="subject:discrete-math"]')).not.toBeNull();
+    expect(container.querySelector('.bear-side-row[data-key="canvas:own-1"]')).not.toBeNull();
+    expect(container.querySelector('.bear-side-row[data-key="canvas:sub-1"]')).toBeNull();
+    expect(container.querySelector('.bear-side-row[data-key="canvas:orphan-1"]')).not.toBeNull();
+    expect(container.querySelector('.bear-side-row[data-key="subject:discrete-math"]')).not.toBeNull();
   });
 
   it("科目画布的下一节那一行点学这节在画布上开讲，不进旧上课也不切页", async () => {
@@ -953,7 +970,7 @@ describe("ShellWithSidebar 画布页", () => {
     ];
     const { container } = render(<ShellWithSidebar {...props()} />);
     await screen.findByTitle(titleWithType("自己的"));
-    expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
+    expect(container.querySelector('.bear-side-row[data-key="canvas:sub-1"]')).toBeNull();
   });
 });
 
@@ -1126,12 +1143,8 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
   }
 
   function sidebarText(container: HTMLElement, key = "subject:discrete-math"): string {
-    const tile = container.querySelector(".bear-side-subtile");
-    if (tile !== null) return tile.getAttribute("aria-label") ?? "";
-    const row = container.querySelector(
-      `.bear-side-folder[data-key="${key}"] .bear-side-today`,
-    );
-    return row?.textContent ?? "";
+    const row = container.querySelector(`.bear-side-row[data-key="${key}"] .bear-side-row-main`);
+    return row?.getAttribute("title") ?? "";
   }
 
   function topText(): string {
@@ -1144,7 +1157,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
 
   beforeEach(() => {
     setTodayOverride(TODAY);
-    window.localStorage.setItem("xuegen.sidebar.collapsed", "1");
+    window.localStorage.removeItem("xuegen.sidebar.collapsed");
   });
 
   afterEach(() => {
@@ -1158,7 +1171,6 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     const one = render(<ShellWithSidebar {...first.shellProps} />);
     await screen.findByRole("group", { name: courseLineStrings.label });
     await waitFor(() => expect(sidebarText(one.container)).toContain("D9"));
-    expect(sidebarText(one.container)).toContain(navStrings.todayRow);
     expect(topText()).toContain(courseLineStrings.next);
     expect(topText()).toContain("D9");
     expect(topText()).toContain("排在 12-23");
@@ -1181,13 +1193,11 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     window.localStorage.removeItem("xuegen.nav.page");
     window.localStorage.removeItem("xuegen.canvas.current");
     const view = render(<ShellWithSidebar {...wired.shellProps} />);
-    await waitFor(() => expect(sidebarText(view.container)).toContain(navStrings.learningRow));
-    expect(sidebarText(view.container)).toContain("D9");
-    const row = view.container.querySelector(".bear-side-subtile") as HTMLElement;
+    await waitFor(() => expect(sidebarText(view.container)).toContain("D9"));
+    const row = view.container.querySelector(".bear-side-row[data-key='subject:discrete-math'] .bear-side-row-main") as HTMLElement;
     await userEvent.click(row);
     await screen.findByRole("group", { name: courseLineStrings.label });
     expect(view.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
-    expect(sidebarText(view.container)).toContain(courseLineStrings.learning);
     expect(sidebarText(view.container)).toContain("D9");
     expect(topText()).toContain(courseLineStrings.learning);
     expect(topText()).toContain("D9");
@@ -1202,8 +1212,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     window.localStorage.setItem("xuegen.canvas.current", "home-1");
     const view = render(<ShellWithSidebar {...wired.shellProps} />);
     await screen.findByRole("group", { name: courseLineStrings.label });
-    await waitFor(() => expect(sidebarText(view.container)).toContain(courseLineStrings.learning));
-    expect(sidebarText(view.container)).toContain("D9");
+    await waitFor(() => expect(sidebarText(view.container)).toContain("D9"));
     expect(sidebarText(view.container)).not.toContain("D10");
     expect(topText()).toContain(courseLineStrings.learning);
     expect(topText()).toContain("D9");
@@ -1218,7 +1227,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     const view = render(<ShellWithSidebar {...wired.shellProps} />);
     await screen.findByRole("group", { name: courseLineStrings.label });
     await waitFor(() => expect(sidebarText(view.container)).toContain("D8"));
-    expect(sidebarText(view.container)).not.toContain(courseLineStrings.learning);
+    expect(sidebarText(view.container)).not.toContain("D9");
     expect(topText()).not.toContain(courseLineStrings.learning);
     expect(lessonId(sidebarText(view.container))).toBe(lessonId(topText()));
   });
@@ -1259,7 +1268,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
       const view = render(<ShellWithSidebar {...wired.shellProps} />);
       await screen.findByRole("group", { name: courseLineStrings.label });
       await waitFor(() => expect(sidebarText(view.container)).toContain("D8"));
-      expect(sidebarText(view.container)).not.toContain(courseLineStrings.learning);
+      expect(sidebarText(view.container)).not.toContain("D9");
       expect(topText()).not.toContain(courseLineStrings.learning);
       expect(topText()).toContain("D8");
       expect(lessonId(sidebarText(view.container))).toBe("D8");
@@ -1301,7 +1310,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     window.localStorage.setItem("xuegen.canvas.current", "home-1");
     const view = render(<ShellWithSidebar {...wired.shellProps} />);
     const group = await screen.findByRole("group", { name: courseLineStrings.label });
-    expect(sidebarText(view.container)).not.toContain(navStrings.learningRow);
+    expect(sidebarText(view.container)).not.toContain("D9");
     await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.switchLesson }));
     const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
     await userEvent.click(within(menu).getByRole("button", { name: /D9/ }));
@@ -1311,8 +1320,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
         name: courseLineStrings.studyLesson,
       }),
     );
-    await waitFor(() => expect(sidebarText(view.container)).toContain(navStrings.learningRow));
-    expect(sidebarText(view.container)).toContain("D9");
+    await waitFor(() => expect(sidebarText(view.container)).toContain("D9"));
     expect(topText()).toContain(courseLineStrings.learning);
     expect(topText()).toContain("在写第 1 张");
     expect(wired.onOpenCourse).not.toHaveBeenCalled();
@@ -1423,9 +1431,9 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
     render(
       <ShellWithSidebar {...props({ tabs, panels, sessions, planbook: <DomainsPlanbook domains={domains} /> })} />,
     );
-    await screen.findByRole("button", { name: /甲科/ });
-    const learningRow = await screen.findByRole("button", { name: /乙科.*在学.*D9/ });
-    await userEvent.click(screen.getByRole("button", { name: /甲科/ }));
+    await screen.findByRole("button", { name: "甲科" });
+    const learningRow = await screen.findByTitle(/乙科.*D9/);
+    await userEvent.click(screen.getByRole("button", { name: "甲科" }));
     await waitFor(() =>
       expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "subject-a" })),
     );
@@ -1564,7 +1572,7 @@ describe("ShellWithSidebar 画布上的学习栏", () => {
     expect(sessionSlot.textContent).toContain("量词顺序");
     expect(screen.getByRole("tab", { name: "今日要点" })).toBeTruthy();
 
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(container.querySelector<HTMLButtonElement>('.bear-side-row[data-key="subject:discrete-math"] .bear-side-row-main')!);
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     const canvasSlot = container.querySelector<HTMLElement>(".bear-study-slot")!;
     await waitFor(() => expect(canvasSlot.querySelector(".bear-study[data-canvas-study]")).not.toBeNull());
