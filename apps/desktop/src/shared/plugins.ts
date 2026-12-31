@@ -65,7 +65,9 @@ export function canvasPluginOn(
 }
 
 export function allCanvasPluginsOff(): Record<CanvasPluginId, boolean> {
-  return { course: false, teach: false, ask: false, link: false, find: false };
+  const out: Partial<Record<CanvasPluginId, boolean>> = {};
+  for (const plugin of PLUGINS) out[plugin.id] = false;
+  return out as Record<CanvasPluginId, boolean>;
 }
 
 export function clearCanvasPlugins(

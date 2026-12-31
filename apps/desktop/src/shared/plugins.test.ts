@@ -84,6 +84,12 @@ describe("canvas plugins registry", () => {
     });
   });
 
+  it("allCanvasPluginsOff 的键和 PLUGINS 的 id 完全一致，值全是 false", () => {
+    const off = allCanvasPluginsOff();
+    expect(Object.keys(off)).toEqual(PLUGINS.map((plugin) => plugin.id));
+    for (const plugin of PLUGINS) expect(off[plugin.id]).toBe(false);
+  });
+
   it("clearCanvasPlugins 只把已知 id 且有选择的置 null", () => {
     expect(clearCanvasPlugins(undefined)).toEqual({});
     expect(clearCanvasPlugins({})).toEqual({});

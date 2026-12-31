@@ -523,6 +523,7 @@ describe("ShellWithSidebar 画布页", () => {
       xuegen: {
         ...doc.xuegen,
         learning: key,
+        plugins: { course: true },
         lessons: {
           [key]: {
             course: "math",

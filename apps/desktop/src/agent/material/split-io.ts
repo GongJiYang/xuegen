@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
+import { canvasPluginOn } from "../../shared/plugins.js";
 import { materialText } from "../../shared/material.js";
 import type { RunExecFile } from "../tools/run-script.js";
 import { patchCanvas, readCanvas } from "../canvas-store.js";
@@ -150,6 +151,7 @@ export function materialSplitDeps(
   return {
     read: async (canvasId, nodeId) => {
       const doc = readCanvas(vault, canvasId);
+      if (!canvasPluginOn(doc.xuegen.plugins, "teach")) throw new Error("这张画布关着讲课，没有拆");
       const node = doc.nodes.find((item) => item.id === nodeId);
       if (node === undefined) throw new Error("画布里没有这个节点");
       if (node.xuegen.kind !== "material") throw new Error("这个节点不是资料");

@@ -7,6 +7,7 @@ import {
   Trigger as DropdownMenuTrigger,
 } from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 
 export function CanvasMaterialEmpty({
   onFromComputer,
@@ -17,11 +18,16 @@ export function CanvasMaterialEmpty({
   onFromShelf: () => void;
   onPasteUrl: () => void;
 }): JSX.Element {
+  const teachOn = useCanvasPlugin("teach");
   return (
     <div className="bear-canvas-empty">
       <div className="bear-canvas-empty-box">
-        <h3 className="bear-canvas-empty-title">{canvasStrings.emptyTitle}</h3>
-        <p className="bear-canvas-empty-line">{canvasStrings.emptyLine}</p>
+        <h3 className="bear-canvas-empty-title">
+          {teachOn ? canvasStrings.emptyTitle : canvasStrings.emptyPlainTitle}
+        </h3>
+        <p className="bear-canvas-empty-line">
+          {teachOn ? canvasStrings.emptyLine : canvasStrings.emptyPlainLine}
+        </p>
         <div className="bear-canvas-empty-actions">
           <button type="button" className="bear-btn bear-btn-secondary" onClick={onFromComputer}>
             {canvasStrings.fromComputer}
@@ -33,7 +39,7 @@ export function CanvasMaterialEmpty({
             {canvasStrings.pasteUrl}
           </button>
         </div>
-        <p className="bear-canvas-empty-hint">{canvasStrings.emptyDoubleClick}</p>
+        {teachOn && <p className="bear-canvas-empty-hint">{canvasStrings.emptyDoubleClick}</p>}
       </div>
     </div>
   );

@@ -138,10 +138,12 @@ function MaterialNodeView({
         {material.status === "needs-model" && (
           <div className="bear-mat-model">
             <p className="bear-mat-note">{canvasStrings.materialNoOutline}</p>
-            <button type="button" className="bear-btn bear-btn-secondary" disabled={splitting} onClick={split}>
-              {splitting ? canvasStrings.materialSplitting : canvasStrings.materialSplit}
-            </button>
-            {splitError !== null && splitError !== "" && (
+            {teachOn && (
+              <button type="button" className="bear-btn bear-btn-secondary" disabled={splitting} onClick={split}>
+                {splitting ? canvasStrings.materialSplitting : canvasStrings.materialSplit}
+              </button>
+            )}
+            {teachOn && splitError !== null && splitError !== "" && (
               <p className="bear-mat-error" role="status">
                 {splitError}
               </p>
