@@ -5450,7 +5450,7 @@ describe("CanvasPage 画布插件", () => {
     const off = { teach: false, ask: false, link: false, find: false };
     docs.set("empty", withPlugins(makeDoc("", []), off));
     const empty = renderPage("empty");
-    await screen.findByText(canvasStrings.emptyTitle);
+    await screen.findByText(canvasStrings.emptyPlainTitle);
     expect(empty.container.querySelector(".bear-canvas-ask")).toBeNull();
     expect(screen.getByRole("button", { name: pluginsStrings.button })).toBeTruthy();
     expect(screen.getByRole("button", { name: canvasStrings.addMaterialMenu })).toBeTruthy();

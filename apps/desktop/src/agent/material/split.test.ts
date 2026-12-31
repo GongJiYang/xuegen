@@ -14,7 +14,8 @@ import {
   type MaterialSplitDeps,
   type SplitMaterial,
 } from "./split.js";
-import { readMaterialText, saveMaterialSplit } from "./split-io.js";
+import { materialSplitDeps, readMaterialText, saveMaterialSplit } from "./split-io.js";
+import type { AgentSession } from "@earendil-works/pi-coding-agent";
 
 const request: MaterialSplitRequest = {
   type: "material-split",
@@ -281,6 +282,75 @@ describe("split-io", () => {
       sections: [],
     });
     expect(result).toMatchObject({ format: "md", unit: "line", total: 3, text: "# T\nline2\nline3" });
+  });
+
+  function materialCanvas(vault: string, plugins?: Record<string, boolean>): string {
+    const created = createCanvas(
+      vault,
+      { title: "C", subject: null, today: "2026-12-22", now: "2026-12-22T00:00:00.000Z" },
+      join(vault, "..", "home"),
+    );
+    patchCanvas(
+      vault,
+      created.id,
+      {
+        addNodes: [
+          {
+            id: "n1",
+            type: "text",
+            x: 0,
+            y: 0,
+            width: 320,
+            height: 300,
+            text: "# Book",
+            xuegen: {
+              kind: "material",
+              format: "md",
+              title: "Book",
+              file: "raw/articles/a.md",
+              status: "needs-model",
+              sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 3 }],
+            },
+          },
+        ],
+        ...(plugins === undefined ? {} : { plugins }),
+      },
+      "2026-12-22T00:00:00.000Z",
+    );
+    return created.id;
+  }
+
+  it("materialSplitDeps read refuses when teach is off without reading material or calling complete", async () => {
+    const vault = tempVault();
+    const file = join(vault, "raw", "articles", "a.md");
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, "# T\nline2\nline3", "utf8");
+    const canvasId = materialCanvas(vault, { teach: false });
+    const exec = vi.fn<RunExecFile>();
+    const complete = vi.fn().mockResolvedValue("{}");
+    const deps = materialSplitDeps({} as AgentSession, vault, { exec, complete });
+    await expect(deps.read(canvasId, "n1")).rejects.toThrow("这张画布关着讲课，没有拆");
+    expect(exec).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("materialSplitDeps read still reads when teach is on or plugins were never written", async () => {
+    const vault = tempVault();
+    const file = join(vault, "raw", "articles", "a.md");
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, "# T\nline2\nline3", "utf8");
+    for (const plugins of [{ teach: true }, undefined]) {
+      const canvasId = materialCanvas(vault, plugins);
+      const complete = vi.fn().mockResolvedValue("{}");
+      const deps = materialSplitDeps({} as AgentSession, vault, { complete });
+      await expect(deps.read(canvasId, "n1")).resolves.toMatchObject({
+        title: "Book",
+        format: "md",
+        total: 3,
+        text: "# T\nline2\nline3",
+      });
+      expect(complete).not.toHaveBeenCalled();
+    }
   });
 
   it("patches only sections, text, status and splitBy, preserving moved position and size", () => {

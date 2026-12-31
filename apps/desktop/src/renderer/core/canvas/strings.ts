@@ -17,6 +17,8 @@ export const canvasStrings = {
   emptyTitle: "想学什么，放进来",
   emptyLine: "书、论文、网页都行；把文件拖到这里",
   emptyDoubleClick: "也可以双击空白处，先写一条笔记",
+  emptyPlainTitle: "双击空白处，写第一张卡",
+  emptyPlainLine: "也可以把文件拖进来",
   fromComputer: "从电脑选",
   fromShelf: "从学房选",
   pasteUrl: "贴网址",

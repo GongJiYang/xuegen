@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import type { FoldCardInfo } from "../../core/canvas/fold-view.js";
 import { useFinishState } from "../../core/canvas/finish-core.js";
 import { useFoldRecord } from "../../core/canvas/use-fold-record.js";
@@ -44,6 +45,7 @@ function CanvasFoldNodeView({
   onMakeCards,
   agentReady,
 }: CanvasFoldNodeProps): JSX.Element {
+  const courseOn = useCanvasPlugin("course");
   const finish = useFinishState(canvasId, info.lessonKey);
   const record = useFoldRecord({
     slug: info.slug,
@@ -83,6 +85,7 @@ function CanvasFoldNodeView({
   const failed = finish.phase === "failed";
   const readFailed = !missing && !failed && record.state === "error";
   const feedbackReady =
+    courseOn &&
     !viewOnly &&
     !far &&
     !missing &&
@@ -109,6 +112,7 @@ function CanvasFoldNodeView({
     onMakeCards(info.slug, info.cardsPrompt);
   };
   const canMakeCards =
+    courseOn &&
     !far &&
     !viewOnly &&
     written &&
@@ -137,16 +141,18 @@ function CanvasFoldNodeView({
             <p className="bear-fold-state">
               {canvasStrings.foldWriteFailed(finish.error ?? "")}
             </p>
-            <button
-              type="button"
-              className="bear-btn bear-btn-secondary bear-fold-retry"
-              onClick={(event) => {
-                event.stopPropagation();
-                retryFinish();
-              }}
-            >
-              {canvasStrings.foldRetry}
-            </button>
+            {courseOn && (
+              <button
+                type="button"
+                className="bear-btn bear-btn-secondary bear-fold-retry"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  retryFinish();
+                }}
+              >
+                {canvasStrings.foldRetry}
+              </button>
+            )}
           </div>
         )}
         {!far && !missing && readFailed && (

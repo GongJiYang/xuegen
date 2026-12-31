@@ -4,6 +4,7 @@ import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { MaterialSection } from "@shared/material.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { scrollOwner } from "../../core/lesson-canvas/wheel-owner.js";
+import { CanvasPluginsProvider } from "../../core/canvas/plugins-context.js";
 import { MaterialNode, materialNodePropsEqual } from "./material-node.js";
 
 afterEach(cleanup);
@@ -144,6 +145,44 @@ describe("MaterialNode", () => {
     expect(pdf.container.textContent).toContain("共 40 页");
     expect(pdf.container.textContent).not.toContain("1 节");
     expect(pdf.container.querySelector(".bear-mat-list")).toBeNull();
+  });
+
+  it("讲课关时 needs-model 不出让学根拆，保留没有自带目录和打开原文", () => {
+    const onOpen = vi.fn();
+    const onSplit = vi.fn(async () => ({ ok: true as const }));
+    render(
+      <CanvasPluginsProvider plugins={{ teach: false }}>
+        <MaterialNode
+          node={materialNode({ status: "needs-model" })}
+          selected={false}
+          color={null}
+          onOpen={onOpen}
+          onSplit={onSplit}
+        />
+      </CanvasPluginsProvider>,
+    );
+    expect(screen.getByText(canvasStrings.materialNoOutline)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: canvasStrings.materialSplit })).toBeNull();
+    expect(screen.getByRole("button", { name: canvasStrings.materialOpenOriginal })).toBeTruthy();
+    expect(onSplit).not.toHaveBeenCalled();
+  });
+
+  it("讲课开时 needs-model 的让学根拆照常发请求", () => {
+    const onSplit = vi.fn(async () => ({ ok: true as const }));
+    render(
+      <CanvasPluginsProvider plugins={{ teach: true }}>
+        <MaterialNode
+          node={materialNode({ status: "needs-model" })}
+          selected={false}
+          color={null}
+          onOpen={vi.fn()}
+          onSplit={onSplit}
+        />
+      </CanvasPluginsProvider>,
+    );
+    const button = screen.getByRole("button", { name: canvasStrings.materialSplit });
+    fireEvent.click(button);
+    expect(onSplit).toHaveBeenCalledWith("m1");
   });
 
   it("needs-model does not write 1 节", () => {

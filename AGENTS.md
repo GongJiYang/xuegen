@@ -39,3 +39,4 @@
 | 代码不写注释，逻辑写进 PR 伪代码 | `scripts/lint-comments.mjs`（桌面端 `npm run lint` 里跑，只查新写和改动的行）+ PR 模板 `.github/pull_request_template.md` 的伪代码 | 12-10 用户定：由用户对着伪代码核验、亲自合并 |
 | 点了发异步的按钮要防连点 | 只有文字（`use-course-sessions` 的 `opening` 锁是样例） | 开课连点、书房 done 连点、阅读队列连点 |
 | 技能里让 AI 直接写的库内目录，守卫和沙盒清单都要有 | `guard/skill-writes.test.ts` | 12-30 草稿目录漏了，课程草稿卡出不来 |
+| 画布插件全关时只剩基础功能；新功能要么写进基础清单，要么登记进 `shared/plugins.ts` 能关 | `skins/bear/canvas-base.test.tsx` | 12-31 用户定：关掉插件后就是一个完整能用的画布（#700） |
