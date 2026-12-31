@@ -80,12 +80,12 @@ function day(date = TODAY): CycleDay {
 const OVERVIEW: CycleOverview = { date: TODAY, route: null, cycle: null, courses: [] };
 const SUBJECTS: SubjectsOverview = { date: TODAY, cycle: null, subjects: [] };
 
-function mockClient(studied: StudiedSpan[] = []): void {
+function mockClient(studied: StudiedSpan[] = [], cycleMonth: CycleMonth = CYCLE_NOV): void {
   clientMock.data.mockImplementation((request: { kind: string; month?: string; date?: string }) => {
     const ok = (data: unknown) => Promise.resolve({ ok: true, data });
     switch (request.kind) {
       case "cycle.month":
-        return ok(request.month === "2026-11" ? CYCLE_NOV : emptyCycle(request.month ?? ""));
+        return ok(request.month === "2026-11" ? cycleMonth : emptyCycle(request.month ?? ""));
       case "calendar.month":
         return ok({ month: request.month, days: {} });
       case "cycle.day":
@@ -242,9 +242,10 @@ describe("useControlPlanbook 组装", () => {
     expect(hook.current().panelProps.week).not.toBeNull();
     expect(hook.current().panelProps.week?.start).toBe("2026-11-06");
     expect(hook.current().panelProps.month).toBeNull();
+    expect(hook.current().panelProps.dayNote).toBe(strings.planbook.otherDayNote);
   });
 
-  it("没有周期时今天块和计划本的说明写今天没有安排", async () => {
+  it("没有周期时今天块按当天有没有事项写提示", async () => {
     const base = input();
     const noCycleDay: CycleDay = {
       ...day(),
@@ -260,6 +261,21 @@ describe("useControlPlanbook 组装", () => {
     await settle();
     expect(hook.current().panelProps.dayNote).toBe(boardStrings.planbook.todayEmptyNote);
     expect(hook.current().props.dayNote).toBe(strings.planbook.otherDayNote);
+
+    act(() => hook.current().panelProps.onOpenDay("2026-11-09"));
+    await settle();
+    expect(hook.current().panelProps.dayNote).toBe(strings.planbook.otherDayNote);
+    act(() => hook.current().panelProps.onBackToToday());
+    await settle();
+
+    clientMock.data.mockReset();
+    mockClient([], {
+      ...CYCLE_NOV,
+      lessons: { [TODAY]: [{ course: "discrete-math", id: "D3", content: "Ch2 有效论证" }] },
+    });
+    const withItems = render({ ...base, cycle: { ...base.cycle, today: resource(noCycleDay) } });
+    await settle();
+    expect(withItems.current().panelProps.dayNote).toBe(boardStrings.planbook.todayItemsNote);
   });
 
   it("panelProps 带上每日必做的状态与写入口", async () => {

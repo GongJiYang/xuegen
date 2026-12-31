@@ -100,14 +100,14 @@ export function useControlSession(
   setActiveCourse: (slug: string | null) => void,
   requestFocus: () => void,
   ready: boolean,
-  settingsLoading = false,
+  loading = false,
   handoff: () => Promise<string | null> = async () => null,
 ): ControlSession {
   const isControl = isControlSession(settings, controller.sessionFile);
   const opening = useRef(false);
 
   const openControl = useCallback(() => {
-    if (settingsLoading) return;
+    if (loading) return;
     const remembered = currentControlFile(settings);
     const stale = isStaleControl(remembered, Date.now(), new Date().getTimezoneOffset());
     const known = stale ? null : remembered;
@@ -134,11 +134,11 @@ export function useControlSession(
           opening.current = false;
         });
     });
-  }, [controller, isControl, requestFocus, setActiveCourse, settings, settingsLoading, update, handoff]);
+  }, [controller, isControl, requestFocus, setActiveCourse, settings, loading, update, handoff]);
 
   const sendInControl = useCallback(
     (text: string) => {
-      if (settingsLoading || controller.disabled) return;
+      if (loading || controller.disabled) return;
       const send = (): void => controller.sendCommand(text);
       const remembered = currentControlFile(settings);
       const stale = isStaleControl(remembered, Date.now(), new Date().getTimezoneOffset());
@@ -160,7 +160,7 @@ export function useControlSession(
         });
       });
     },
-    [controller, isControl, setActiveCourse, settings, settingsLoading, update, handoff],
+    [controller, isControl, setActiveCourse, settings, loading, update, handoff],
   );
 
   const askBrief = useCallback(() => {
@@ -169,10 +169,10 @@ export function useControlSession(
 
   const autoOpened = useRef(false);
   useEffect(() => {
-    if (autoOpened.current || !ready || settingsLoading || controller.streaming) return;
+    if (autoOpened.current || !ready || loading || controller.streaming) return;
     autoOpened.current = true;
     void Promise.resolve().then(openControl);
-  }, [ready, settingsLoading, controller.streaming, openControl]);
+  }, [ready, loading, controller.streaming, openControl]);
 
   return { isControl, openControl, askBrief, sendInControl };
 }

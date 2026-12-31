@@ -112,6 +112,57 @@ function emit(event: AgentToHostMessage): void {
   });
 }
 
+interface DataRequest {
+  kind: string;
+  date?: string;
+  month?: string;
+}
+
+function cycleDay(date: string, cycle: string | null): unknown {
+  return {
+    date,
+    weekday: "周二",
+    cycle,
+    week: cycle === null ? null : 1,
+    type: cycle === null ? null : "深度",
+    subject: null,
+    course: null,
+    aux: null,
+    auxCourse: null,
+    auxBook: null,
+    names: {},
+    subjects: {},
+    roles: {},
+    lessons: [],
+    overdue: [],
+  };
+}
+
+function baseData(request: DataRequest): Promise<unknown> {
+  if (request.kind === "cycle.day") {
+    const date = request.date ?? todayKey();
+    return Promise.resolve({ ok: true, data: cycleDay(date, "C1") });
+  }
+  if (request.kind === "cycle.month") {
+    return Promise.resolve({
+      ok: true,
+      data: {
+        month: request.month ?? "",
+        days: {},
+        lessons: {},
+        names: {},
+        subjects: {},
+        roles: {},
+        cycles: [],
+        recovery: [],
+      },
+    });
+  }
+  if (request.kind === "sessions.exists") return Promise.resolve({ ok: true, data: false });
+  if (request.kind === "sessions.list") return Promise.resolve({ ok: true, data: [] });
+  return Promise.resolve({ ok: false, code: "unknown", error: "测试里没有这项数据" });
+}
+
 beforeEach(() => {
   listeners = [];
   clientMock.data.mockReset();
@@ -128,49 +179,7 @@ beforeEach(() => {
       listeners = listeners.filter((listener) => listener !== next);
     };
   });
-  clientMock.data.mockImplementation((request: { kind: string; date?: string; month?: string }) => {
-    if (request.kind === "cycle.day") {
-      const date = request.date ?? todayKey();
-      return Promise.resolve({
-        ok: true,
-        data: {
-          date,
-          weekday: "周二",
-          cycle: "C1",
-          week: 1,
-          type: "深度",
-          subject: null,
-          course: null,
-          aux: null,
-          auxCourse: null,
-          auxBook: null,
-          names: {},
-          subjects: {},
-          roles: {},
-          lessons: [],
-          overdue: [],
-        },
-      });
-    }
-    if (request.kind === "cycle.month") {
-      return Promise.resolve({
-        ok: true,
-        data: {
-          month: request.month ?? "",
-          days: {},
-          lessons: {},
-          names: {},
-          subjects: {},
-          roles: {},
-          cycles: [],
-          recovery: [],
-        },
-      });
-    }
-    if (request.kind === "sessions.exists") return Promise.resolve({ ok: true, data: false });
-    if (request.kind === "sessions.list") return Promise.resolve({ ok: true, data: [] });
-    return Promise.resolve({ ok: false, code: "unknown", error: "测试里没有这项数据" });
-  });
+  clientMock.data.mockImplementation(baseData);
 });
 
 afterEach(() => {
@@ -228,6 +237,62 @@ describe("App 接线：第一次 ready 就落在总控，不等模型", () => {
     emit({ type: "state", state: stateWith(opened, "S1") });
     await act(async () => {
       await Promise.resolve();
+    });
+    expect(openSessionCalls()).toHaveLength(1);
+  });
+
+  it("周期数据还在读时不自动开总控，读完只开一次", async () => {
+    let resolveDay: (result: unknown) => void = () => undefined;
+    let asked = false;
+    clientMock.data.mockImplementation((request: DataRequest) => {
+      if (request.kind === "cycle.day" && request.date === todayKey()) {
+        asked = true;
+        return new Promise((resolve) => {
+          resolveDay = resolve;
+        });
+      }
+      return baseData(request);
+    });
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    emit({ type: "ready", state: stateWith(null, "S0"), models: { models: [MODEL] } });
+    await waitFor(() => expect(asked).toBe(true));
+    await act(async () => {
+      for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    });
+    expect(openSessionCalls()).toHaveLength(0);
+
+    await act(async () => {
+      resolveDay({ ok: true, data: cycleDay(todayKey(), "C1") });
+    });
+    await waitFor(() => expect(openSessionCalls()).toHaveLength(1));
+    await act(async () => {
+      for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    });
+    expect(openSessionCalls()).toHaveLength(1);
+  });
+
+  const readyCases: [string, () => Promise<unknown>][] = [
+    ["有周期", () => Promise.resolve({ ok: true, data: cycleDay(todayKey(), "C1") })],
+    ["没有周期", () => Promise.resolve({ ok: true, data: cycleDay(todayKey(), null) })],
+    ["读失败", () => Promise.resolve({ ok: false, code: "script-failed", error: "读不到今天" })],
+  ];
+
+  it.each(readyCases)("%s：周期读完只自动开一次总控", async (_name, dayResult) => {
+    clientMock.data.mockImplementation((request: DataRequest) => {
+      if (request.kind === "cycle.day") return dayResult();
+      return baseData(request);
+    });
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    emit({ type: "ready", state: stateWith(null, "S0"), models: { models: [MODEL] } });
+    await waitFor(() => expect(openSessionCalls()).toHaveLength(1));
+    await act(async () => {
+      for (let index = 0; index < 6; index += 1) await Promise.resolve();
     });
     expect(openSessionCalls()).toHaveLength(1);
   });

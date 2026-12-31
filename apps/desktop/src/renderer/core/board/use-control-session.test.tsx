@@ -106,18 +106,18 @@ function Harness({
   controller,
   settings = DEFAULT_DESKTOP_SETTINGS,
   ready,
-  settingsLoading = false,
+  loading = false,
   update = vi.fn(),
   handoff = async () => null,
 }: {
   controller: ChatController;
   settings?: DesktopSettings;
   ready: boolean;
-  settingsLoading?: boolean;
+  loading?: boolean;
   update?: (patch: SettingsPatch) => void;
   handoff?: () => Promise<string | null>;
 }) {
-  const control = useControlSession(controller, settings, update, vi.fn(), vi.fn(), ready, settingsLoading, handoff);
+  const control = useControlSession(controller, settings, update, vi.fn(), vi.fn(), ready, loading, handoff);
   useEffect(() => {
     captured = control;
   });
@@ -180,6 +180,17 @@ describe("useControlSession", () => {
     expect(captured?.isControl).toBe(false);
   });
 
+  it("加载中时 isControl 仍只看设置", () => {
+    const today = `${new Date().toISOString().replace(/[:.]/g, "-")}_x.jsonl`;
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { [CONTROL_KEY]: today },
+    };
+    const controller = fakeController({ sessionFile: today });
+    render(<Harness controller={controller} settings={settings} ready={false} loading />);
+    expect(captured?.isControl).toBe(true);
+  });
+
   it("没有周期、设置里没有总控会话：就绪后自动开一个，写成 control 键", async () => {
     const controller = fakeController({
       openSession: vi.fn((file: string | null) => Promise.resolve(file ?? "/sessions/new.jsonl")),
@@ -209,7 +220,7 @@ describe("useControlSession", () => {
     const controller = fakeController();
     const update = vi.fn();
     const { rerender } = render(
-      <Harness controller={controller} settings={settings} ready settingsLoading update={update} />,
+      <Harness controller={controller} settings={settings} ready loading update={update} />,
     );
     await act(async () => {});
     expect(controller.openSession).not.toHaveBeenCalled();
@@ -221,14 +232,14 @@ describe("useControlSession", () => {
     expect(controller.sendCommand).not.toHaveBeenCalled();
 
     rerender(
-      <Harness controller={controller} settings={settings} ready settingsLoading={false} update={update} />,
+      <Harness controller={controller} settings={settings} ready loading={false} update={update} />,
     );
     await waitFor(() => expect(controller.openSession).toHaveBeenCalledTimes(1));
     expect(controller.openSession).toHaveBeenCalledWith(today, { kind: "control" });
     expect(update).not.toHaveBeenCalled();
 
     rerender(
-      <Harness controller={controller} settings={settings} ready settingsLoading={false} update={update} />,
+      <Harness controller={controller} settings={settings} ready loading={false} update={update} />,
     );
     await act(async () => {});
     expect(controller.openSession).toHaveBeenCalledTimes(1);
@@ -303,7 +314,6 @@ describe("useControlSession — sendInControl", () => {
       <Harness
         controller={controller}
         settings={settings}
-       
         ready={false}
         handoff={handoff}
       />,
@@ -377,7 +387,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-       
         ready={false}
         update={update}
         handoff={handoff}
@@ -440,7 +449,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-       
         ready={false}
         handoff={handoff}
       />,
@@ -482,7 +490,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-       
         ready={false}
         handoff={handoff}
       />,
@@ -704,7 +711,6 @@ describe("useControlSession — 每天一个总控会话", () => {
       <Harness
         controller={controller}
         settings={settings}
-       
         ready={false}
         update={update}
         handoff={handoff}

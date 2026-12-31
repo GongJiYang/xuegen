@@ -25,14 +25,13 @@ import { usePlanChanges } from "./use-plan-changes.js";
 import { useNextCycle } from "./use-next-cycle.js";
 import type { ControlFeedView, PlanChangesView } from "../../skins/contract.js";
 import { strings } from "../strings.js";
-import { boardStrings } from "./strings.js";
 import { useState } from "react";
 import { digestTodayPrompt } from "./control-prompts.js";
 import { openAccompany } from "./accompany.js";
 import { todayKey } from "../today.js";
 import { bookShorts, tomorrowLine } from "./cycle-today.js";
 import { useControlPlan } from "./use-control-plan.js";
-import { planbookProps } from "./planbook-props.js";
+import { dayNoteOf, planbookProps } from "./planbook-props.js";
 import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
 import { useHistory } from "../history/use-history.js";
@@ -250,10 +249,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     routine: panel.routine,
     onRoutineEdit: routine.edit,
     day: panel.day,
-    dayNote:
-      shownDay === null && !hasCycle
-        ? boardStrings.planbook.todayEmptyNote
-        : strings.planbook.otherDayNote,
+    dayNote: dayNoteOf(panel.day, today, hasCycle),
     // The right block pages with the plan (‹ 今天 ›); until a paged week loads,
     // this week from the panel stands in.
     week: props.week ?? panel.week,

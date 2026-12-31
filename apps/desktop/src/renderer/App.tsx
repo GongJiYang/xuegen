@@ -143,7 +143,7 @@ export function App() {
   const agentReady = controller.agentStatus === "ready" && !controller.disabled;
   const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, setActiveCourse,
-    () => setFocusRequest((value) => value + 1), controller.agentStatus === "ready", settingsLoading, handoff.handoff);
+    () => setFocusRequest((value) => value + 1), controller.agentStatus === "ready", settingsLoading || cycle.today.state.status === "loading", handoff.handoff);
   const studyCourse = (slug: string, lesson?: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course, lesson); };
   const [focusMode, setFocusMode] = useState(false);
   const stopFocus = useCallback(() => setFocusMode(false), []);
