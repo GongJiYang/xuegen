@@ -96,6 +96,7 @@ export function ControlPanel(props: ControlPanelProps) {
   const section = useContext(NavSectionContext);
   const createSubject = useContext(CreateSubjectContext);
   const noSubjects = props.domains !== undefined && props.domains !== null && props.domains.length === 0;
+  const startShown = noSubjects && props.shownToday && showBlock(section, "today");
   const sink = useContext(TilesSinkContext);
   useEffect(() => {
     sink?.(props.tiles);
@@ -171,7 +172,8 @@ export function ControlPanel(props: ControlPanelProps) {
           <RoutinePage routine={props.routine ?? null} onEdit={props.onRoutineEdit} />
         </Block>
       )}
-      {showBlock(section, "today") && (
+      {startShown && <StartSubjectCard createSubject={createSubject} />}
+      {showBlock(section, "today") && !(startShown && props.todayCard === null) && (
         <Block
         id="bear-cp-today"
         title={strings.panel.blockToday}
@@ -214,17 +216,7 @@ export function ControlPanel(props: ControlPanelProps) {
                 week={null}
                 month={null}
                 todayCard={
-                  noSubjects && props.shownToday ? (
-                    <>
-                      <StartSubjectCard createSubject={createSubject} />
-                      {props.todayCard !== null && (
-                        <>
-                          {props.todayCard}
-                          <StudiedRow entries={props.studied} />
-                        </>
-                      )}
-                    </>
-                  ) : props.todayCard !== null ? (
+                  props.todayCard !== null ? (
                     <>
                       {props.todayCard}
                       <StudiedRow entries={props.studied} />

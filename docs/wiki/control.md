@@ -23,7 +23,7 @@ order: 20
 
 ## 从一个科目开始（还没有科目时）
 
-**在哪、怎么用**：「今天」块里，科目列表读完而且一门都没有时出现这张卡（`boardStrings.startSubject`）：标题「从一个科目开始」，下面「写上想学什么，建好就打开它的画布，把书放进去就能学。」，输入框提示「科目名，比如 操作系统」，按钮「新建科目」。侧栏「科目」旁的「＋」做同一件事，共用 `core/nav/use-create-subject.ts` 的 `useCreateSubject`。
+**在哪、怎么用**：总控里，科目列表读完而且一门都没有时单独放这张卡，不套在「今天」里（`boardStrings.startSubject`）；这时今天没有卡就不画「今天」，有今日卡就放在它下面：标题「从一个科目开始」，下面「写上想学什么，建好就打开它的画布，把书放进去就能学。」，输入框提示「科目名，比如 操作系统」，按钮「新建科目」。侧栏「科目」旁的「＋」做同一件事，共用 `core/nav/use-create-subject.ts` 的 `useCreateSubject`。
 
 **会发生什么**：回车或点「新建科目」发 `subject.create { title }`，主进程调 `skills/cycle-plan/subjects.mjs create`：名字去掉首尾空白、换行和连续空白收成一个空格，写 `wiki/subjects/<id>.md`（frontmatter 只有 `route: 路线外` 和 `related: []`，正文 `# <名字>`、`## Materials`、`## Courses`），登记 `wiki/index.md`（放在最后一条 `- [[subjects/` 后面，没有就放在 `## 科目` 标题下，两样都没有就不登记），库是 jj 仓库时提交「新建科目 <名字>」。建好（或已有同名科目）就打开这一科的画布，把书放进去就能学。科目列表重新读出来后卡自动消失。
 

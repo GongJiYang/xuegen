@@ -395,7 +395,7 @@ describe("Bear 总控面板布局", () => {
     };
   }
 
-  it("没有科目时今天块出现「从一个科目开始」，读取中或有科目时不出现", () => {
+  it("没有科目时单独放「从一个科目开始」，不套在「今天」里；读取中或有科目时照旧放「今天」", () => {
     const shown = render(
       <CreateSubjectContext.Provider value={createApi()}>
         <ControlPanel {...props({ domains: [] })} />
@@ -404,6 +404,7 @@ describe("Bear 总控面板布局", () => {
     expect(shown.container.textContent).toContain(boardStrings.startSubject.title);
     expect(shown.container.textContent).toContain(boardStrings.startSubject.body);
     expect(shown.container.querySelector(".bear-start")).not.toBeNull();
+    expect(shown.container.querySelector("#bear-cp-today")).toBeNull();
     cleanup();
     const loading = render(
       <CreateSubjectContext.Provider value={createApi()}>
@@ -411,6 +412,7 @@ describe("Bear 总控面板布局", () => {
       </CreateSubjectContext.Provider>,
     );
     expect(loading.container.querySelector(".bear-start")).toBeNull();
+    expect(loading.container.querySelector("#bear-cp-today")).not.toBeNull();
     cleanup();
     const withSubjects = render(
       <CreateSubjectContext.Provider value={createApi()}>
@@ -418,6 +420,7 @@ describe("Bear 总控面板布局", () => {
       </CreateSubjectContext.Provider>,
     );
     expect(withSubjects.container.querySelector(".bear-start")).toBeNull();
+    expect(withSubjects.container.querySelector("#bear-cp-today")).not.toBeNull();
   });
 
   it("科目名空着点「新建科目」写「先写一个科目名」，不发请求；回车和按钮一样", async () => {
@@ -446,6 +449,8 @@ describe("Bear 总控面板布局", () => {
     const start = container.querySelector(".bear-start");
     const todayCard = container.querySelector(".bear-cp-card-under-test");
     if (start === null || todayCard === null) throw new Error("missing start card or today card");
+    expect(start.closest("#bear-cp-today")).toBeNull();
+    expect(todayCard.closest("#bear-cp-today")).not.toBeNull();
     expect(start.compareDocumentPosition(todayCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
