@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from "react";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { boardStrings } from "../../core/board/strings.js";
 
 export function SidebarSubjectInput({
   createSubject,
@@ -24,7 +25,7 @@ export function SidebarSubjectInput({
     }
     setFailed(true);
   };
-  const reason = failed ? (createSubject?.error ?? "不知道原因") : null;
+  const reason = failed ? (createSubject?.error ?? boardStrings.startSubject.unknown) : null;
   return (
     <div className="bear-side-subject-input">
       <input
@@ -33,7 +34,7 @@ export function SidebarSubjectInput({
         aria-label={navStrings.folderNamePlaceholder}
         value={draft}
         autoFocus
-        disabled={createSubject?.busy ?? false}
+        readOnly={createSubject?.busy ?? false}
         onChange={(event) => {
           setDraft(event.target.value);
           setFailed(false);
@@ -50,10 +51,17 @@ export function SidebarSubjectInput({
             onDone();
           }
         }}
+        onBlur={() => {
+          if (draft.trim() === "") {
+            setFailed(false);
+            createSubject?.clearError();
+            onDone();
+          }
+        }}
       />
       {reason !== null && (
         <p className="bear-side-folder-error" role="alert">
-          没建成：{reason}
+          {boardStrings.startSubject.failed(reason)}
         </p>
       )}
     </div>

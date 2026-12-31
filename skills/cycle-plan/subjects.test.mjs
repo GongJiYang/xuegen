@@ -320,9 +320,9 @@ test("create：空名、超长名、坏字符报错且不写文件", async () =>
     assert.match(empty.stderr, /不能为空/);
     const long = await createFail(vault, "长".repeat(61));
     assert.match(long.stderr, /60/);
-    for (const bad of ["C[[1]]", "A|B", "C#入门", '他说"你好"', "O'Reilly"]) {
+    for (const bad of ["C[[1]]", "A|B", "C[1]", "C]1"]) {
       const failure = await createFail(vault, bad);
-      assert.match(failure.stderr, /科目名/);
+      assert.match(failure.stderr, /科目名里不能有 \[、\] 或 \|/);
     }
     assert.equal(existsSync(join(vault, "wiki", "subjects")), false);
     assert.equal(await readFile(join(vault, "wiki", "index.md"), "utf8"), indexText);
@@ -374,6 +374,48 @@ test("create：jj 仓库里提交新建科目，只提交本次文件；不是 j
     assert.match(log, /新建科目 操作系统/);
   } finally {
     await rm(conf, { recursive: true, force: true });
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("create：# 和引号都允许，页面、索引和 domain 读回来一字不差；--title 后以 - 开头的名字当值", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subjects-quotes-"));
+  try {
+    await mkdir(join(vault, "wiki"), { recursive: true });
+    await writeFile(join(vault, "wiki", "index.md"), "# 索引\n\n## 科目\n");
+    const names = ["C#", "C++", "O'Reilly", '"新"概念', "--help"];
+    const ids = [];
+    for (const name of names) {
+      const out = await createCli(vault, name, ["--today", "2026-12-30"]);
+      assert.equal(out.created, true);
+      assert.equal(out.title, name);
+      ids.push(out.id);
+      const page = await readFile(join(vault, "wiki", "subjects", `${out.id}.md`), "utf8");
+      assert.equal(page.split("\n")[5], `# ${name}`);
+      assert.equal(parseSubject(page, out.id).title, name);
+    }
+    assert.deepEqual(ids, [
+      "subject-20261230-1",
+      "subject-20261230-2",
+      "subject-20261230-3",
+      "subject-20261230-4",
+      "subject-20261230-5",
+    ]);
+    const index = await readFile(join(vault, "wiki", "index.md"), "utf8");
+    for (const [index0, name] of names.entries()) {
+      assert.ok(index.includes(`- [[subjects/${ids[index0]}]] - ${name}\n`));
+    }
+    const rows = JSON.parse((await run("node", [DOMAIN, "subjects", vault, "--json"])).stdout);
+    for (const name of names) {
+      assert.ok(rows.some((row) => row.title === name), `domain subjects missing ${name}`);
+    }
+    for (const [index0, name] of names.entries()) {
+      const outline = JSON.parse(
+        (await run("node", [DOMAIN, "outline", vault, ids[index0], "--today", "2026-12-30", "--json"])).stdout,
+      );
+      assert.equal(outline.subject.title, name);
+    }
+  } finally {
     await rm(vault, { recursive: true, force: true });
   }
 });

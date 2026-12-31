@@ -55,8 +55,12 @@ describe("useCreateSubject", () => {
     expect(open).toHaveBeenCalledWith("operating-systems");
   });
 
-  it("失败给出原因、不打开画布，能再试", async () => {
-    clientMock.data.mockResolvedValueOnce({ ok: false, code: "script-failed", error: "脚本失败：坏了" });
+  it("失败给出大白话原因、不打开画布，能再试", async () => {
+    clientMock.data.mockResolvedValueOnce({
+      ok: false,
+      code: "script-failed",
+      error: "脚本 cycle-plan/subjects.mjs 执行失败：subjects: 科目名里不能有 [、] 或 |",
+    });
     clientMock.data.mockResolvedValueOnce({
       ok: true,
       data: { ok: true, id: "subject-20261230-1", title: "操作系统", created: true },
@@ -66,7 +70,7 @@ describe("useCreateSubject", () => {
     await act(async () => {
       expect(await result.current.create("操作系统")).toBe(false);
     });
-    expect(result.current.error).toBe("脚本失败：坏了");
+    expect(result.current.error).toBe("科目名里不能有 [、] 或 |");
     expect(open).not.toHaveBeenCalled();
     expect(result.current.busy).toBe(false);
     await act(async () => {

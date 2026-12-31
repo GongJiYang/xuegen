@@ -150,7 +150,7 @@ export async function listSubjects(vault, date) {
 }
 
 const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
-const BAD_TITLE_RE = /[\[\]|#"'\u201c\u201d\u2018\u2019]/;
+const BAD_TITLE_RE = /[\[\]|]/;
 
 function normalizeTitle(raw) {
   return String(raw ?? "").replace(/\s+/g, " ").trim();
@@ -264,7 +264,7 @@ function addIndexLine(text, id, title) {
     const heading = lines.findIndex((item) => /^##\s+科目\s*$/.test(item.trim()));
     if (heading === -1) return null;
     at = heading + 1;
-    while (at < lines.length && lines[at].trim() === "") at += 1;
+    while (at < lines.length - 1 && lines[at].trim() === "") at += 1;
   }
   lines.splice(at, 0, line);
   return lines.join("\n");
@@ -274,7 +274,7 @@ export async function createSubject(vault, rawTitle, today = localToday()) {
   const title = normalizeTitle(rawTitle);
   if (title === "") throw new Error("科目名不能为空");
   if (title.length > 60) throw new Error(`科目名最多 60 个字（现在 ${title.length} 个）`);
-  if (BAD_TITLE_RE.test(title)) throw new Error("科目名不能包含 [[、]、|、# 或引号");
+  if (BAD_TITLE_RE.test(title)) throw new Error("科目名里不能有 [、] 或 |");
   if (!isValidDate(today)) throw new Error(`--today 必须是 YYYY-MM-DD，收到 ${today}`);
   const vaultAbs = resolve(vault);
   if (!existsSync(vaultAbs)) throw new Error(`库根目录不存在：${vaultAbs}`);

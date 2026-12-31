@@ -41,7 +41,7 @@ export function StartSubjectCard({
           placeholder={copy.placeholder}
           aria-label="科目名"
           value={draft}
-          disabled={createSubject?.busy ?? false}
+          readOnly={createSubject?.busy ?? false}
           onChange={(event) => {
             setDraft(event.target.value);
             setEmpty(false);

@@ -214,13 +214,21 @@ export function ControlPanel(props: ControlPanelProps) {
                 week={null}
                 month={null}
                 todayCard={
-                  props.todayCard !== null ? (
+                  noSubjects && props.shownToday ? (
+                    <>
+                      <StartSubjectCard createSubject={createSubject} />
+                      {props.todayCard !== null && (
+                        <>
+                          {props.todayCard}
+                          <StudiedRow entries={props.studied} />
+                        </>
+                      )}
+                    </>
+                  ) : props.todayCard !== null ? (
                     <>
                       {props.todayCard}
                       <StudiedRow entries={props.studied} />
                     </>
-                  ) : noSubjects && props.shownToday ? (
-                    <StartSubjectCard createSubject={createSubject} />
                   ) : null
                 }
                 tomorrow={props.tomorrow}

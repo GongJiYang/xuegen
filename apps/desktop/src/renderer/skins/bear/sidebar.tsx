@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
@@ -7,7 +7,7 @@ import { FolderView } from "./sidebar-folders.js";
 import { Item } from "./sidebar-item.js";
 import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
-import { CreateSubjectContext, type CreateSubjectApi } from "../../core/nav/use-create-subject.js";
+import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import { SidebarSubjectInput } from "./sidebar-subject-input.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
@@ -33,7 +33,7 @@ export function BearSidebar(props: {
   tiles: PanelTile[];
   folders: Folder[];
   customApi: CustomFoldersApi;
-  createSubject?: CreateSubjectApi | null;
+  createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
@@ -48,8 +48,7 @@ export function BearSidebar(props: {
   const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession, trashCount = 0 } = props;
   const canvases = props.canvases ?? [];
   const [creating, setCreating] = useState(false);
-  const contextCreate = useContext(CreateSubjectContext);
-  const createSubject = props.createSubject ?? contextCreate;
+  const { createSubject } = props;
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const shown = filtering ? filterFolders(folders, search.query) : folders;

@@ -10,6 +10,13 @@ export interface CreateSubjectApi {
 
 export const CreateSubjectContext = createContext<CreateSubjectApi | null>(null);
 
+function plainReason(message: string): string {
+  return message
+    .replace(/^脚本 [^\n]*?执行失败：/, "")
+    .replace(/^subjects:\s*/, "")
+    .trim();
+}
+
 export function useCreateSubject(options: { open: (id: string) => void }): CreateSubjectApi {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,13 +36,13 @@ export function useCreateSubject(options: { open: (id: string) => void }): Creat
     try {
       const result = await client.data({ kind: "subject.create", title });
       if (!result.ok) {
-        setError(result.error);
+        setError(plainReason(result.error));
         return false;
       }
       openRef.current(result.data.id);
       return true;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(plainReason(reason instanceof Error ? reason.message : String(reason)));
       return false;
     } finally {
       busyRef.current = false;

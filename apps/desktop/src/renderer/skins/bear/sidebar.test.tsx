@@ -113,7 +113,7 @@ function renderSidebar({
   tiles?: PanelTile[];
   folders?: Folder[];
   api?: CustomFoldersApi;
-  createSubject?: CreateSubjectApi | null;
+  createSubject?: CreateSubjectApi;
   onPickSession?: (file: string) => void;
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
@@ -495,7 +495,7 @@ describe("BearSidebar 科目文件夹", () => {
   it("新建科目失败时输入框和名字留着，下面写原因，Esc 取消", async () => {
     const createSubject = createSubjectApi({
       create: vi.fn().mockResolvedValue(false),
-      error: "科目名不能包含引号",
+      error: "科目名里不能有 [、] 或 |",
     });
     renderSidebar({ createSubject });
     await userEvent.click(screen.getByRole("button", { name: navStrings.newFolderLabel }));
@@ -504,9 +504,28 @@ describe("BearSidebar 科目文件夹", () => {
     expect(createSubject.create).toHaveBeenCalledWith("操作系统");
     expect(screen.getByPlaceholderText(navStrings.folderNamePlaceholder)).toBeTruthy();
     expect((screen.getByPlaceholderText(navStrings.folderNamePlaceholder) as HTMLInputElement).value).toBe("操作系统");
-    expect(screen.getByRole("alert").textContent).toContain("没建成：科目名不能包含引号");
+    expect(screen.getByRole("alert").textContent).toContain("没建成：科目名里不能有 [、] 或 |");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByPlaceholderText(navStrings.folderNamePlaceholder)).toBeNull();
+  });
+
+  it("侧栏输入框空着失去焦点就收起，有字时不收；正在建时只读不 disabled", async () => {
+    renderSidebar();
+    await userEvent.click(screen.getByRole("button", { name: navStrings.newFolderLabel }));
+    const emptyInput = screen.getByPlaceholderText(navStrings.folderNamePlaceholder);
+    fireEvent.blur(emptyInput);
+    expect(screen.queryByPlaceholderText(navStrings.folderNamePlaceholder)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: navStrings.newFolderLabel }));
+    const filled = screen.getByPlaceholderText(navStrings.folderNamePlaceholder);
+    await userEvent.type(filled, "操作系统");
+    fireEvent.blur(filled);
+    expect(screen.getByPlaceholderText(navStrings.folderNamePlaceholder)).toBeTruthy();
+    cleanup();
+    const busy = renderSidebar({ createSubject: createSubjectApi({ busy: true }) });
+    await userEvent.click(busy.getByRole("button", { name: navStrings.newFolderLabel }));
+    const input = busy.getByPlaceholderText(navStrings.folderNamePlaceholder);
+    expect(input.getAttribute("readonly")).not.toBeNull();
+    expect(input.hasAttribute("disabled")).toBe(false);
   });
 
   it("拖放会话进自建文件夹调 move(file, id)", async () => {
@@ -775,6 +794,7 @@ describe("BearSidebar 滚动提示", () => {
         tiles={[]}
         folders={folders}
         customApi={customApi()}
+        createSubject={createSubjectApi()}
         onPickSession={vi.fn()}
         onOpenSubject={vi.fn()}
         subjectId={null}
@@ -1050,6 +1070,7 @@ describe("BearSidebar 搜索行", () => {
         tiles={[]}
         folders={[]}
         customApi={customApi()}
+        createSubject={createSubjectApi()}
         onPickSession={vi.fn()}
       />
     );

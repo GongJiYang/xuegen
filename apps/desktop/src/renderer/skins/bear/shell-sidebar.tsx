@@ -46,6 +46,14 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
     props.onOpenSubject(id);
     dismiss();
   };
+  const createSubject = {
+    ...props.createSubject,
+    create: async (title: string): Promise<boolean> => {
+      const ok = await props.createSubject.create(title);
+      if (ok) dismiss();
+      return ok;
+    },
+  };
   const onOpenTool = (tool: ToolId): void => {
     props.onOpenTool(tool);
     dismiss();
@@ -76,7 +84,7 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       tiles={props.tiles}
       folders={props.folders}
       customApi={props.customApi}
-      createSubject={props.createSubject}
+      createSubject={createSubject}
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
       subjectId={props.subjectId}

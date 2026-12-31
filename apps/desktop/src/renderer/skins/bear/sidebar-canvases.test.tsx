@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -38,6 +39,10 @@ function customApi(): CustomFoldersApi {
   return { folders: [], rename: vi.fn(), remove: vi.fn(), move: vi.fn() };
 }
 
+function createSubjectApi(): CreateSubjectApi {
+  return { create: vi.fn().mockResolvedValue(true), busy: false, error: null, clearError: vi.fn() };
+}
+
 function renderSidebar({
   collapsed = false,
   page = "session" as NavPage,
@@ -60,6 +65,7 @@ function renderSidebar({
       tiles={[] as PanelTile[]}
       folders={[]}
       customApi={customApi()}
+      createSubject={createSubjectApi()}
       onPickSession={vi.fn()}
       canvases={canvases}
       canvasId={canvasId}

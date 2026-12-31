@@ -436,6 +436,30 @@ describe("Bear 总控面板布局", () => {
     expect(api.create).toHaveBeenCalledWith("操作系统");
   });
 
+  it("有周期、没有科目时先放「从一个科目开始」，下面照旧放今天的卡", () => {
+    const card = <div className="bear-cp-card-under-test">今日卡</div>;
+    const { container } = render(
+      <CreateSubjectContext.Provider value={createApi()}>
+        <ControlPanel {...props({ domains: [], todayCard: card })} />
+      </CreateSubjectContext.Provider>,
+    );
+    const start = container.querySelector(".bear-start");
+    const todayCard = container.querySelector(".bear-cp-card-under-test");
+    if (start === null || todayCard === null) throw new Error("missing start card or today card");
+    expect(start.compareDocumentPosition(todayCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("正在建科目时总控输入框只读不 disabled", () => {
+    render(
+      <CreateSubjectContext.Provider value={createApi({ busy: true })}>
+        <ControlPanel {...props({ domains: [] })} />
+      </CreateSubjectContext.Provider>,
+    );
+    const input = screen.getByPlaceholderText(boardStrings.startSubject.placeholder);
+    expect(input.getAttribute("readonly")).not.toBeNull();
+    expect(input.hasAttribute("disabled")).toBe(false);
+  });
+
   it("总控卡新建失败写「没建成：原因」", async () => {
     const api = createApi({ create: vi.fn().mockResolvedValue(false), error: "坏了" });
     render(

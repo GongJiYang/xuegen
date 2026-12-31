@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Folder } from "../../core/nav/folders.js";
 import type * as foldersModule from "../../core/nav/folders.js";
@@ -11,6 +11,7 @@ import { strings } from "../../core/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
+import * as client from "../../core/client.js";
 
 const FOLDER: Folder = {
   key: "subject:discrete-math",
@@ -168,6 +169,33 @@ afterEach(() => {
 
 describe("ShellWithSidebar 窄窗浮着侧栏", () => {
   beforeEach(() => mockMatchMedia(true));
+
+  it("浮着时从「＋」建好科目后收回侧栏", async () => {
+    const dataSpy = vi.spyOn(client, "data").mockImplementation(((request: { kind: string }) => {
+      if (request.kind === "subject.create") {
+        return Promise.resolve({
+          ok: true,
+          data: { ok: true, id: "os", title: "操作系统", created: true, jj: "skipped" },
+        });
+      }
+      if (request.kind === "canvas.openSubject") {
+        return Promise.resolve({ ok: true, data: { canvasId: "c1", title: "操作系统", created: false } });
+      }
+      return Promise.resolve({ ok: false, code: "unknown", error: "unexpected" });
+    }) as never);
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await expand(container);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.newFolderLabel}"]`)!);
+    const input = container.querySelector<HTMLInputElement>(".bear-side-folder-input");
+    expect(input).not.toBeNull();
+    await userEvent.type(input!, "操作系统{Enter}");
+    await waitFor(() => {
+      expect(dataSpy).toHaveBeenCalledWith({ kind: "subject.create", title: "操作系统" });
+    });
+    await waitFor(() => {
+      expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
+    });
+  });
 
   it("浮着时点一节课收回侧栏", async () => {
     const onPick = vi.fn();
