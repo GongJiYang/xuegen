@@ -32,6 +32,7 @@ const SKILL_PATHS: Record<SkillName, readonly SkillEntry[]> = {
     ["wiki/profile.md", "write"],
     ["wiki/prompts", "read"],
     ["wiki/subjects", "write"],
+    ["wiki/subjects/<x>.md", "tool"],
     ["wiki/subjects.md", "write"],
   ],
   course: [
