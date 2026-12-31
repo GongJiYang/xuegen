@@ -162,7 +162,7 @@ async function runPrepare(
   deps: CanvasTeachDeps,
   target: TeachTarget,
 ): Promise<CanvasTeachReply> {
-  if (!canvasPluginOn(target.doc.xuegen.plugins, "teach")) return okReply(request, false);
+  if (!canvasPluginOn(target.doc.xuegen, "teach")) return okReply(request, false);
   const state = target.state;
   if (state === undefined || state.plan.length === 0 || state.cards.length === 0) {
     return okReply(request, false);

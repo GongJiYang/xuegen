@@ -161,6 +161,7 @@ function homeItem(subject: string, over: Partial<CanvasListItem> = {}): CanvasLi
     id: `home-${subject}`,
     title: subject,
     subject,
+    type: "note",
     created: NOW,
     updated: NOW,
     nodes: 0,

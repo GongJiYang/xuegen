@@ -146,6 +146,23 @@ describe("runCanvasLink", () => {
     expect(readCanvas(f.vault, f.canvasId).edges).toEqual([]);
   });
 
+  it("type note without plugins does nothing without calling the model; type book links as before", async () => {
+    const note = setup();
+    patchCanvas(note.vault, note.canvasId, { type: "note" }, NOW);
+    const noteComplete = vi.fn();
+    const noteReply = await runCanvasLink(request(note), makeDeps(note, noteComplete));
+    expect(noteReply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: null });
+    expect(noteComplete).not.toHaveBeenCalled();
+    expect(readCanvas(note.vault, note.canvasId).edges).toEqual([]);
+
+    const book = setup();
+    patchCanvas(book.vault, book.canvasId, { type: "book" }, NOW);
+    const bookComplete = vi.fn().mockResolvedValue(linkResponse());
+    const bookReply = await runCanvasLink(request(book), makeDeps(book, bookComplete));
+    expect(bookReply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: "e1" });
+    expect(bookComplete).toHaveBeenCalledTimes(1);
+  });
+
   it("does nothing without calling the model when autoLink is off", async () => {
     const f = setup();
     const complete = vi.fn();

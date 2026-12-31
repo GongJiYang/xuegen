@@ -267,6 +267,7 @@ function listItem(id: string, doc: CanvasDoc): CanvasListItem {
     id,
     title: doc.xuegen.title,
     subject: doc.xuegen.subject,
+    type: "note",
     ...(doc.xuegen.home === true ? { home: true as const } : {}),
     created: NOW,
     updated: NOW,

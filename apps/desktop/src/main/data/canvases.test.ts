@@ -87,6 +87,30 @@ describe("canvas.* 数据通道", () => {
     expect(existsSync(join(vault, "wiki", "canvases", "2026-12-22-01.canvas"))).toBe(true);
   });
 
+  it("canvas.create 带 type 时写进文件，不带时不写 type 也不写 plugins", async () => {
+    const typed = await handleDataRequest({
+      kind: "canvas.create",
+      title: "笔记",
+      subject: null,
+      type: "note",
+    });
+    if (!typed.ok) throw new Error(typed.error);
+    const typedId = (typed.data as { id: string }).id;
+    const typedRaw = JSON.parse(
+      readFileSync(join(vault, "wiki", "canvases", `${typedId}.canvas`), "utf8"),
+    ) as { xuegen: Record<string, unknown> };
+    expect(typedRaw.xuegen.type).toBe("note");
+    expect(typedRaw.xuegen).not.toHaveProperty("plugins");
+    const plain = await handleDataRequest({ kind: "canvas.create", title: "旧样", subject: null });
+    if (!plain.ok) throw new Error(plain.error);
+    const plainId = (plain.data as { id: string }).id;
+    const plainRaw = JSON.parse(
+      readFileSync(join(vault, "wiki", "canvases", `${plainId}.canvas`), "utf8"),
+    ) as { xuegen: Record<string, unknown> };
+    expect(plainRaw.xuegen).not.toHaveProperty("type");
+    expect(plainRaw.xuegen).not.toHaveProperty("plugins");
+  });
+
   it("库未配置返回 vault-missing；坏文件返回失败原因", async () => {
     process.env.XUEGEN_HOME = join(dir as string, "missing-home");
     mkdirSync(process.env.XUEGEN_HOME, { recursive: true });

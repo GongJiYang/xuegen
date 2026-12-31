@@ -79,6 +79,7 @@ describe("canvas-store 生命周期", () => {
         id: created.id,
         title: "第一张",
         subject: "discrete-math",
+        type: "note",
         created: NOW,
         updated: "2026-12-22T10:00:00.000Z",
         nodes: 1,
@@ -204,6 +205,104 @@ describe("canvas-store 生命周期", () => {
     expect(listed.find((item) => item.id === withFinish.id)?.finished).toEqual(["discrete-math/D10"]);
     expect(listed.find((item) => item.id === withoutFinish.id)).not.toHaveProperty("finished");
     expect(listed.find((item) => item.id === "broken")).not.toHaveProperty("finished");
+  });
+
+  it("新建传了 type 才写 type，不传和以前一样不写 type 也不写 plugins", () => {
+    const typed = createCanvas(
+      vault,
+      { title: "笔记", subject: null, today: TODAY, now: NOW, type: "note" },
+      home,
+    );
+    const typedRaw = JSON.parse(
+      readFileSync(join(vault, "wiki", "canvases", `${typed.id}.canvas`), "utf8"),
+    ) as { xuegen: Record<string, unknown> };
+    expect(typedRaw.xuegen.type).toBe("note");
+    expect(typedRaw.xuegen).not.toHaveProperty("plugins");
+    const book = createCanvas(
+      vault,
+      { title: "书", subject: null, today: TODAY, now: NOW, type: "book" },
+      home,
+    );
+    const bookRaw = JSON.parse(
+      readFileSync(join(vault, "wiki", "canvases", `${book.id}.canvas`), "utf8"),
+    ) as { xuegen: Record<string, unknown> };
+    expect(bookRaw.xuegen.type).toBe("book");
+    expect(bookRaw.xuegen).not.toHaveProperty("plugins");
+    const plain = createCanvas(vault, { title: "旧样", subject: null, today: TODAY, now: NOW }, home);
+    const plainRaw = JSON.parse(
+      readFileSync(join(vault, "wiki", "canvases", `${plain.id}.canvas`), "utf8"),
+    ) as { xuegen: Record<string, unknown> };
+    expect(plainRaw.xuegen).not.toHaveProperty("type");
+    expect(plainRaw.xuegen).not.toHaveProperty("plugins");
+  });
+
+  it("列表带出推出来的类型：空画布 note、放过资料 book、home book、存着 note 又放资料仍 note、坏文件 note", () => {
+    const empty = createCanvas(vault, { title: "空", subject: null, today: TODAY, now: NOW }, home);
+    const material = createCanvas(vault, { title: "资料", subject: null, today: TODAY, now: NOW }, home);
+    patchCanvas(vault, material.id, { addNodes: [node("m1", { xuegen: { kind: "material" } })] }, NOW);
+    const homeCanvas = createCanvas(
+      vault,
+      { title: "科目", subject: "discrete-math", today: TODAY, now: NOW, home: true },
+      home,
+    );
+    const noteWithMaterial = createCanvas(
+      vault,
+      { title: "笔记放资料", subject: null, today: TODAY, now: NOW, type: "note" },
+      home,
+    );
+    patchCanvas(vault, noteWithMaterial.id, { addNodes: [node("m1", { xuegen: { kind: "material" } })] }, NOW);
+    const book = createCanvas(
+      vault,
+      { title: "书", subject: null, today: TODAY, now: NOW, type: "book" },
+      home,
+    );
+    const dir = join(vault, "wiki", "canvases");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "broken.canvas"), "{ not json", "utf8");
+    const listed = listCanvases(vault);
+    const typeOf = (id: string): string | undefined => listed.find((item) => item.id === id)?.type;
+    expect(typeOf(empty.id)).toBe("note");
+    expect(typeOf(material.id)).toBe("book");
+    expect(typeOf(homeCanvas.id)).toBe("book");
+    expect(typeOf(noteWithMaterial.id)).toBe("note");
+    expect(typeOf(book.id)).toBe("book");
+    expect(typeOf("broken")).toBe("note");
+  });
+
+  it("列表扫一遍目录，每个文件的字节和修改时间都不变", () => {
+    const created = createCanvas(vault, { title: "不动", subject: null, today: TODAY, now: NOW }, home);
+    patchCanvas(vault, created.id, { plugins: { teach: false, future: true } }, NOW);
+    const dir = join(vault, "wiki", "canvases");
+    const old = join(dir, "old.canvas");
+    const oldText = `${JSON.stringify(
+      {
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "旧",
+          subject: null,
+          created: "c",
+          updated: "u",
+          plugins: { ask: false },
+          unknown: "留",
+        },
+        extraTop: 1,
+      },
+      null,
+      2,
+    )}\n`;
+    writeFileSync(old, oldText, "utf8");
+    const files = [join(dir, `${created.id}.canvas`), old];
+    const oldTime = new Date("2026-12-01T00:00:00.000Z");
+    for (const file of files) utimesSync(file, oldTime, oldTime);
+    const before = files.map((file) => ({ bytes: readFileSync(file), mtimeMs: statSync(file).mtimeMs }));
+    listCanvases(vault);
+    listCanvases(vault);
+    for (const [index, file] of files.entries()) {
+      expect(readFileSync(file).equals(before[index]!.bytes), file).toBe(true);
+      expect(statSync(file).mtimeMs, file).toBe(before[index]!.mtimeMs);
+    }
   });
 
   it("列表按 updated 倒序，没有 updated 用文件修改时间", () => {

@@ -32,6 +32,9 @@ describe("isDataRequest — canvas.*", () => {
       { setEdges: [{ id: "e", color: null }] },
       { removeEdges: ["e"] },
       { plugins: { teach: false, ask: null } },
+      { type: "note" },
+      { type: "book" },
+      { type: null },
       { home: true },
     ];
     const valid: unknown[] = [
@@ -42,6 +45,8 @@ describe("isDataRequest — canvas.*", () => {
       { kind: "canvas.restore", id: "2026-12-22-01" },
       { kind: "canvas.create", title: "第一章", subject: null },
       { kind: "canvas.create", title: "第一章", subject: "discrete-math" },
+      { kind: "canvas.create", title: "第一章", subject: null, type: "note" },
+      { kind: "canvas.create", title: "第一章", subject: "discrete-math", type: "book" },
       { kind: "canvas.openSubject", subject: "discrete-math", today: "2026-12-22" },
       ...patches.map((patch) => ({ kind: "canvas.patch", id: "2026-12-22-01", patch })),
     ];
@@ -64,6 +69,8 @@ describe("isDataRequest — canvas.*", () => {
       { kind: "canvas.create", title: "x" },
       { kind: "canvas.create", title: "x", subject: 1 },
       { kind: "canvas.create", title: "x", subject: null, extra: 1 },
+      { kind: "canvas.create", title: "x", subject: null, type: "别的" },
+      { kind: "canvas.create", title: "x", subject: null, type: 1 },
       { kind: "canvas.create", title: "x".repeat(CANVAS_TITLE_LIMIT + 1), subject: null },
       { kind: "canvas.patch", id: "ok" },
       { kind: "canvas.patch", id: "ok", patch: {}, extra: 1 },
@@ -123,6 +130,8 @@ describe("isDataRequest — canvas.*", () => {
         id: "ok",
         patch: { setEdges: [{ id: "e", xuegen: { by: "ai" }, unknown: 1 }] },
       },
+      { kind: "canvas.patch", id: "ok", patch: { type: "别的" } },
+      { kind: "canvas.patch", id: "ok", patch: { type: 1 } },
       { kind: "canvas.patch", id: "ok", patch: { plugins: "no" } },
       { kind: "canvas.patch", id: "ok", patch: { plugins: null } },
       { kind: "canvas.patch", id: "ok", patch: { home: false } },

@@ -129,7 +129,11 @@ function CanvasPageBody({
 
   if (store.status === "ready" && store.doc !== null) {
     return (
-      <CanvasPluginsProvider plugins={store.doc.xuegen.plugins} home={store.doc.xuegen.home === true}>
+      <CanvasPluginsProvider
+        plugins={store.doc.xuegen.plugins}
+        home={store.doc.xuegen.home === true}
+        type={store.doc.xuegen.type}
+      >
         <CanvasPageReady
           canvasId={canvasId}
           doc={store.doc}

@@ -11,6 +11,7 @@ import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import { SidebarSubjectInput } from "./sidebar-subject-input.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { CanvasType } from "@shared/canvas-types.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -44,6 +45,7 @@ export function BearSidebar(props: {
   onCreateCanvas?: () => void;
   onRenameCanvas?: (id: string, title: string) => void;
   onTrashCanvas?: (id: string) => void;
+  onChangeCanvasType?: (id: string, type: CanvasType) => void;
 }): ReactElement {
   const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession, trashCount = 0 } = props;
   const canvases = props.canvases ?? [];
@@ -145,6 +147,7 @@ export function BearSidebar(props: {
             onCreate={() => props.onCreateCanvas?.()}
             onRename={(id, title) => props.onRenameCanvas?.(id, title)}
             onTrash={(id) => props.onTrashCanvas?.(id)}
+            onChangeType={(id, type) => props.onChangeCanvasType?.(id, type)}
           />
         )}
         {collapsed && (

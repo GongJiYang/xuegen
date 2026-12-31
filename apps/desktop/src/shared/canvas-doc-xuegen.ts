@@ -6,6 +6,7 @@ import {
   type CanvasDocXuegen,
 } from "./canvas-doc-types.js";
 import { isCanvasFreeSection, parseCanvasLessons } from "./canvas-doc-lesson.js";
+import { isCanvasType } from "./canvas-types.js";
 
 export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocRest): CanvasDocXuegen {
   const xuegen: CanvasDocXuegen = {
@@ -27,6 +28,7 @@ export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocR
   ) {
     xuegen.plugins = rawXuegen.plugins as Record<string, boolean>;
   }
+  if (isCanvasType(rawXuegen.type)) xuegen.type = rawXuegen.type;
   if (rawXuegen.home === true) xuegen.home = true;
   const lessons = parseCanvasLessons(rawXuegen.lessons);
   if (lessons !== null) xuegen.lessons = lessons;
@@ -43,6 +45,7 @@ export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocR
     if (!CANVAS_XUEGEN_KEYS.includes(key)) rest.xuegen[key] = value;
     else if (key === "placed" && xuegen.placed === undefined) rest.xuegen[key] = value;
     else if (key === "plugins" && xuegen.plugins === undefined) rest.xuegen[key] = value;
+    else if (key === "type" && xuegen.type === undefined) rest.xuegen[key] = value;
     else if (key === "home" && xuegen.home === undefined) rest.xuegen[key] = value;
     else if (key === "lessons" && xuegen.lessons === undefined) rest.xuegen[key] = value;
     else if (key === "learning" && xuegen.learning === undefined) rest.xuegen[key] = value;
@@ -60,9 +63,8 @@ export function xuegenRecord(xuegen: CanvasDocXuegen, restXuegen: Record<string,
     updated: xuegen.updated,
   };
   if (xuegen.placed !== undefined) out.placed = xuegen.placed;
-  if (xuegen.plugins !== undefined && Object.keys(xuegen.plugins).length > 0) {
-    out.plugins = xuegen.plugins;
-  }
+  if (xuegen.plugins !== undefined) out.plugins = xuegen.plugins;
+  if (xuegen.type !== undefined) out.type = xuegen.type;
   if (xuegen.home === true) out.home = true;
   if (xuegen.lessons !== undefined && Object.keys(xuegen.lessons).length > 0) {
     out.lessons = xuegen.lessons;

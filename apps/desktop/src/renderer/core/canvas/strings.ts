@@ -1,3 +1,10 @@
+import { CANVAS_TYPES, type CanvasType } from "@shared/canvas-types.js";
+
+export function canvasTypeName(type: CanvasType): string {
+  const info = CANVAS_TYPES.find((item) => item.id === type);
+  return info === undefined ? type : info.name;
+}
+
 export const canvasStrings = {
   groupTitle: "画布",
   newCanvas: "新建画布",
@@ -7,6 +14,12 @@ export const canvasStrings = {
   rename: "改名",
   moveToTrash: "移到回收站",
   moreActions: (title: string): string => `${title} 的更多操作`,
+  switchType: (target: CanvasType): string => `换成${canvasTypeName(target)}`,
+  typeChanged: (type: CanvasType): string =>
+    type === "book"
+      ? `换成${canvasTypeName(type)}了，讲课和提问打开了`
+      : `换成${canvasTypeName(type)}了，插件都关了，卡片还在`,
+  changeTypeFailed: (reason: string): string => `没换成：${reason}`,
   noCanvas: "还没有画布",
   titlePlaceholder: "没有标题的画布",
   loading: "读取中",

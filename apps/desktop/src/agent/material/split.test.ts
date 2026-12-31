@@ -284,7 +284,11 @@ describe("split-io", () => {
     expect(result).toMatchObject({ format: "md", unit: "line", total: 3, text: "# T\nline2\nline3" });
   });
 
-  function materialCanvas(vault: string, plugins?: Record<string, boolean>): string {
+  function materialCanvas(
+    vault: string,
+    plugins?: Record<string, boolean>,
+    type?: "note" | "book",
+  ): string {
     const created = createCanvas(
       vault,
       { title: "C", subject: null, today: "2026-12-22", now: "2026-12-22T00:00:00.000Z" },
@@ -294,6 +298,7 @@ describe("split-io", () => {
       vault,
       created.id,
       {
+        ...(type === undefined ? {} : { type }),
         addNodes: [
           {
             id: "n1",
@@ -331,6 +336,29 @@ describe("split-io", () => {
     const deps = materialSplitDeps({} as AgentSession, vault, { exec, complete });
     await expect(deps.read(canvasId, "n1")).rejects.toThrow("这张画布关着讲课，没有拆");
     expect(exec).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("materialSplitDeps read refuses for type note without plugins; type book reads as before", async () => {
+    const vault = tempVault();
+    const file = join(vault, "raw", "articles", "a.md");
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, "# T\nline2\nline3", "utf8");
+    const noteId = materialCanvas(vault, undefined, "note");
+    const exec = vi.fn<RunExecFile>();
+    const complete = vi.fn().mockResolvedValue("{}");
+    const noteDeps = materialSplitDeps({} as AgentSession, vault, { exec, complete });
+    await expect(noteDeps.read(noteId, "n1")).rejects.toThrow("这张画布关着讲课，没有拆");
+    expect(exec).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+    const bookId = materialCanvas(vault, undefined, "book");
+    const bookDeps = materialSplitDeps({} as AgentSession, vault, { complete });
+    await expect(bookDeps.read(bookId, "n1")).resolves.toMatchObject({
+      title: "Book",
+      format: "md",
+      total: 3,
+      text: "# T\nline2\nline3",
+    });
     expect(complete).not.toHaveBeenCalled();
   });
 

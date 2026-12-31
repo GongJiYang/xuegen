@@ -1,9 +1,10 @@
 import { useRef, useState, type ReactElement } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { CanvasType } from "@shared/canvas-types.js";
 import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import { compareText } from "@shared/text-order.js";
-import { canvasStrings } from "../../core/canvas/strings.js";
-import { IconPlus } from "./side-icons.js";
+import { canvasStrings, canvasTypeName } from "../../core/canvas/strings.js";
+import { IconBookOpen, IconCanvas, IconPlus } from "./side-icons.js";
 
 const VISIBLE_COUNT = 8;
 
@@ -55,6 +56,7 @@ export function SidebarCanvases({
   onCreate,
   onRename,
   onTrash,
+  onChangeType,
 }: {
   canvases: readonly CanvasListItem[];
   canvasId: string | null;
@@ -63,12 +65,14 @@ export function SidebarCanvases({
   onCreate: () => void;
   onRename: (id: string, title: string) => void;
   onTrash: (id: string) => void;
+  onChangeType: (id: string, type: CanvasType) => void;
 }): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const doneRef = useRef(false);
+  const moreRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const sorted = sortedCanvases(canvases);
   const shown = expanded ? sorted : sorted.slice(0, VISIBLE_COUNT);
   const rest = sorted.length - VISIBLE_COUNT;
@@ -92,6 +96,11 @@ export function SidebarCanvases({
     setRenamingId(null);
   };
 
+  const closeMenuToRow = (id: string): void => {
+    setMenuId(null);
+    moreRefs.current[id]?.focus();
+  };
+
   return (
     <div className="bear-side-canvases">
       <div className="bear-side-group">
@@ -109,8 +118,11 @@ export function SidebarCanvases({
       {shown.map((item) => {
         const shownTitle = titleOf(item);
         const isOn = active && canvasId === item.id;
+        const iconType: CanvasType = item.broken === true ? "note" : item.type;
+        const targetType: CanvasType = item.type === "book" ? "note" : "book";
+        const shownType = item.broken === true ? shownTitle : `${shownTitle} · ${canvasTypeName(item.type)}`;
         return (
-          <div className="bear-side-canvas" data-key={item.id} key={item.id}>
+          <div className="bear-side-canvas" data-key={item.id} data-type={iconType} key={item.id}>
             {renamingId === item.id ? (
               <input
                 className="bear-input bear-input--sm bear-side-folder-input bear-side-canvas-input"
@@ -139,12 +151,15 @@ export function SidebarCanvases({
                   className={
                     "bear-side-item bear-side-sub bear-side-canvas-open" + (isOn ? " is-on" : "")
                   }
-                  title={shownTitle}
+                  title={shownType}
                   onClick={() => {
                     setMenuId(null);
                     onOpen(item.id);
                   }}
                 >
+                  <span className="bear-side-canvas-icon" aria-hidden="true">
+                    {iconType === "book" ? <IconBookOpen size={16} /> : <IconCanvas size={16} />}
+                  </span>
                   <span className="bear-side-text">{shownTitle}</span>
                   {item.broken === true && <span className="bear-side-date">{canvasStrings.broken}</span>}
                 </button>
@@ -153,6 +168,9 @@ export function SidebarCanvases({
                   className="bear-side-folder-more"
                   aria-label={canvasStrings.moreActions(shownTitle)}
                   aria-expanded={menuId === item.id}
+                  ref={(node) => {
+                    moreRefs.current[item.id] = node;
+                  }}
                   onClick={() => setMenuId((current) => (current === item.id ? null : item.id))}
                 >
                   ⋯
@@ -168,6 +186,18 @@ export function SidebarCanvases({
                 >
                   {canvasStrings.rename}
                 </button>
+                {item.broken !== true && (
+                  <button
+                    type="button"
+                    className="bear-menu-item bear-menu-item--sm"
+                    onClick={() => {
+                      closeMenuToRow(item.id);
+                      onChangeType(item.id, targetType);
+                    }}
+                  >
+                    {canvasStrings.switchType(targetType)}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="bear-menu-item bear-menu-item--sm"

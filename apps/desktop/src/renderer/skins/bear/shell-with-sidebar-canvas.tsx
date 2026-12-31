@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type JSX, type ReactNode } from "react";
 import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import type { CanvasLearningRef, CanvasListItem } from "@shared/canvas-doc.js";
+import type { CanvasType } from "@shared/canvas-types.js";
 import type { CanvasesResource } from "../../core/canvas/use-canvases.js";
 import type { SessionsView } from "../contract.js";
 import { useCanvasTrash, type CanvasTrashView } from "../../core/canvas/use-canvas-trash.js";
@@ -18,6 +19,7 @@ export interface ShellCanvasSidebar {
   onCreateCanvas: () => void;
   onRenameCanvas: (id: string, title: string) => void;
   onTrashCanvas: (id: string) => void;
+  onChangeCanvasType: (id: string, type: CanvasType) => void;
 }
 
 export function useSidebarDataKeeper(
@@ -31,6 +33,10 @@ export function useSidebarDataKeeper(
   if (sidebarPage && todayActive && planbook !== null && missing && !keep) setKeep(true);
   if (!sidebarPage && keep) setKeep(false);
   return keep && sidebarPage && todayActive && planbook !== null;
+}
+
+function reasonOf(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason);
 }
 
 export function ShellCanvasToast({
@@ -74,7 +80,8 @@ export function useShellCanvas(
   const fitNonceRef = useRef(0);
   const creatingRef = useRef(false);
   const { toast, showToast, clearToast } = useCanvasPageToast();
-  const { create, trash: trashCanvas, restore, rename, items, status } = canvases;
+  const { create, trash: trashCanvas, restore, rename, changeType, items, status } = canvases;
+  const changingTypeRef = useRef<Set<string>>(new Set());
   const activeId = canvasId ?? (page === "canvas" ? resolveCurrentCanvasId(items) : null);
 
   const openCanvas = useCallback(
@@ -144,6 +151,32 @@ export function useShellCanvas(
     [trashCanvas, restore, showToast, clearToast, openCanvas, page, activeId, items],
   );
 
+  const changeCanvasType = useCallback(
+    (id: string, type: CanvasType): void => {
+      if (changingTypeRef.current.has(id)) return;
+      changingTypeRef.current.add(id);
+      void changeType(id, type)
+        .then((result) => {
+          if (!result.ok) {
+            showToast(canvasStrings.changeTypeFailed(result.error));
+            return;
+          }
+          showToast(canvasStrings.typeChanged(type), () => {
+            void result.undo().then((ok) => {
+              if (ok) clearToast();
+            });
+          });
+        })
+        .catch((reason: unknown) => {
+          showToast(canvasStrings.changeTypeFailed(reasonOf(reason)));
+        })
+        .finally(() => {
+          changingTypeRef.current.delete(id);
+        });
+    },
+    [changeType, showToast, clearToast],
+  );
+
   const onOpen = useCallback((id: string | null): void => {
     setCanvasId(id);
   }, []);
@@ -175,6 +208,7 @@ export function useShellCanvas(
       onCreateCanvas: createCanvas,
       onRenameCanvas: renameCanvas,
       onTrashCanvas: trashFromSidebar,
+      onChangeCanvasType: changeCanvasType,
     },
     foldersInput,
     subjectOpen,

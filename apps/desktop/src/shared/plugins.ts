@@ -1,3 +1,5 @@
+import { CANVAS_TYPES, isCanvasType, type CanvasType } from "./canvas-types.js";
+
 export type PluginSurface = "canvas";
 export type CanvasPluginId = "course" | "teach" | "ask" | "link" | "find";
 export interface PluginInfo {
@@ -53,15 +55,23 @@ function pluginDefault(id: CanvasPluginId, home: boolean): boolean {
 }
 
 export function canvasPluginOn(
-  choices: CanvasPluginChoices | undefined,
+  xuegen: {
+    plugins?: CanvasPluginChoices | undefined;
+    home?: boolean | undefined;
+    type?: CanvasType | undefined;
+  },
   id: CanvasPluginId,
-  home = false,
 ): boolean {
+  const choices = xuegen.plugins;
   if (choices !== undefined && Object.hasOwn(choices, id)) {
     const value = choices[id];
     if (typeof value === "boolean") return value;
   }
-  return pluginDefault(id, home);
+  if (isCanvasType(xuegen.type)) {
+    const info = CANVAS_TYPES.find((item) => item.id === xuegen.type);
+    return info?.pluginDefault(id) ?? true;
+  }
+  return pluginDefault(id, xuegen.home === true);
 }
 
 export function allCanvasPluginsOff(): Record<CanvasPluginId, boolean> {

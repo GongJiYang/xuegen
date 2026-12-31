@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import { CANVAS_TYPES } from "@shared/canvas-types.js";
 import { emptyCanvasDoc } from "@shared/canvas-doc.js";
 import type { DataResultFor } from "@shared/data-protocol.js";
 import type { Folder } from "../../core/nav/folders.js";
@@ -83,6 +84,11 @@ function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   return { promise, resolve };
 }
 
+function titleWithType(title: string, type: CanvasListItem["type"] = "note"): string {
+  const name = CANVAS_TYPES.find((entry) => entry.id === type)?.name ?? type;
+  return `${title} · ${name}`;
+}
+
 function homeItem(
   subject: string,
   id: string,
@@ -93,6 +99,7 @@ function homeItem(
     id,
     title,
     subject,
+    type: "note",
     created: "2026-01-01T00:00:00.000Z",
     updated: "2026-12-22T09:00:00.000Z",
     nodes: 0,
@@ -437,12 +444,12 @@ describe("ShellWithSidebar 科目页", () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
     expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" }));
-    listItems = [{ id: "own-1", title: "自己的", subject: null, created: "2026-01-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 }];
+    listItems = [{ id: "own-1", title: "自己的", subject: null, type: "note", created: "2026-01-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 }];
     await act(async () => {
       list.resolve({ ok: true, data: listItems });
       await list.promise;
     });
-    await screen.findByTitle("自己的");
+    await screen.findByTitle(titleWithType("自己的"));
     await act(async () => {
       open.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: false } });
       await open.promise;
@@ -470,7 +477,7 @@ describe("ShellWithSidebar 科目页", () => {
     const { container } = render(
       <ShellWithSidebar {...props({ planbook: <SinkPlanbook sink={sink} /> })} />,
     );
-    await screen.findByTitle("晚");
+    await screen.findByTitle(titleWithType("晚"));
     expect(container.querySelector('.bear-side-canvas[data-key="late"]')).not.toBeNull();
     expect(container.querySelector('.bear-side-canvas[data-key="early"]')).toBeNull();
     await userEvent.click(screen.getByTitle("离散数学"));
@@ -478,7 +485,7 @@ describe("ShellWithSidebar 科目页", () => {
     expect(clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.openSubject")).toBe(false);
     await waitFor(() => expect(container.querySelector(".bear-title")?.textContent).toContain("离散数学"));
     expect(container.querySelector(".bear-canvas-page-title")).toBeNull();
-    await userEvent.click(screen.getByTitle("晚"));
+    await userEvent.click(screen.getByTitle(titleWithType("晚")));
     await waitFor(() => expect(container.querySelector(".bear-title")?.textContent).toContain(canvasStrings.groupTitle));
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("late");
     await waitFor(() => expect(container.querySelector(".bear-canvas-page-title")).not.toBeNull());

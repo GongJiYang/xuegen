@@ -86,6 +86,7 @@ const TABLE = {
   "shelf-week.tsx": "书房",
   "shell-with-sidebar.tsx": "侧栏",
   "shell.tsx": "课程会话对话区",
+  "sidebar-canvases.tsx": "侧栏",
   "sidebar-folders.tsx": "侧栏",
   "sidebar-item.tsx": "侧栏",
   "sidebar-tiles.tsx": "侧栏",

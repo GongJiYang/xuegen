@@ -15,6 +15,7 @@ import {
   type CanvasDocEdge,
   type CanvasDocNode,
 } from "./canvas-doc.js";
+import { PLUGINS, canvasPluginOn } from "./plugins.js";
 
 const NOW = "2026-12-22T09:00:00.000Z";
 
@@ -755,11 +756,12 @@ describe("xuegen.plugins", () => {
     }
   });
 
-  it("空 plugins 对象不写进文件", () => {
+  it("空 plugins 对象原样写回，旧文件读→写不变", () => {
     const doc = docWith();
     doc.xuegen.plugins = {};
     const out = serializeCanvasDoc(doc);
-    expect(out).not.toContain('"plugins"');
+    expect(out).toContain('"plugins": {}');
+    expect(parseCanvasDoc(out)).toEqual({ ok: true, doc });
   });
 
   it("补丁按 key 合并、null 删除、没变化不算 changed、全删光去掉字段", () => {
@@ -1188,5 +1190,176 @@ describe("applyNodeSet 清掉 xuegen 键", () => {
     if (!viaUndefined.ok) return;
     expect(viaUndefined.doc.nodes[0]?.xuegen).toEqual({ kind: "note", keep: "1" });
     expect(Object.hasOwn(viaUndefined.doc.nodes[0]?.xuegen ?? {}, "review")).toBe(false);
+  });
+});
+
+describe("xuegen.type 与旧文件", () => {
+  it("旧文件没有 type，读→写文字完全一样；每个插件开关和改之前一样", () => {
+    const cases: Array<{
+      home?: true;
+      plugins?: Record<string, boolean>;
+      expected: Record<string, boolean>;
+    }> = [
+      {
+        expected: { course: false, teach: true, ask: true, link: true, find: true },
+      },
+      {
+        plugins: {},
+        expected: { course: false, teach: true, ask: true, link: true, find: true },
+      },
+      {
+        plugins: { teach: false, ask: false, future: false },
+        expected: { course: false, teach: false, ask: false, link: true, find: true },
+      },
+      {
+        plugins: { course: false, teach: false, ask: false, link: false, find: false },
+        expected: { course: false, teach: false, ask: false, link: false, find: false },
+      },
+      {
+        home: true,
+        expected: { course: true, teach: true, ask: true, link: true, find: true },
+      },
+      {
+        home: true,
+        plugins: {},
+        expected: { course: true, teach: true, ask: true, link: true, find: true },
+      },
+      {
+        home: true,
+        plugins: { course: false, link: false, future: true },
+        expected: { course: false, teach: true, ask: true, link: false, find: true },
+      },
+      {
+        home: true,
+        plugins: { course: false, teach: false, ask: false, link: false, find: false },
+        expected: { course: false, teach: false, ask: false, link: false, find: false },
+      },
+    ];
+    for (const item of cases) {
+      const raw = {
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "旧画布",
+          subject: "discrete-math",
+          created: "2026-12-01T00:00:00.000Z",
+          updated: "2026-12-02T00:00:00.000Z",
+          ...(item.plugins === undefined ? {} : { plugins: item.plugins }),
+          ...(item.home === true ? { home: true } : {}),
+          legacy: "留着",
+        },
+        extraTop: { keep: true },
+      };
+      const text = `${JSON.stringify(raw, null, 2)}\n`;
+      const parsed = parseCanvasDoc(text);
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.doc.xuegen.type).toBeUndefined();
+      expect(serializeCanvasDoc(parsed.doc)).toBe(text);
+      const actual: Record<string, boolean> = {};
+      for (const plugin of PLUGINS) actual[plugin.id] = canvasPluginOn(parsed.doc.xuegen, plugin.id);
+      expect(actual).toEqual(item.expected);
+    }
+  });
+
+  it("type: note 没有 plugins 时全关，home: true 也一样；自己拨开讲课后只有讲课开，type 不变", () => {
+    const text = `${JSON.stringify(
+      {
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "笔记",
+          subject: "discrete-math",
+          created: "c",
+          updated: "u",
+          type: "note",
+          home: true,
+        },
+      },
+      null,
+      2,
+    )}\n`;
+    const parsed = parseCanvasDoc(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.doc.xuegen.type).toBe("note");
+    for (const plugin of PLUGINS) expect(canvasPluginOn(parsed.doc.xuegen, plugin.id), plugin.id).toBe(false);
+    const patched = applyCanvasPatch(parsed.doc, { plugins: { teach: true } }, "u2");
+    expect(patched.ok && patched.changed).toBe(true);
+    if (!patched.ok) return;
+    expect(patched.doc.xuegen.type).toBe("note");
+    expect(patched.doc.xuegen.plugins).toEqual({ teach: true });
+    for (const plugin of PLUGINS) {
+      expect(canvasPluginOn(patched.doc.xuegen, plugin.id), plugin.id).toBe(plugin.id === "teach");
+    }
+    expect(parseCanvasDoc(serializeCanvasDoc(patched.doc))).toMatchObject({
+      ok: true,
+      doc: { xuegen: { type: "note", plugins: { teach: true } } },
+    });
+  });
+
+  it("type: book 没有 plugins 时全开，没有科目也一样", () => {
+    const doc = docWith();
+    doc.xuegen.subject = null;
+    doc.xuegen.type = "book";
+    const parsed = parseCanvasDoc(serializeCanvasDoc(doc));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.doc.xuegen.type).toBe("book");
+    expect(parsed.doc.xuegen.plugins).toBeUndefined();
+    for (const plugin of PLUGINS) expect(canvasPluginOn(parsed.doc.xuegen, plugin.id), plugin.id).toBe(true);
+  });
+
+  it("type: 别的 → 当没有，原样留在 rest，写回还在；再设成 note，文件里只有一个 type", () => {
+    const text = `${JSON.stringify(
+      {
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "T",
+          subject: null,
+          created: "c",
+          updated: "u",
+          type: "别的",
+        },
+      },
+      null,
+      2,
+    )}\n`;
+    const parsed = parseCanvasDoc(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.doc.xuegen.type).toBeUndefined();
+    expect(parsed.doc.rest.xuegen.type).toBe("别的");
+    expect(JSON.parse(serializeCanvasDoc(parsed.doc)).xuegen.type).toBe("别的");
+    const patched = applyCanvasPatch(parsed.doc, { type: "note" }, "u2");
+    expect(patched.ok && patched.changed).toBe(true);
+    if (!patched.ok) return;
+    const out = serializeCanvasDoc(patched.doc);
+    expect(JSON.parse(out).xuegen.type).toBe("note");
+    expect(out.match(/"type"/g)).toHaveLength(1);
+    expect(patched.doc.rest.xuegen.type).toBe("别的");
+  });
+
+  it("type 补丁值没变不算改动；null 删掉；老文件没有 type 给 null 不算改动", () => {
+    const base = docWith();
+    base.xuegen.type = "book";
+    const same = applyCanvasPatch(base, { type: "book" }, NOW);
+    expect(same.ok).toBe(true);
+    if (!same.ok) return;
+    expect(same.changed).toBe(false);
+    expect(same.doc).toBe(base);
+    const removed = applyCanvasPatch(base, { type: null }, NOW);
+    expect(removed.ok && removed.changed).toBe(true);
+    if (!removed.ok) return;
+    expect(removed.doc.xuegen.type).toBeUndefined();
+    expect(serializeCanvasDoc(removed.doc)).not.toContain('"type"');
+    const none = applyCanvasPatch(docWith(), { type: null }, NOW);
+    expect(none.ok).toBe(true);
+    if (!none.ok) return;
+    expect(none.changed).toBe(false);
   });
 });

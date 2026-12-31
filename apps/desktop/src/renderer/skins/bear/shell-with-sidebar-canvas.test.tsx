@@ -20,6 +20,7 @@ import {
   type CanvasTrashEntry,
 } from "@shared/canvas-doc.js";
 import { buildConceptNode } from "@shared/canvas-concept.js";
+import { CANVAS_TYPES } from "@shared/canvas-types.js";
 import { buildFoldNode } from "@shared/canvas-fold.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
@@ -43,6 +44,11 @@ import type { PinBoard } from "../../core/chat/pin-board.js";
 
 const NOW = "2026-12-22T09:00:00.000Z";
 const clientMock = vi.hoisted(() => ({ data: vi.fn(), send: vi.fn() }));
+
+function titleWithType(title: string, type: CanvasListItem["type"] = "note"): string {
+  const name = CANVAS_TYPES.find((entry) => entry.id === type)?.name ?? type;
+  return `${title} · ${name}`;
+}
 
 vi.mock("../../core/client.js", () => ({
   data: clientMock.data,
@@ -227,16 +233,26 @@ beforeEach(() => {
       nextCreate += 1;
       const doc = makeDoc("");
       docs.set(id, doc);
-      listItems = [{ id, title: "", subject: null, created: NOW, updated: NOW, nodes: 0 }, ...listItems];
+      listItems = [{ id, title: "", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }, ...listItems];
       return Promise.resolve({ ok: true, data: { id, doc } });
     }
     if (kind === "canvas.patch") {
       const id = request.id as string;
       const current = docs.get(id);
       if (current === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
-      const result = applyCanvasPatch(current, request.patch as CanvasPatch, NOW);
+      const patch = request.patch as CanvasPatch;
+      const result = applyCanvasPatch(current, patch, NOW);
       if (!result.ok) return Promise.resolve({ ok: false, code: "invalid-request", error: result.reason });
       docs.set(id, result.doc);
+      if (patch.type !== undefined) {
+        const nextType =
+          patch.type === null
+            ? result.doc.xuegen.home === true || result.doc.nodes.some((node) => node.xuegen.kind === "material")
+              ? "book"
+              : "note"
+            : patch.type;
+        listItems = listItems.map((item) => (item.id === id ? { ...item, type: nextType } : item));
+      }
       return Promise.resolve({ ok: true, data: { doc: result.doc, changed: result.changed } });
     }
     if (kind === "canvas.trash") {
@@ -246,7 +262,7 @@ beforeEach(() => {
       docs.delete(id);
       const entryId = `${id}${trashSuffix}`;
       trashedDocs.set(entryId, doc);
-      const entry = { ...(listItems.find((item) => item.id === id) ?? { id, title: doc.xuegen.title, subject: null, created: NOW, updated: NOW, nodes: 0 }), id: entryId };
+      const entry = { ...(listItems.find((item) => item.id === id) ?? { id, title: doc.xuegen.title, subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }), id: entryId };
       listItems = listItems.filter((item) => item.id !== id);
       trashItems = [...trashItems, entry];
       return Promise.resolve({ ok: true, data: { id: entryId, file: "" } });
@@ -346,9 +362,103 @@ describe("ShellWithSidebar 画布页", () => {
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
 
+  it("画布菜单换用法成功提示可撤销，撤销恢复类型并收起提示", async () => {
+    const doc = makeDoc("甲");
+    docs.set("a", { ...doc, xuegen: { ...doc.xuegen, type: "note" } });
+    listItems = [{ id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }];
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await screen.findByTitle(titleWithType("甲"));
+    const row = container.querySelector('.bear-side-canvas[data-key="a"]')!;
+    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain(canvasStrings.typeChanged("book"));
+    await screen.findByTitle(titleWithType("甲", "book"));
+    expect(docs.get("a")?.xuegen.type).toBe("book");
+    await userEvent.click(within(toast).getByRole("button", { name: canvasStrings.undo }));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(docs.get("a")?.xuegen.type).toBe("note");
+    await screen.findByTitle(titleWithType("甲"));
+  });
+
+  it("换的不是正在看的那张时不跳走", async () => {
+    const docA = makeDoc("甲", "甲");
+    const docB = makeDoc("乙", "乙");
+    docs.set("a", { ...docA, xuegen: { ...docA.xuegen, type: "note" } });
+    docs.set("b", { ...docB, xuegen: { ...docB.xuegen, type: "note" } });
+    listItems = [
+      { id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, type: "note", created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+    ];
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "a");
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await screen.findByDisplayValue("甲");
+    const row = container.querySelector('.bear-side-canvas[data-key="b"]')!;
+    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain(canvasStrings.typeChanged("book"));
+    await screen.findByTitle(titleWithType("乙", "book"));
+    expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
+    expect(container.querySelector(".bear-canvas-title-btn")?.textContent).toContain("甲");
+    expect(screen.getByDisplayValue("甲")).toBeTruthy();
+  });
+
+  it("换用法失败提示这一次的原因，没有撤销，再失败写新的原因", async () => {
+    const doc = makeDoc("甲");
+    docs.set("a", { ...doc, xuegen: { ...doc.xuegen, type: "note" } });
+    listItems = [{ id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }];
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await screen.findByTitle(titleWithType("甲"));
+    readErrors.set("a", "第一次没写成");
+    const row = container.querySelector('.bear-side-canvas[data-key="a"]')!;
+    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    const first = await screen.findByRole("status");
+    expect(first.textContent).toBe(canvasStrings.changeTypeFailed("第一次没写成"));
+    expect(within(first).queryByRole("button", { name: canvasStrings.undo })).toBeNull();
+    readErrors.set("a", "第二次没写成");
+    await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(canvasStrings.changeTypeFailed("第二次没写成")),
+    );
+  });
+
+  it("同一张画布正在换的时候连点两下只换一次", async () => {
+    const doc = makeDoc("甲");
+    docs.set("a", { ...doc, xuegen: { ...doc.xuegen, type: "note" } });
+    listItems = [{ id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }];
+    const baseImpl = clientMock.data.getMockImplementation()!;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    clientMock.data.mockImplementation(async (request: Record<string, unknown>) => {
+      if (request.kind === "canvas.read" && request.id === "a") await gate;
+      return baseImpl(request);
+    });
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await screen.findByTitle(titleWithType("甲"));
+    const row = container.querySelector('.bear-side-canvas[data-key="a"]')!;
+    const clickChange = async (): Promise<void> => {
+      await userEvent.click(row.querySelector<HTMLButtonElement>(".bear-side-folder-more")!);
+      await userEvent.click(screen.getByRole("button", { name: canvasStrings.switchType("book") }));
+    };
+    await clickChange();
+    await clickChange();
+    release();
+    await screen.findByRole("status");
+    const requests = clientMock.data.mock.calls.map((call: Record<string, unknown>[]) => call[0] as Record<string, unknown>);
+    expect(requests.filter((request) => request.kind === "canvas.read" && request.id === "a")).toHaveLength(1);
+    expect(requests.filter((request) => request.kind === "canvas.patch" && request.id === "a")).toHaveLength(1);
+  });
+
   it("课程会话里点画布不切回总控，右侧学习栏隐藏，返回对话回到会话", async () => {
     docs.set("a", makeDoc("画布甲", "甲"));
-    listItems = [{ id: "a", title: "画布甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "a", title: "画布甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const courseTabs = {
       items: [
@@ -358,7 +468,7 @@ describe("ShellWithSidebar 画布页", () => {
       onPick,
     };
     const { container } = render(<ShellWithSidebar {...props({ tabs: courseTabs, sessionTitle: "CTM" })} />);
-    const row = await screen.findByTitle("画布甲");
+    const row = await screen.findByTitle(titleWithType("画布甲"));
     await userEvent.click(row);
     expect(onPick).not.toHaveBeenCalled();
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
@@ -375,16 +485,16 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, type: "note", created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
-    await userEvent.click(await screen.findByTitle("甲"));
+    await userEvent.click(await screen.findByTitle(titleWithType("甲")));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await screen.findByDisplayValue("甲");
     const row = screen
-      .getAllByTitle("甲")
+      .getAllByTitle(titleWithType("甲"))
       .map((element) => element.closest(".bear-side-canvas"))
       .find((element) => element !== null);
     const more = row?.querySelector<HTMLButtonElement>(".bear-side-folder-more");
@@ -401,8 +511,8 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("回收站计数把画布算进去，回收站页有画布组", async () => {
     docs.set("a", makeDoc("甲"));
-    listItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 0 }];
-    trashItems = [{ id: "t1", title: "旧画布", subject: null, created: NOW, updated: NOW, nodes: 0 }];
+    listItems = [{ id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }];
+    trashItems = [{ id: "t1", title: "旧画布", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 }];
     const { container } = render(<ShellWithSidebar {...props()} />);
     await waitFor(() => expect(screen.getByTitle("回收站").textContent).toBe("回收站 · 1"));
     await userEvent.click(screen.getByTitle("回收站"));
@@ -415,12 +525,12 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, type: "note", created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
-    const row = (await screen.findByTitle("乙")).closest(".bear-side-canvas");
+    const row = (await screen.findByTitle(titleWithType("乙"))).closest(".bear-side-canvas");
     const more = row?.querySelector<HTMLButtonElement>(".bear-side-folder-more");
     if (more === null || more === undefined) throw new Error("no more button");
     await userEvent.click(more);
@@ -438,18 +548,18 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, type: "note", created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     trashSuffix = "-2";
     restoreAs = "a-3";
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
-    await userEvent.click(await screen.findByTitle("甲"));
+    await userEvent.click(await screen.findByTitle(titleWithType("甲")));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await screen.findByDisplayValue("甲");
     const row = screen
-      .getAllByTitle("甲")
+      .getAllByTitle(titleWithType("甲"))
       .map((element) => element.closest(".bear-side-canvas"))
       .find((element) => element !== null);
     const more = row?.querySelector<HTMLButtonElement>(".bear-side-folder-more");
@@ -468,7 +578,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("文件被外面删掉只显示这张画布不在了，不出撤销", async () => {
     docs.set("a", makeDoc("甲", "甲"));
-    listItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 1 }];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     function Reloader(): JSX.Element {
       const reload = useVaultReloadAll();
@@ -480,7 +590,7 @@ describe("ShellWithSidebar 画布页", () => {
         <Reloader />
       </VaultReloadProvider>,
     );
-    await userEvent.click(await screen.findByTitle("甲"));
+    await userEvent.click(await screen.findByTitle(titleWithType("甲")));
     await screen.findByDisplayValue("甲");
     listItems = [];
     readErrors.set("a", "找不到画布。");
@@ -492,7 +602,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("回收站恢复画布后用返回的新号打开", async () => {
     docs.set("a", makeDoc("甲", "甲"));
-    trashItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
+    trashItems = [{ id: "a", title: "甲", subject: null, type: "note", created: NOW, updated: NOW, nodes: 1 }];
     restoreAs = "a-2";
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(screen.getByTitle("回收站"));
@@ -539,7 +649,7 @@ describe("ShellWithSidebar 画布页", () => {
       },
     };
     docs.set("c", withFold);
-    listItems = [{ id: "c", title: "画布", subject: "subject-a", created: NOW, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: "subject-a", type: "note", created: NOW, updated: NOW, nodes: 1 }];
     const onCourseRequest = vi.fn();
     const { container } = render(
       <ShellWithSidebar
@@ -548,7 +658,7 @@ describe("ShellWithSidebar 画布页", () => {
         })}
       />,
     );
-    await userEvent.click(await screen.findByTitle("画布"));
+    await userEvent.click(await screen.findByTitle(titleWithType("画布")));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     const make = await screen.findByRole("button", { name: canvasStrings.foldMakeCards });
     await userEvent.click(make);
@@ -578,7 +688,7 @@ describe("ShellWithSidebar 画布页", () => {
       },
     };
     docs.set("c", { ...doc, nodes: [card], rest: emptyRest() });
-    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: null, type: "note", created: NOW, updated: NOW, nodes: 1 }];
     window.localStorage.setItem("xuegen.nav.page", "canvas");
     window.localStorage.setItem("xuegen.canvas.current", "c");
     const base = props();
@@ -597,7 +707,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("画布概念卡点「看那节课的对话」跳到会话页并把文件交给 onPick", async () => {
     docs.set("c", makeConceptDoc());
-    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: null, type: "note", created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const onOpenCourse = vi.fn();
     const onCourseRequest = vi.fn();
@@ -617,7 +727,7 @@ describe("ShellWithSidebar 画布页", () => {
         })}
       />,
     );
-    await userEvent.click(await screen.findByTitle("画布"));
+    await userEvent.click(await screen.findByTitle(titleWithType("画布")));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await userEvent.click(await screen.findByRole("button", { name: conceptStrings.openLessonSession }));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull());
@@ -629,7 +739,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("画布概念卡的目标就是当前会话时也离开画布", async () => {
     docs.set("c", makeConceptDoc());
-    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: null, type: "note", created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const { container } = render(
       <ShellWithSidebar
@@ -643,7 +753,7 @@ describe("ShellWithSidebar 画布页", () => {
         })}
       />,
     );
-    await userEvent.click(await screen.findByTitle("画布"));
+    await userEvent.click(await screen.findByTitle(titleWithType("画布")));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await userEvent.click(await screen.findByRole("button", { name: conceptStrings.openLessonSession }));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull());
@@ -717,8 +827,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("home-1", { ...home, xuegen: { ...home.xuegen, subject: "discrete-math", home: true } });
     docs.set("own-1", makeDoc("自己的"));
     listItems = [
-      { id: "home-1", title: "画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
-      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
+      { id: "home-1", title: "画布", subject: "discrete-math", type: "note", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "own-1", title: "自己的", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 },
     ];
     window.localStorage.setItem("xuegen.nav.page", "canvas");
     window.localStorage.setItem("xuegen.canvas.current", "home-1");
@@ -748,15 +858,15 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("侧栏「画布」一组去掉科目画布，科目已不在侧栏时仍列出；只有科目画布的科目在「科目」里有它", async () => {
     listItems = [
-      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
-      { id: "sub-1", title: "科目画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
-      { id: "orphan-1", title: "孤儿画布", subject: "gone", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "own-1", title: "自己的", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 },
+      { id: "sub-1", title: "科目画布", subject: "discrete-math", type: "note", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "orphan-1", title: "孤儿画布", subject: "gone", type: "note", created: NOW, updated: NOW, nodes: 0, home: true },
     ];
     const domains = [{ id: "discrete-math", title: "离散数学" }];
     const { container } = render(
       <ShellWithSidebar {...props({ planbook: <DomainsPlanbook domains={domains} /> })} />,
     );
-    await screen.findByTitle("自己的");
+    await screen.findByTitle(titleWithType("自己的"));
     expect(container.querySelector('.bear-side-canvas[data-key="own-1"]')).not.toBeNull();
     expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
     expect(container.querySelector('.bear-side-canvas[data-key="orphan-1"]')).not.toBeNull();
@@ -808,7 +918,7 @@ describe("ShellWithSidebar 画布页", () => {
     const home = makeDoc("画布");
     docs.set("home-1", { ...home, xuegen: { ...home.xuegen, subject: "discrete-math", home: true } });
     listItems = [
-      { id: "home-1", title: "画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "home-1", title: "画布", subject: "discrete-math", type: "note", created: NOW, updated: NOW, nodes: 0, home: true },
     ];
     window.localStorage.setItem("xuegen.nav.page", "canvas");
     window.localStorage.setItem("xuegen.canvas.current", "home-1");
@@ -838,11 +948,11 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("科目清单还没读到时科目画布先不列", async () => {
     listItems = [
-      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
-      { id: "sub-1", title: "科目画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "own-1", title: "自己的", subject: null, type: "note", created: NOW, updated: NOW, nodes: 0 },
+      { id: "sub-1", title: "科目画布", subject: "discrete-math", type: "note", created: NOW, updated: NOW, nodes: 0, home: true },
     ];
     const { container } = render(<ShellWithSidebar {...props()} />);
-    await screen.findByTitle("自己的");
+    await screen.findByTitle(titleWithType("自己的"));
     expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
   });
 });
@@ -948,6 +1058,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
         id: "home-1",
         title: "离散画布",
         subject: "discrete-math",
+        type: "note",
         created: NOW,
         updated: NOW,
         nodes: 0,
@@ -1252,6 +1363,7 @@ describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
         id: "b-1",
         title: "乙科画布",
         subject: "subject-b",
+        type: "note",
         created: NOW,
         updated: NOW,
         nodes: 0,
@@ -1387,6 +1499,7 @@ describe("ShellWithSidebar 画布上的学习栏", () => {
         id: "home-1",
         title: "离散画布",
         subject: "discrete-math",
+        type: "note",
         created: NOW,
         updated: NOW,
         nodes: 1,

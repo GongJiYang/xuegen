@@ -1111,6 +1111,37 @@ describe("画布全关守卫", () => {
     expect(clientMock.send).not.toHaveBeenCalled();
   });
 
+  it("只写 type: note、不写 plugins 的画布同样全关，只剩基础清单里的控件，不发模型请求", async () => {
+    const emptyBase = makeDoc("", []);
+    docs.set("empty-note", { ...emptyBase, xuegen: { ...emptyBase.xuegen, type: "note" } });
+    setView("empty-note");
+    const empty = renderPage("empty-note");
+    await screen.findByText(canvasStrings.emptyPlainTitle);
+    assertControlsAllowed("type note 的空画布");
+    empty.unmount();
+
+    const allBase = allKindsDoc();
+    const typedXuegen = { ...allBase.xuegen, type: "note" as const };
+    delete typedXuegen.plugins;
+    docs.set("typed-note", { ...allBase, xuegen: typedXuegen });
+    setView("typed-note");
+    const all = renderPage("typed-note");
+    await waitSlotsVisible(all.container, 10);
+    await waitFor(() => expect(all.container.textContent).toContain(canvasStrings.foldVerified));
+    await checkCanvasStates(
+      all.container,
+      "type note 的画布",
+      ["n1", "m1", "m2", "m3", "m4", "c1", "a1", "k1", "f1", "k2"],
+      ["e-user", "e-ai", "e-flow"],
+    );
+    expect(clientMock.send).not.toHaveBeenCalled();
+    const requestKinds = clientMock.data.mock.calls.map(
+      (call) => (call[0] as { kind: string }).kind,
+    );
+    expect(requestKinds).not.toContain("subject.outline");
+    expect(requestKinds).not.toContain("course.today");
+  });
+
   const PLUGIN_EXPECTATIONS: Record<
     string,
     { kind: "controls"; labels: readonly string[] } | { kind: "none"; reason: string }

@@ -48,14 +48,15 @@ vi.mock("../../core/canvas/use-canvases.js", () => ({
   useCanvases: () => ({
     status: "ready",
     items: [
-      { id: "c1", title: "画布一", subject: null, created: "2026-12-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
-      { id: "home-discrete", title: "离散数学", subject: "discrete-math", home: true, created: "2026-12-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
+      { id: "c1", title: "画布一", subject: null, type: "note", created: "2026-12-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
+      { id: "home-discrete", title: "离散数学", subject: "discrete-math", type: "book", home: true, created: "2026-12-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
     ],
     error: null,
     create: vi.fn(),
     trash: vi.fn(),
     restore: vi.fn(),
     rename: vi.fn(),
+    changeType: vi.fn(),
     reload: vi.fn(),
   }),
 }));
@@ -294,7 +295,7 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     expect(input?.value).toBe("画布一");
     await userEvent.keyboard("{Escape}");
     expect(canvas.querySelector(".bear-side-canvas-input")).toBeNull();
-    expect(canvas.querySelector<HTMLButtonElement>('[title="画布一"]')).not.toBeNull();
+    expect(canvas.querySelector<HTMLButtonElement>('[title="画布一 · 画布笔记"]')).not.toBeNull();
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
     await userEvent.keyboard("{Escape}");
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
