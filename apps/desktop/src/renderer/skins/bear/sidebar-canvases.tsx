@@ -1,10 +1,11 @@
 import { useRef, useState, type ReactElement } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { CanvasType } from "@shared/canvas-types.js";
-import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import { compareText } from "@shared/text-order.js";
 import { canvasStrings, canvasTypeName } from "../../core/canvas/strings.js";
 import { IconBookOpen, IconCanvas, IconPlus } from "./side-icons.js";
+
+export { sidebarCanvasItems } from "../../core/nav/canvas-list.js";
 
 const VISIBLE_COUNT = 8;
 
@@ -15,23 +16,6 @@ function titleOf(item: CanvasListItem): string {
 function timeOf(value: string): number {
   const time = Date.parse(value);
   return Number.isNaN(time) ? 0 : time;
-}
-
-export function sidebarCanvasItems(
-  items: readonly CanvasListItem[],
-  subjectIds: readonly string[] | null,
-): CanvasListItem[] {
-  const selected = new Set<string>();
-  for (const item of items) {
-    if (item.broken === true || item.home !== true || item.subject === null) continue;
-    const best = pickSubjectHomeCanvas(items, item.subject);
-    if (best !== null) selected.add(best.id);
-  }
-  return items.filter((item) => {
-    if (!selected.has(item.id)) return true;
-    if (subjectIds === null) return false;
-    return item.subject === null || !subjectIds.includes(item.subject);
-  });
 }
 
 export function filterCanvases(items: readonly CanvasListItem[], query: string): CanvasListItem[] {

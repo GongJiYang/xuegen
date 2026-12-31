@@ -64,6 +64,7 @@ function lessonRow(overrides: Partial<FolderRow> & { file: string; title: string
     current: false,
     lesson: null,
     date: "11-16",
+    day: "2026-11-16",
     topic: "",
     busy: false,
     ...overrides,

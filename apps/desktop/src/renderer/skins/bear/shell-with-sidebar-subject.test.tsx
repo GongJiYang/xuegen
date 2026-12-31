@@ -52,6 +52,7 @@ const SESSIONS: Folder = {
       current: true,
       lesson: null,
       date: "12-22",
+      day: "2026-12-22",
       topic: "",
       busy: false,
     },

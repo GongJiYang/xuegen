@@ -28,6 +28,7 @@ const FOLDER: Folder = {
       current: true,
       lesson: "D5",
       date: "12-10",
+      day: "2026-12-10",
       topic: "集合",
       busy: false,
     },

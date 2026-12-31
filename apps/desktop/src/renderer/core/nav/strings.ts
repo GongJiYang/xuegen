@@ -40,4 +40,11 @@ export const navStrings = {
   searchRow: "搜索",
   searchPlaceholder: "搜索会话标题",
   noMatch: "没有找到",
+  agoJustNow: "刚刚",
+  agoMinutes: (count: number): string => `${count} 分钟`,
+  agoHours: (count: number): string => `${count} 小时`,
+  agoYesterday: "昨天",
+  agoDays: (count: number): string => `${count} 天`,
+  agoMonths: (count: number): string => `${count} 个月`,
+  agoYears: (count: number): string => `${count} 年`,
 } as const;

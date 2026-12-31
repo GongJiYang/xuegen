@@ -41,6 +41,7 @@ export interface FolderRow {
   lesson: string | null;
   /** 「MM-DD」 of the session group. */
   date: string;
+  day: string;
   /** Short lesson topic, e.g. "抽象机语义"; "" when the title names none. */
   topic: string;
   /** 书的会话行（侧栏前面画书本图标）。 */
@@ -203,6 +204,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         current: row.current,
         lesson: null,
         date: group.date.slice(5),
+        day: group.date,
         topic: "",
         busy: busyFiles.includes(row.file),
         ...(row.kind === "book" ? { book: true } : {}),
