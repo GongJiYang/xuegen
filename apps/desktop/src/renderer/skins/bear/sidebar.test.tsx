@@ -11,6 +11,7 @@ import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { SidebarLayout } from "@shared/sidebar-layout.js";
 import { CANVAS_TYPES } from "@shared/canvas-types.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -114,6 +115,7 @@ function renderSidebar({
   onRenameCanvas = vi.fn(),
   onTrashCanvas = vi.fn(),
   onChangeCanvasType = vi.fn(),
+  layout = null as SidebarLayout | null,
   trashCount = 0,
 }: {
   page?: NavPage;
@@ -135,6 +137,7 @@ function renderSidebar({
   onRenameCanvas?: (id: string, title: string) => void;
   onTrashCanvas?: (id: string) => void;
   onChangeCanvasType?: (id: string, type: string) => void;
+  layout?: SidebarLayout | null;
   trashCount?: number;
 } = {}) {
   return render(
@@ -153,6 +156,7 @@ function renderSidebar({
       onOpenSubjectPage={onOpenSubjectPage}
       subjectId={subjectId}
       canvases={canvases}
+      layout={layout}
       canvasId={canvasId}
       onOpenCanvas={onOpenCanvas}
       onCreateCanvas={onCreateCanvas}
@@ -826,7 +830,7 @@ describe("BearSidebar 搜索行和窄栏", () => {
     expect(search.compareDocumentPosition(canvasButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("收起时六个方块取最前面六项的第一个字，空名字和 emoji 取对", () => {
+  it("收起时没有布局文件全算未归类，只有一块「…」，点开能看到空名字和 emoji 的项", async () => {
     const canvases = [
       canvas("a", { title: "" }),
       canvas("b", { title: "😀数学" }),
@@ -834,14 +838,19 @@ describe("BearSidebar 搜索行和窄栏", () => {
     ];
     const { container } = renderSidebar({ collapsed: true, canvases });
     const tiles = [...container.querySelectorAll<HTMLButtonElement>(".bear-side-tile")];
-    expect(tiles).toHaveLength(6);
-    expect(tiles[0]?.textContent).toContain("没");
-    expect(tiles[1]?.textContent).toContain("😀");
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]?.textContent).toBe("…");
+    expect(tiles[0]?.getAttribute("aria-label")).toBe("未归类，7 项");
+    await userEvent.click(tiles[0]!);
+    const dialog = await screen.findByRole("dialog", { name: navStrings.unclassified });
+    expect(dialog.querySelector('.bear-side-row[data-key="canvas:a"]')?.textContent).toContain(canvasStrings.untitled);
+    expect(dialog.querySelector('.bear-side-row[data-key="canvas:b"]')?.textContent).toContain("😀数学");
   });
 
-  it("收起时方块点了和点那一行一样；选中的有描边和 aria-current", async () => {
+  it("收起时置顶方块点了直接打开；选中的有描边和 aria-current", async () => {
     const onOpenCanvas = vi.fn();
-    const { container } = renderSidebar({ collapsed: true, page: "canvas", canvasId: "a", canvases: [canvas("a", { title: "甲" }), canvas("b", { title: "乙" })], onOpenCanvas });
+    const layout = { version: 1 as const, pins: ["canvas:a", "canvas:b"], areas: [], loose: [] };
+    const { container } = renderSidebar({ collapsed: true, page: "canvas", canvasId: "a", canvases: [canvas("a", { title: "甲" }), canvas("b", { title: "乙" })], layout, onOpenCanvas });
     const tiles = [...container.querySelectorAll<HTMLButtonElement>(".bear-side-tile")];
     expect(tiles[0]?.classList.contains("is-on")).toBe(true);
     expect(tiles[0]?.getAttribute("aria-current")).toBe("page");
@@ -856,13 +865,15 @@ describe("BearSidebar 搜索行和窄栏", () => {
     expect(container.querySelector(".bear-side-tile")).toBeNull();
   });
 
-  it("收起时方块有今日蓝点和待答点，提示用 tooltip 不带 title", async () => {
+  it("收起时领域块有今日蓝点和待答点，提示用 tooltip 不带 title", async () => {
     const { container } = renderSidebar({
       collapsed: true,
+      layout: { version: 1, pins: [], areas: [{ id: "math", name: "离散数学", items: ["subject:discrete"] }], loose: [] },
       folders: [folder({ key: "subject:discrete", name: "离散数学", dot: "today", waiting: true, rows: [lessonRow({ file: "e1", title: "D5", waiting: true })] })],
     });
     const tile = container.querySelector<HTMLButtonElement>(".bear-side-tile");
     expect(tile?.getAttribute("title")).toBeNull();
+    expect(tile?.getAttribute("aria-label")).toBe("离散数学，1 项 · 今天有课 · 待答");
     expect(tile?.querySelector(".bear-side-tile-dot")).not.toBeNull();
     expect(tile?.querySelector(".bear-side-tile-ask")?.getAttribute("aria-label")).toBe(askStrings.waitingDot);
     await userEvent.hover(tile as HTMLButtonElement);

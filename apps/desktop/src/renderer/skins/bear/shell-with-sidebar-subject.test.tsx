@@ -15,6 +15,7 @@ import type { ShellProps } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
+import { navStrings } from "../../core/nav/strings.js";
 import { learningStrings } from "../../core/learning/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { strings } from "../../core/strings.js";
@@ -373,7 +374,7 @@ describe("ShellWithSidebar 科目页", () => {
     expect(container.querySelector('.bear-side-row[data-key="subject:discrete-math"] .bear-side-row-main')?.getAttribute("aria-current")).toBeNull();
   });
 
-  it("侧栏收起时正在看的科目方块高亮，到科目资料页仍高亮", async () => {
+  it("侧栏收起时正在看的科目所在领域块高亮，到科目资料页仍高亮", async () => {
     window.localStorage.setItem("xuegen.sidebar.collapsed", "1");
     listItems = [homeItem("discrete-math", "home-1", "离散数学")];
     const sink: DomainsSink = {
@@ -389,13 +390,15 @@ describe("ShellWithSidebar 科目页", () => {
     });
     const tile = (): HTMLElement => container.querySelector<HTMLElement>(".bear-side-tile")!;
     await userEvent.click(tile());
+    const dialog = await screen.findByRole("dialog", { name: navStrings.unclassified });
+    await userEvent.click(dialog.querySelector<HTMLButtonElement>(".bear-side-row-main")!);
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await waitFor(() => expect(tile().classList.contains("is-on")).toBe(true));
-    expect(tile().getAttribute("aria-current")).toBe("page");
+    expect(tile().getAttribute("aria-current")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: subjectStrings.materialsTop }));
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject");
     await waitFor(() => expect(tile().classList.contains("is-on")).toBe(true));
-    expect(tile().getAttribute("aria-current")).toBe("page");
+    expect(tile().getAttribute("aria-current")).toBeNull();
   });
 
   it("会话页点甲科，结果没回来时点另一个会话，晚到的结果不把人拉走", async () => {

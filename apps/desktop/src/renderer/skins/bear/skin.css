@@ -5464,7 +5464,11 @@
 [data-skin="bear"] .bear-side-search-chats { display:flex; flex-direction:column; margin-left:34px; }
 [data-skin="bear"] .bear-side-search-chat { display:flex; align-items:center; gap:6px; height:28px; padding:0 6px; border-radius:var(--r-1); color:var(--soft); font-size:var(--fs-1); line-height:var(--lh-1); text-align:left; white-space:nowrap; }
 [data-skin="bear"] .bear-side-search-chat:hover { background:var(--side-row-hover); color:var(--ink); }
-[data-skin="bear"] .bear-side-tile { position:relative; display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:var(--r-2); border:1px solid var(--rule); background:var(--gray-4); color:var(--ink); font-size:var(--fs-1b); line-height:var(--lh-1b); font-weight:600; flex:none; }
+[data-skin="bear"] .bear-side-tile { position:relative; display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:var(--r-2); border:1px solid var(--rule); background:var(--gray-4); color:var(--ink); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:600; white-space:nowrap; flex:none; }
+[data-skin="bear"] .bear-side-rail-sep { flex:none; width:24px; height:0; margin:4px 0; border-top:1px solid var(--rule); }
+[data-skin="bear"] .bear-pop.bear-side-rail-area { display:flex; flex-direction:column; box-sizing:border-box; width:248px; max-height:calc(100vh - var(--sp-4)); padding:var(--sp-2); border:1px solid var(--rule); border-radius:var(--r-3); background:var(--shell-bg); box-shadow:var(--shadow-3); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1b); }
+[data-skin="bear"] .bear-side-rail-area-head { flex:none; padding:2px var(--sp-2) 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); font-size:var(--fs-1b); line-height:var(--lh-1b); font-weight:600; }
+[data-skin="bear"] .bear-side-rail-area-list { display:flex; flex-direction:column; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
 [data-skin="bear"] .bear-side-tile[data-type="book"] { background:var(--accent-3); border-color:transparent; color:var(--accent-11); }
 [data-skin="bear"] .bear-side-tile:hover { background:var(--side-row-hover); }
 [data-skin="bear"] .bear-side-tile[data-type="book"]:hover { background:var(--accent-3); }

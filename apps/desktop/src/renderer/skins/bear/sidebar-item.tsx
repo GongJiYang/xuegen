@@ -7,9 +7,9 @@ import {
 } from "@animate-ui/react/primitives/radix-ui/tooltip";
 import { askStrings } from "../../core/chat/ask-strings.js";
 
-export function RailTip({ label, children }: { label: string; children: ReactElement }): ReactElement {
+export function RailTip({ label, children, suppressed = false }: { label: string; children: ReactElement; suppressed?: boolean }): ReactElement {
   return (
-    <Tooltip>
+    <Tooltip {...(suppressed ? { open: false } : {})}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipPortal>
         <TooltipContent

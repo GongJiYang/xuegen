@@ -1000,7 +1000,7 @@ describe("侧栏按领域分组：第一次的建议、旧对话、搜索和样�
     expect(container.querySelector('.bear-side-folder[data-key="other"]')).toBeNull();
   });
 
-  it("窄栏六个方块按 置顶 → 领域 → 未归类 的顺序取", () => {
+  it("窄栏按 置顶 → 领域 → 未归类 的顺序显示，点领域块看到里面的", async () => {
     const canvases = ["p", "a", "b", "l", "m", "n"].map((id, index) =>
       canvas(id, { title: ["甲", "乙", "丙", "丁", "戊", "己"][index] ?? id }),
     );
@@ -1026,7 +1026,15 @@ describe("侧栏按领域分组：第一次的建议、旧对话、搜索和样�
       />,
     );
     const tiles = [...container.querySelectorAll<HTMLButtonElement>(".bear-side-tile")];
-    expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual(["甲", "乙", "丙", "丁", "戊", "己"]);
+    expect(tiles.map((tile) => tile.textContent)).toEqual(["甲", "数学", "…"]);
+    expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual(["甲", "数学，2 项", "未归类，3 项"]);
+    expect(container.querySelector(".bear-side-rail-sep")).not.toBeNull();
+    await userEvent.click(tiles[1]!);
+    const dialog = await screen.findByRole("dialog", { name: "数学" });
+    expect([...dialog.querySelectorAll(".bear-side-row")].map((node) => node.getAttribute("data-key"))).toEqual([
+      "canvas:a",
+      "canvas:b",
+    ]);
   });
 
   it("悬停才出现的按钮上面没有透明的东西盖着；长领域名省略，三个按钮不被挤掉；都用变量", () => {
