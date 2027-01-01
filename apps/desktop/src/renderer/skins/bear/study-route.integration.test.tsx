@@ -1,3 +1,4 @@
+import "./test-element-animate.js";
 import { Fragment, StrictMode, useContext, useEffect, type ReactNode } from "react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

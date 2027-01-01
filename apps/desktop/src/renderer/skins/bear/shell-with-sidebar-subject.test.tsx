@@ -1,5 +1,6 @@
 // 接线：侧栏科目名字 → 页面 subject → Shell 的 planbook 换成 SubjectPage；
 // 科目页右上角是「问这门课」（点了打开这一科的问答会话），别的页仍是「和总控聊」。
+import "./test-element-animate.js";
 import { useContext, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";

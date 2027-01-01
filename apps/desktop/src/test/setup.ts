@@ -36,14 +36,6 @@ if (typeof window !== "undefined") {
   })) as unknown as typeof window.matchMedia;
 
   Element.prototype.scrollIntoView ??= vi.fn();
-  Element.prototype.animate ??= vi.fn(() => ({
-    cancel: vi.fn(),
-    finish: vi.fn(),
-    play: vi.fn(),
-    pause: vi.fn(),
-    finished: Promise.resolve(),
-  })) as unknown as Element["animate"];
-  Element.prototype.getAnimations ??= vi.fn(() => []) as unknown as Element["getAnimations"];
   globalThis.ResizeObserver ??= NoopObserver as unknown as typeof ResizeObserver;
   globalThis.MutationObserver ??= NoopObserver as unknown as typeof MutationObserver;
   globalThis.IntersectionObserver ??= class {
