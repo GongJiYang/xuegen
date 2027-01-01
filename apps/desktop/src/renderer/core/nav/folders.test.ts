@@ -1593,3 +1593,37 @@ describe("buildFolders：在学那一行", () => {
     });
   });
 });
+
+
+describe("buildFolders：chat: 键先认领", () => {
+  it("放进领域的对话不出现在科目和今天行里，空键或文件没了不生成项", () => {
+    const folders = buildFolders({
+      groups: groups(),
+      courses,
+      courseRows,
+      domains: domains(),
+      custom: [],
+      layout: {
+        version: 1,
+        pins: [],
+        areas: [{ id: "a", name: "甲", items: ["chat:ctm1", "chat:gone"] }],
+        loose: [],
+      },
+    });
+    expect(folders.find((folder) => folder.key === "chat:ctm1")?.rows.map((row) => row.file)).toEqual(["ctm1"]);
+    expect(folders.some((folder) => folder.key === "chat:gone")).toBe(false);
+    const otherFiles = folders
+      .filter((folder) => !folder.key.startsWith("chat:"))
+      .flatMap((folder) => folder.rows.map((row) => row.file));
+    expect(otherFiles).not.toContain("ctm1");
+    const viaChatKeys = buildFolders({
+      groups: groups(),
+      courses,
+      courseRows,
+      domains: domains(),
+      custom: [],
+      chatKeys: ["chat:ctm1"],
+    });
+    expect(viaChatKeys.find((folder) => folder.key === "chat:ctm1")?.rows.map((row) => row.file)).toEqual(["ctm1"]);
+  });
+});

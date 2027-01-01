@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
-import { insertNew, layoutItemKeys, seedLayout, type SidebarLayout } from "@shared/sidebar-layout.js";
+import {
+  applySidebarLayoutOp,
+  emptySidebarLayout,
+  insertNew,
+  layoutItemKeys,
+  sameSidebarLayout,
+  seedLayout,
+  type SidebarLayout,
+  type SidebarLayoutOp,
+} from "@shared/sidebar-layout.js";
 import * as client from "../client.js";
 import { useVaultReload } from "../board/reload-registry.js";
 import { buildCanvasList } from "./canvas-list.js";
@@ -16,10 +25,36 @@ export interface UseSidebarLayoutInput {
   onNotice?: (message: string) => void;
 }
 
+export type SidebarUndoOutcome = { ok: true } | { ok: false; error: string };
+
+export type SidebarUpdateOutcome =
+  | { ok: true; undo: () => Promise<SidebarUndoOutcome> }
+  | { ok: false; error: string };
+
 export interface SidebarLayoutState {
   layout: SidebarLayout | null;
   bad: boolean;
   error: string | null;
+  update(op: SidebarLayoutOp): Promise<SidebarUpdateOutcome>;
+}
+
+interface PendingOp {
+  id: number;
+  op: SidebarLayoutOp;
+  before: SidebarLayout;
+}
+
+interface QueueRef {
+  current: Promise<void>;
+}
+
+function enqueue<T>(queue: QueueRef, task: () => Promise<T>): Promise<T> {
+  const run = queue.current.then(task, task);
+  queue.current = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 function reasonOf(reason: unknown): string {
@@ -37,6 +72,9 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
   const readFailedRef = useRef(false);
   const writeBlockedRef = useRef(false);
   const writingRef = useRef(false);
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingRef = useRef<PendingOp[]>([]);
+  const seqRef = useRef(0);
   const noticeRef = useRef(onNotice);
   useEffect(() => {
     noticeRef.current = onNotice;
@@ -74,7 +112,10 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
         readFailedRef.current = false;
         setError(null);
         setBad(result.data.bad);
-        if (!(writeBlockedRef.current && result.data.layout === null && layoutRef.current !== null)) {
+        if (
+          pendingRef.current.length === 0 &&
+          !(writeBlockedRef.current && result.data.layout === null && layoutRef.current !== null)
+        ) {
           layoutRef.current = result.data.layout;
           setLayout(result.data.layout);
         }
@@ -112,8 +153,9 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
       layoutRef.current = next;
       setLayout(next);
       writingRef.current = true;
-      void client
-        .data({ kind: "sidebar.update", op: "seed", layout: next })
+      void enqueue(queueRef, () =>
+        client.data({ kind: "sidebar.update", op: "seed", layout: next }),
+      )
         .then((result) => {
           writingRef.current = false;
           if (!result.ok) {
@@ -121,8 +163,10 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
             setError(result.error);
             return;
           }
-          layoutRef.current = result.data.layout;
-          setLayout(result.data.layout);
+          if (pendingRef.current.length === 0) {
+            layoutRef.current = result.data.layout;
+            setLayout(result.data.layout);
+          }
           setBad(result.data.bad);
           if (result.data.bad) noticeRef.current?.(navStrings.sidebarLayoutBad);
         })
@@ -146,8 +190,7 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
     layoutRef.current = next;
     setLayout(next);
     writingRef.current = true;
-    void client
-      .data(request)
+    void enqueue(queueRef, () => client.data(request))
       .then((result) => {
         writingRef.current = false;
         if (!result.ok) {
@@ -155,8 +198,10 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
           setError(result.error);
           return;
         }
-        layoutRef.current = result.data.layout;
-        setLayout(result.data.layout);
+        if (pendingRef.current.length === 0) {
+          layoutRef.current = result.data.layout;
+          setLayout(result.data.layout);
+        }
         if (result.data.bad) {
           setBad(true);
           noticeRef.current?.(navStrings.sidebarLayoutBad);
@@ -168,5 +213,59 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
         setError(reasonOf(reason));
       });
   }, [loaded, ready, signature, assigned, layout]);
-  return { layout, bad, error };
+  const runChangeRef = useRef<(op: SidebarLayoutOp) => Promise<SidebarUpdateOutcome>>(() =>
+    Promise.resolve({ ok: false, error: "侧栏还没准备好" }),
+  );
+  const runChange = useCallback((op: SidebarLayoutOp): Promise<SidebarUpdateOutcome> => {
+    const before = layoutRef.current ?? emptySidebarLayout();
+    const optimistic = applySidebarLayoutOp(before, op);
+    const entry: PendingOp = { id: (seqRef.current += 1), op, before };
+    pendingRef.current = [...pendingRef.current, entry];
+    if (!sameSidebarLayout(optimistic, before)) {
+      layoutRef.current = optimistic;
+      setLayout(optimistic);
+    }
+    const restore = (reason: string): SidebarUpdateOutcome => {
+      const later = pendingRef.current.filter((item) => item.id > entry.id);
+      const replayed = later.reduce((acc, item) => applySidebarLayoutOp(acc, item.op), entry.before);
+      layoutRef.current = replayed;
+      setLayout(replayed);
+      setError(reason);
+      return { ok: false, error: reason };
+    };
+    const request = { kind: "sidebar.update" as const, ...op };
+    return enqueue(queueRef, () => client.data(request))
+      .then((result) => {
+        pendingRef.current = pendingRef.current.filter((item) => item.id !== entry.id);
+        if (!result.ok) return restore(result.error);
+        const written = result.data.layout;
+        const later = pendingRef.current.filter((item) => item.id > entry.id);
+        if (later.length === 0 && !writingRef.current) {
+          layoutRef.current = written;
+          setLayout(written);
+        }
+        setBad(result.data.bad);
+        if (result.data.bad) noticeRef.current?.(navStrings.sidebarLayoutBad);
+        setError(null);
+        let undone = false;
+        const undo = async (): Promise<SidebarUndoOutcome> => {
+          if (undone) return { ok: true };
+          const outcome = await runChangeRef.current({ op: "replace", expect: written, next: entry.before });
+          if (!outcome.ok) return outcome;
+          undone = true;
+          return { ok: true };
+        };
+        const success: SidebarUpdateOutcome = { ok: true, undo };
+        return success;
+      })
+      .catch((reason: unknown) => {
+        pendingRef.current = pendingRef.current.filter((item) => item.id !== entry.id);
+        return restore(reasonOf(reason));
+      });
+  }, []);
+  useEffect(() => {
+    runChangeRef.current = runChange;
+  }, [runChange]);
+  const update = useCallback((op: SidebarLayoutOp) => runChange(op), [runChange]);
+  return { layout, bad, error, update };
 }

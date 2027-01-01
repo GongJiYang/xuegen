@@ -1,5 +1,5 @@
 import type { DataResponse } from "../../shared/data-protocol.js";
-import type { SidebarRequest } from "../../shared/sidebar-layout.js";
+import type { SidebarRequest, SidebarUpdateOp } from "../../shared/sidebar-layout.js";
 import { readSidebar, updateSidebar } from "../../agent/sidebar-store.js";
 import { readVaultRoot } from "./vault.js";
 
@@ -19,6 +19,12 @@ function sidebarErrorMessage(error: unknown): string {
   return "画布文件现在读写不了";
 }
 
+function updateOpOf(request: Extract<SidebarRequest, { kind: "sidebar.update" }>): SidebarUpdateOp {
+  const { kind, ...op } = request;
+  void kind;
+  return op;
+}
+
 export function sidebarRun(request: SidebarRequest): DataResponse {
   const vault = readVaultRoot();
   if (!vault) {
@@ -34,15 +40,7 @@ export function sidebarRun(request: SidebarRequest): DataResponse {
     }
     return {
       ok: true,
-      data: updateSidebar(
-        vault,
-        {
-          op: request.op,
-          layout: request.layout,
-          ...(request.remove === undefined ? {} : { remove: request.remove }),
-        },
-        new Date().toISOString(),
-      ),
+      data: updateSidebar(vault, updateOpOf(request), new Date().toISOString()),
     };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

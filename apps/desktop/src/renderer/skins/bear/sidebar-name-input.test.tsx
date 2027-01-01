@@ -152,6 +152,7 @@ function entryOf(type: CanvasType, overrides: Partial<SidebarEntry> = {}): Sideb
     busy: true,
     chats: [],
     open: "canvas",
+    isChat: false,
     ...overrides,
   };
 }

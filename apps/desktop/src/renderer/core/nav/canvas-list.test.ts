@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import { deleteArea, type SidebarLayout } from "@shared/sidebar-layout.js";
 import {
   buildFolders,
   type CustomFolder,
@@ -88,6 +89,7 @@ function entry(key: string, over: Partial<SidebarEntry> = {}): SidebarEntry {
     busy: false,
     chats: [],
     open: "canvas",
+    isChat: false,
     ...over,
   };
 }
@@ -726,5 +728,88 @@ describe("filterCanvasList 搜索", () => {
       "subject:gamma",
     ]);
     expect(filterCanvasList(entries, "没有这个", "未命名")).toEqual([]);
+  });
+});
+
+
+describe("放进领域的对话 chat: 项", () => {
+  const FILE = "/home/sessions/2026-12-20T09-00-00-000Z_calc1.jsonl";
+  const CHAT_KEY = "chat:2026-12-20T09-00-00-000Z_calc1.jsonl";
+  const groups = [
+    {
+      date: "2026-12-20",
+      label: "今天",
+      rows: [courseSession(FILE, "10:00", "alpha-course", "D1 甲")],
+    },
+  ];
+  const layoutWithChat: SidebarLayout = {
+    version: 1,
+    pins: [],
+    areas: [{ id: "a", name: "领域", items: [CHAT_KEY] }],
+    loose: ["subject:alpha"],
+  };
+  const foldersOf = (extra: Record<string, unknown> = {}) =>
+    buildFolders({
+      groups,
+      courses: [],
+      courseRows: [{ slug: "alpha-course", label: "甲学科（甲版）" }],
+      domains: domainSource([{ id: "alpha", title: "甲学科", courses: ["alpha-course"] }]),
+      custom: [],
+      ...extra,
+    });
+
+  it("buildFolders 先认领 chat: 键，科目里不再有；文件没了也不出错", () => {
+    const claimed = foldersOf({ layout: layoutWithChat });
+    expect(claimed.find((folder) => folder.key === CHAT_KEY)?.rows.map((item) => item.file)).toEqual([FILE]);
+    expect(
+      claimed
+        .filter((folder) => folder.key !== CHAT_KEY)
+        .flatMap((folder) => folder.rows.map((item) => item.file)),
+    ).not.toContain(FILE);
+    const missingLayout: SidebarLayout = {
+      version: 1,
+      pins: [],
+      areas: [{ id: "a", name: "领域", items: ["chat:gone.jsonl"] }],
+      loose: ["subject:alpha"],
+    };
+    const missing = foldersOf({ layout: missingLayout });
+    expect(missing.some((folder) => folder.key === "chat:gone.jsonl")).toBe(false);
+    expect(missing.find((folder) => folder.key === "subject:alpha")?.rows.map((item) => item.file)).toEqual([FILE]);
+    expect(missingLayout.areas[0]?.items).toEqual(["chat:gone.jsonl"]);
+  });
+
+  it("buildCanvasList 对话自成一项只出现一次，open chat，名字是标题；删掉领域回到原来的科目", () => {
+    const folders = foldersOf();
+    const entries = buildCanvasList({ canvases: [], folders, subjectsReady: true, layout: layoutWithChat });
+    const chat = entries.find((item) => item.key === CHAT_KEY);
+    expect(chat).toMatchObject({
+      isChat: true,
+      open: "chat",
+      name: "D1 甲",
+      canvasId: null,
+      subjectId: null,
+      chats: [expect.objectContaining({ file: FILE })],
+    });
+    const subject = entries.find((item) => item.key === "subject:alpha");
+    expect(subject?.isChat).toBe(false);
+    expect(subject?.chats.some((item) => item.file === FILE)).toBe(false);
+    expect(entries.flatMap((item) => item.chats).filter((item) => item.file === FILE)).toHaveLength(1);
+
+    const afterLayout = deleteArea(layoutWithChat, { id: "a" });
+    const after = buildCanvasList({ canvases: [], folders, subjectsReady: true, layout: afterLayout });
+    expect(after.some((item) => item.isChat)).toBe(false);
+    expect(after.find((item) => item.key === "subject:alpha")?.chats.map((item) => item.file)).toEqual([FILE]);
+  });
+
+  it("文件没了的跳过，键留在布局里", () => {
+    const missingLayout: SidebarLayout = {
+      version: 1,
+      pins: [],
+      areas: [{ id: "a", name: "领域", items: ["chat:gone.jsonl"] }],
+      loose: ["subject:alpha"],
+    };
+    const entries = buildCanvasList({ canvases: [], folders: foldersOf(), subjectsReady: true, layout: missingLayout });
+    expect(entries.some((item) => item.isChat)).toBe(false);
+    expect(missingLayout.areas[0]?.items).toEqual(["chat:gone.jsonl"]);
   });
 });
