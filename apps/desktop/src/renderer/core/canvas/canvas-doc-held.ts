@@ -33,7 +33,14 @@ export function flushHeld(session: Session): void {
 }
 
 export function flushForSend(session: Session, arm: () => void): Promise<void> | null {
-  if (session.held.length === 0) return null;
+  if (
+    session.held.length === 0 &&
+    session.waiting.length === 0 &&
+    session.inFlight === null &&
+    session.pending.length === 0
+  ) {
+    return null;
+  }
   return new Promise<void>((resolve) => {
     session.waiters.push(resolve);
     session.forceAll = true;

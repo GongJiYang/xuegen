@@ -17,6 +17,8 @@ import { VaultReloadProvider } from "../../core/board/reload-registry.js";
 import { useVaultReloadTriggers } from "../../core/board/use-vault-reload.js";
 import { useCanvasDoc, type CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { clearUndoStore } from "../../core/canvas/undo-store.js";
+import { createFinishDeps } from "../../core/canvas/finish-deps.js";
+import { checkFinish, resetFinishStore } from "../../core/canvas/finish-store.js";
 import { useCanvasPageCardHeight } from "./canvas-page-height.js";
 
 const clientMock = vi.hoisted(() => {
@@ -172,6 +174,7 @@ beforeEach(() => {
   clock = Date.parse(NOW);
   patchCalls = [];
   clearUndoStore();
+  resetFinishStore();
   clientMock.listeners.length = 0;
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: Record<string, unknown>) => {
@@ -181,6 +184,12 @@ beforeEach(() => {
       } catch {
         return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
       }
+    }
+    if (request.kind === "course.recordStatus") {
+      return Promise.resolve({
+        ok: true,
+        data: { exists: true, pending: false, done: true, verified: false, left: null, summary: null },
+      });
     }
     if (request.kind === "canvas.patch") {
       const patch = request.patch as CanvasPatch;
@@ -253,6 +262,42 @@ describe("打开画布不写文件，留着的高度和浮上等真的改动一�
     expect(final.nodes.at(-1)?.id).toBe("n1");
     expect(final.xuegen.worked).toBe(final.xuegen.updated);
     expect(final.xuegen.worked).not.toBe(OLD_WORKED);
+  });
+
+  it("有学完的课、高度不准的画布，打开等 2 秒，文件字节不变", async () => {
+    const key = "epp/D8";
+    writeDoc(makeDoc([material("m1"), note("n1")], {
+      learning: key,
+      lessons: {
+        [key]: {
+          course: "epp",
+          lesson: "D8",
+          topic: "课",
+          sections: [],
+          missing: [],
+          at: OLD_UPDATED,
+          finish: { record: "2026-12-14-01", at: OLD_UPDATED, undoable: true },
+        },
+      },
+    }));
+    const oldTime = new Date("2026-12-01T00:00:00.000Z");
+    utimesSync(file, oldTime, oldTime);
+    const beforeBytes = readFileSync(file);
+    const beforeMtime = statSync(file).mtimeMs;
+    const sizes = sizesWith({ m1: 140, n1: 80 });
+    const hook = renderOpen("a", sizes);
+    await waitFor(() => expect(hook.result.current.status).toBe("ready"));
+    await settle();
+    await act(async () => {
+      await checkFinish("a", key, createFinishDeps(() => undefined, "a"));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    });
+    expect(patchCalls).toHaveLength(0);
+    hook.unmount();
+    expect(readFileSync(file).equals(beforeBytes)).toBe(true);
+    expect(statSync(file).mtimeMs).toBe(beforeMtime);
   });
 
   it("文件在外面变了重读时，留着的高度叠在新内容上，不丢也不触发写", async () => {

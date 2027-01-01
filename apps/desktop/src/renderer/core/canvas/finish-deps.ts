@@ -17,36 +17,46 @@ async function readCanvas(canvasId: string): Promise<CanvasDoc> {
   return result.data;
 }
 
+function sendBackground(
+  input: Parameters<FinishDeps["background"]>[0],
+  requestId: string,
+  resolve: (value: Awaited<ReturnType<FinishDeps["background"]>>) => void,
+): void {
+  let unsubscribe = (): void => undefined;
+  const cleanup = (): void => {
+    unsubscribe();
+  };
+  unsubscribe = client.subscribe((event) => {
+    if (event.type === "canvas-finish-reply" && event.requestId === requestId) {
+      cleanup();
+      resolve(event.ok ? { ok: true, state: event.state } : { ok: false, error: event.error });
+      return;
+    }
+    if (event.type === "fatal" || (event.type === "agent-status" && event.status !== "ready")) {
+      cleanup();
+      resolve({ ok: false, error: "学根中途关掉了" });
+    }
+  });
+  client.send({
+    type: "canvas-finish",
+    requestId,
+    canvasId: input.canvasId,
+    lesson: input.key,
+    record: input.record,
+    action: input.action,
+  });
+}
+
 function backgroundOf(
   input: Parameters<FinishDeps["background"]>[0],
 ): Promise<Awaited<ReturnType<FinishDeps["background"]>>> {
   const requestId = nextRequestId();
   return new Promise((resolve) => {
-    sendAfterCanvasWrites(input.canvasId, () => {
-      let unsubscribe = (): void => undefined;
-      const cleanup = (): void => {
-        unsubscribe();
-      };
-      unsubscribe = client.subscribe((event) => {
-        if (event.type === "canvas-finish-reply" && event.requestId === requestId) {
-          cleanup();
-          resolve(event.ok ? { ok: true, state: event.state } : { ok: false, error: event.error });
-          return;
-        }
-        if (event.type === "fatal" || (event.type === "agent-status" && event.status !== "ready")) {
-          cleanup();
-          resolve({ ok: false, error: "学根中途关掉了" });
-        }
-      });
-      client.send({
-        type: "canvas-finish",
-        requestId,
-        canvasId: input.canvasId,
-        lesson: input.key,
-        record: input.record,
-        action: input.action,
-      });
-    });
+    if (input.action === "write") {
+      sendAfterCanvasWrites(input.canvasId, () => sendBackground(input, requestId, resolve));
+      return;
+    }
+    sendBackground(input, requestId, resolve);
   });
 }
 
@@ -135,7 +145,6 @@ export function createFinishDeps(
       return result.ok ? { ok: true } : { ok: false, error: result.error };
     },
     async recordStatus(input) {
-      await gate(gateCanvasId);
       const result = await client.data({
         kind: "course.recordStatus",
         slug: input.slug,

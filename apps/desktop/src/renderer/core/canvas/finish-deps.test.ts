@@ -25,6 +25,7 @@ vi.mock("../today.js", () => ({
 }));
 
 import { createFinishDeps } from "./finish-deps.js";
+import { registerCanvasWriteGate } from "./write-gate.js";
 
 async function flush(): Promise<void> {
   for (let index = 0; index < 6; index += 1) await Promise.resolve();
@@ -376,4 +377,174 @@ describe("finish-deps", () => {
       patch: { free: null },
     });
   });
+});
+
+describe("finish-deps 的读和写", () => {
+  async function settle(): Promise<void> {
+    for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  }
+
+  const cases: {
+    name: string;
+    mode: "read" | "write";
+    background: boolean;
+    run: (deps: ReturnType<typeof createFinishDeps>) => Promise<unknown>;
+  }[] = [
+    {
+      name: "readDoc",
+      mode: "read",
+      background: false,
+      run: (deps) => deps.readDoc("a"),
+    },
+    {
+      name: "recordStatus",
+      mode: "read",
+      background: false,
+      run: (deps) => deps.recordStatus({ slug: "epp", record: "r1" }),
+    },
+    {
+      name: "background status",
+      mode: "read",
+      background: true,
+      run: (deps) => deps.background({ canvasId: "a", key: "epp/D8", record: "r1", action: "status" }),
+    },
+    {
+      name: "background stop",
+      mode: "read",
+      background: true,
+      run: (deps) => deps.background({ canvasId: "a", key: "epp/D8", record: "r1", action: "stop" }),
+    },
+    {
+      name: "background write",
+      mode: "write",
+      background: true,
+      run: (deps) => deps.background({ canvasId: "a", key: "epp/D8", record: "r1", action: "write" }),
+    },
+    {
+      name: "patchLesson",
+      mode: "write",
+      background: false,
+      run: (deps) => deps.patchLesson("a", "epp/D8", (entry) => entry),
+    },
+    {
+      name: "assignSection",
+      mode: "write",
+      background: false,
+      run: (deps) => deps.assignSection!({ canvasId: "a", course: "epp", lesson: "D8" }),
+    },
+    {
+      name: "unassignSection",
+      mode: "write",
+      background: false,
+      run: (deps) =>
+        deps.unassignSection!({
+          canvasId: "a",
+          course: "epp",
+          lesson: "D8",
+          from: { material: "m1", section: "s1", label: "§1", at: "2026-12-01T00:00:00.000Z" },
+          learning: null,
+          previous: null,
+          cards: [],
+        }),
+    },
+    {
+      name: "clearFree",
+      mode: "write",
+      background: false,
+      run: (deps) => deps.clearFree!("a"),
+    },
+    {
+      name: "finish",
+      mode: "write",
+      background: false,
+      run: (deps) => deps.finish({ slug: "epp", lesson: "D8", unanswered: false }),
+    },
+    {
+      name: "unfinish",
+      mode: "write",
+      background: false,
+      run: (deps) => deps.unfinish({ slug: "epp", record: "r1" }),
+    },
+  ];
+
+  for (const item of cases) {
+    it(`${item.name} 是${item.mode === "read" ? "读" : "写"}`, async () => {
+      const key = "epp/D8";
+      const doc = docOf({ [key]: entryOf(key) });
+      clientMock.data.mockImplementation(async (request: { kind: string }) => {
+        switch (request.kind) {
+          case "canvas.read":
+            return { ok: true, data: doc };
+          case "canvas.patch":
+            return { ok: true, data: { doc, changed: true } };
+          case "canvas.assignSection":
+            return {
+              ok: true,
+              data: {
+                key,
+                from: { material: "m1", section: "s1", label: "§1", at: "2026-12-01T00:00:00.000Z" },
+              },
+            };
+          case "canvas.unassignSection":
+            return { ok: true, data: { key } };
+          case "course.finish":
+            return {
+              ok: true,
+              data: {
+                slug: "epp",
+                record: "r1",
+                heading: "第 8 课",
+                lesson: { id: "D8", content: "课" },
+                done: true,
+                next: null,
+                existing: false,
+                undoable: true,
+              },
+            };
+          case "course.unfinish":
+            return { ok: true, data: { restored: [], removed: [], keptCards: [] } };
+          case "course.recordStatus":
+            return {
+              ok: true,
+              data: { exists: true, pending: false, done: true, verified: false, left: null, summary: null },
+            };
+          default:
+            throw new Error(`unexpected ${request.kind}`);
+        }
+      });
+      let release = (): void => undefined;
+      const wait = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const flush = vi.fn(() => wait);
+      const unregister = registerCanvasWriteGate("a", flush);
+      const deps = createFinishDeps(() => undefined, "a");
+      let settled = false;
+      const promise = Promise.resolve(item.run(deps)).then(() => {
+        settled = true;
+      });
+      await settle();
+      if (item.mode === "read") {
+        expect(flush).not.toHaveBeenCalled();
+        expect(clientMock.data.mock.calls.length + clientMock.send.mock.calls.length).toBe(1);
+      } else {
+        expect(flush).toHaveBeenCalled();
+        expect(clientMock.data).not.toHaveBeenCalled();
+        expect(clientMock.send).not.toHaveBeenCalled();
+        release();
+        await settle();
+        expect(clientMock.data.mock.calls.length + clientMock.send.mock.calls.length).toBe(1);
+      }
+      if (item.background) {
+        const sent = clientMock.send.mock.calls[0]?.[0] as Record<string, unknown>;
+        reply(String(sent.requestId), { ok: true, state: "idle" });
+        await promise;
+        expect(settled).toBe(true);
+      } else {
+        await promise;
+        expect(settled).toBe(true);
+      }
+      unregister();
+    });
+  }
 });

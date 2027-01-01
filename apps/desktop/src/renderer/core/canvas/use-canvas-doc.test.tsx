@@ -4,14 +4,16 @@ import { emptyCanvasDoc, type CanvasDoc, type CanvasDocNode } from "@shared/canv
 import { VaultReloadProvider } from "../board/reload-registry.js";
 import { useVaultReloadTriggers } from "../board/use-vault-reload.js";
 import { useCanvasDoc, type CanvasDocStore } from "./use-canvas-doc.js";
+import { resetTeachStore, startTeachNext } from "./teach-store.js";
 
 const clientMock = vi.hoisted(() => {
   const listeners: ((event: unknown) => void)[] = [];
-  return { data: vi.fn(), listeners };
+  return { data: vi.fn(), send: vi.fn(), listeners };
 });
 
 vi.mock("../client.js", () => ({
   data: clientMock.data,
+  send: clientMock.send,
   subscribe: (listener: (event: unknown) => void) => {
     clientMock.listeners.push(listener);
     return () => {
@@ -93,7 +95,9 @@ let readDoc: CanvasDoc;
 let patchHandler: (request: Record<string, unknown>) => Promise<unknown>;
 
 beforeEach(() => {
+  resetTeachStore();
   clientMock.listeners.length = 0;
+  clientMock.send.mockReset();
   readDoc = makeDoc();
   patchHandler = () => Promise.resolve({ ok: true, data: { doc: readDoc, changed: true } });
   clientMock.data.mockReset();
@@ -106,6 +110,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetTeachStore();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -294,6 +299,38 @@ describe("useCanvasDoc 补丁队列", () => {
   });
 });
 
+
+describe("useCanvasDoc 发请求前等排队的写完", () => {
+  it("拖完立刻讲：先等位置写进文件，再发 canvas-teach", async () => {
+    const { result } = renderDoc("a");
+    await settle();
+    const pending = deferred();
+    patchHandler = () => pending.promise;
+    act(() => result.current.apply({ setNodes: [{ id: "a", x: 42, y: 8 }] }));
+    startTeachNext({ canvasId: "a", materialId: "m1", sectionId: "s1", skeleton: false, ahead: false });
+    expect(calls("canvas.patch")).toHaveLength(1);
+    expect(clientMock.send).not.toHaveBeenCalled();
+    await act(async () => {
+      pending.resolve({ ok: true, data: { doc: makeDoc([node("a", { x: 42, y: 8 })]), changed: true } });
+      await Promise.resolve();
+    });
+    await settle();
+    expect(clientMock.send).toHaveBeenCalledTimes(1);
+    expect(clientMock.send.mock.calls[0]?.[0]).toMatchObject({ type: "canvas-teach", canvasId: "a" });
+  });
+
+  it("保存失败时讲这节的请求仍发得出去", async () => {
+    const { result } = renderDoc("a");
+    await settle();
+    patchHandler = () => Promise.resolve({ ok: false, code: "invalid-request", error: "写不进去" });
+    act(() => result.current.apply({ setNodes: [{ id: "a", x: 5 }] }));
+    startTeachNext({ canvasId: "a", materialId: "m1", sectionId: "s1", skeleton: false, ahead: false });
+    await settle();
+    await settle();
+    expect(clientMock.send).toHaveBeenCalledTimes(1);
+    expect(clientMock.send.mock.calls[0]?.[0]).toMatchObject({ type: "canvas-teach", canvasId: "a" });
+  });
+});
 
 describe("useCanvasDoc 画布范围变化", () => {
   it("scope canvas 的外部变化仍会重读并刷新", async () => {
