@@ -36,9 +36,7 @@ export function suggestAreas(
   layers: Readonly<Record<string, string>>,
   layout?: SidebarLayout | null,
 ): SidebarArea[] {
-  if (layout !== undefined && layout !== null) {
-    if (layout.hint === "done" || layout.areas.length > 0) return [];
-  }
+  if (layout !== undefined && layout !== null && layout.hint === "done") return [];
   const looseSet = layout === undefined || layout === null ? null : new Set(layout.loose);
   const layerOrder: string[] = [];
   for (const raw of Object.values(layers)) {

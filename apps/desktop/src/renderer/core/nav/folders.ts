@@ -14,7 +14,7 @@ import { compareText } from "../../../shared/text-order.js";
 import { navStrings } from "./strings.js";
 import { coursesByTag } from "./course-by-tag.js";
 import { chatKeyOf, chatKeysOfLayout } from "./chat-key.js";
-import { shortName, subjectFor } from "./folders-subjects.js";
+import { courseChatName, shortName, subjectFor } from "./folders-subjects.js";
 import {
   lessonContentOf,
   shortTopic,
@@ -51,6 +51,7 @@ export interface FolderRow {
   book?: boolean;
   /** #196: 学根在这个会话里等你答话。 */
   waiting?: boolean | undefined;
+  chatName?: string;
   busy: boolean;
 }
 
@@ -126,6 +127,10 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   const todayDate = input.today ?? input.groups[0]?.date ?? "";
   const courseLabels = new Map(input.courseRows.map((row) => [row.slug, row.label]));
   const sessionDetails = new Map<string, SessionDetail>();
+  function courseSubjectName(slug: string, fallbackTag: string): string {
+    const name = shortName(courseLabels.get(slug) || fallbackTag || slug);
+    return subjectFor(slug, name, domains)?.title ?? name;
+  }
   const chatKeys = new Set([...(input.chatKeys ?? []), ...chatKeysOfLayout(input.layout)]);
 
   function draft(key: string, name: string, customFolder: boolean, subjectId: string | null): FolderDraft {
@@ -209,9 +214,17 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       if (isCourseRow && lessonForFile !== null) {
         sessionDetails.set(row.file, { lesson: lessonForFile, topic: topicForFile });
       }
+      const chatName =
+        isCourseRow && lessonForFile !== null && row.slug !== null
+          ? courseChatName(courseSubjectName(row.slug, row.tag), lessonForFile, topicForFile)
+          : null;
+      const chatRow =
+        isCourseRow && lessonForFile !== null
+          ? { ...folderRow, lesson: lessonForFile, topic: topicForFile, ...(chatName === null ? {} : { chatName }) }
+          : folderRow;
       const chatKey = chatKeyOf(row.file);
       if (chatKeys.has(chatKey)) {
-        draft(chatKey, folderRow.title, false, null).rows.push(folderRow);
+        draft(chatKey, chatName ?? folderRow.title, false, null).rows.push(chatRow);
         continue;
       }
       const customId = claimedBy.get(row.file);
@@ -226,7 +239,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       }
       if (row.kind === "course" && row.slug !== null) {
         const parsed: FolderRow =
-          lessonForFile === null ? folderRow : { ...folderRow, lesson: lessonForFile, topic: topicForFile };
+          lessonForFile === null ? folderRow : chatRow;
         draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(parsed);
         continue;
       }

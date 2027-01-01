@@ -185,7 +185,7 @@ function chatEntry(key: string, row: FolderRow): SidebarEntry {
   return {
     key,
     type: row.book === true ? "book" : "note",
-    name: row.title,
+    name: row.chatName ?? row.title,
     canvasId: null,
     subjectId: null,
     broken: false,

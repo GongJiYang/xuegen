@@ -336,6 +336,7 @@ describe("useSidebarLayout update 操作、排队和撤销", () => {
       pending = hook.result.current.update({ op: "createArea", id: "math", name: "数学" });
     });
     expect(hook.result.current.layout?.areas).toEqual([{ id: "math", name: "数学", items: [] }]);
+    expect(hook.result.current.layout?.hint).toBe("done");
     let outcome: SidebarUpdateOutcome | null = null;
     await act(async () => {
       outcome = await pending;
@@ -350,7 +351,9 @@ describe("useSidebarLayout update 操作、排队和撤销", () => {
     });
     expect(undone).toEqual({ ok: true });
     expect(hook.result.current.layout?.areas).toEqual([]);
+    expect(hook.result.current.layout?.hint).toBeUndefined();
     expect(stored?.areas).toEqual([]);
+    expect(stored?.hint).toBeUndefined();
   });
 
   it("写不进去时这次操作在内存里也不生效，并返回原因", async () => {

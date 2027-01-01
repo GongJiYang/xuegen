@@ -16,15 +16,17 @@ export function SidebarNewMenu({
   onPickArea,
   triggerLabel,
   triggerClassName,
+  onOpenChange,
 }: {
   onPick(type: CanvasType): void;
   onPickArea?: (() => void) | undefined;
   triggerLabel?: string | undefined;
   triggerClassName?: string | undefined;
+  onOpenChange?(open: boolean): void;
 }): ReactElement {
   const label = triggerLabel ?? navStrings.create;
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <button type="button" className={triggerClassName ?? "bear-side-new"} aria-label={label} title={label}>
           <IconPlus size={14} />

@@ -79,7 +79,7 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
   const [draft, setDraft] = useState("");
   const [renamingAreaId, setRenamingAreaId] = useState<string | null>(null);
   const [areaDraft, setAreaDraft] = useState("");
-  const [openMenuAreaId, setOpenMenuAreaId] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<{ id: string; kind: "more" | "add" } | null>(null);
   const doneRef = useRef(false);
   const startRenameEntry = (entry: SidebarEntry): void => {
     doneRef.current = false;
@@ -137,16 +137,22 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
       onKeyDown={(event) => keys.rowKeyDown(event, entry, pinned)}
     />
   );
-  const addMenuFor = (areaId: string | null): ReactElement => (
-    <SidebarNewMenu
-      triggerLabel={navStrings.createHere}
-      triggerClassName="bear-side-area-action bear-side-area-add"
-      onPick={(type) => {
-        if (type === "book") props.onStartBook(areaId);
-        else props.onCreateCanvasIn(type, areaId);
-      }}
-    />
-  );
+  const addMenuFor = (areaId: string | null): ReactElement => {
+    const id = areaId ?? LOOSE_AREA_ID;
+    return (
+      <SidebarNewMenu
+        triggerLabel={navStrings.createHere}
+        triggerClassName="bear-side-area-action bear-side-area-add"
+        onOpenChange={(open) =>
+          setOpenMenu((current) => (open ? { id, kind: "add" } : current?.id === id && current.kind === "add" ? null : current))
+        }
+        onPick={(type) => {
+          if (type === "book") props.onStartBook(areaId);
+          else props.onCreateCanvasIn(type, areaId);
+        }}
+      />
+    );
+  };
   const looseCollapsed = closed.isClosed(LOOSE_AREA_ID);
   const looseWaiting = grouped.loose.find((entry) => entry.waiting !== null)?.waiting ?? null;
   const areas = layout?.areas ?? [];
@@ -204,7 +210,7 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
                 waitingFile={waitingFile}
                 busy={area.busy}
                 dropMark={drag.areaDropMark(area.id)}
-                menuOpen={openMenuAreaId === area.id}
+                menuOpen={openMenu?.id === area.id}
                 onToggle={() => closed.toggle(area.id)}
                 onClick={() => closed.toggle(area.id)}
                 onOpenWaiting={(file) => actions.onOpenWaiting(file)}
@@ -218,7 +224,11 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
                     area={rawArea}
                     first={index === 0}
                     last={index === areas.length - 1}
-                    onOpenChange={(open) => setOpenMenuAreaId(open ? area.id : null)}
+                    onOpenChange={(open) =>
+                      setOpenMenu((current) =>
+                        open ? { id: area.id, kind: "more" } : current?.id === area.id && current.kind === "more" ? null : current,
+                      )
+                    }
                     onRename={() => startRenameArea(area.id)}
                     onMoveUp={() => {
                       const previous = areas[index - 1];
@@ -275,6 +285,7 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
             onDrop={(event) => drag.areaDrop(event, null)}
             onDragEnd={drag.dragEnd}
             onKeyDown={(event) => keys.areaKeyDown(event, null)}
+            menuOpen={openMenu?.id === LOOSE_AREA_ID}
             addMenu={addMenuFor(null)}
           />
           {!looseCollapsed && (

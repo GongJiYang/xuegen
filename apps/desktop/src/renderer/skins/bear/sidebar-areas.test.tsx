@@ -785,12 +785,21 @@ describe("侧栏按领域分组：第一次的建议、旧对话、搜索和样�
     cleanup();
     render(
       <SidebarHarness
-        initialLayout={layoutOf({ areas: [{ id: "x", name: "别的", items: ["subject:math"] }], loose: ["subject:prog"] })}
+        initialLayout={layoutOf({ areas: [{ id: "x", name: "别的", items: ["subject:math"] }], loose: ["subject:prog"], hint: "done" })}
         initialFolders={subjects}
         subjectLayers={layers}
       />,
     );
     expect(screen.queryByText(navStrings.suggestHint)).toBeNull();
+    cleanup();
+    render(
+      <SidebarHarness
+        initialLayout={layoutOf({ areas: [{ id: "old", name: "搬来的", items: [] }], loose: ["subject:math", "subject:prog"] })}
+        initialFolders={subjects}
+        subjectLayers={layers}
+      />,
+    );
+    expect(screen.getByText(navStrings.suggestHint)).toBeTruthy();
     cleanup();
     render(
       <SidebarHarness
@@ -824,6 +833,66 @@ describe("侧栏按领域分组：第一次的建议、旧对话、搜索和样�
     await waitFor(() => expect(currentLayout().areas).toEqual([]));
     expect(currentLayout().hint).toBeUndefined();
     expect(screen.getByText(navStrings.suggestHint)).toBeTruthy();
+  });
+
+  it("建议和已有领域重名时并进那个领域，不建第二个同名的", async () => {
+    render(
+      <SidebarHarness
+        initialLayout={layoutOf({
+          areas: [{ id: "old", name: "数学与理论基础", items: ["canvas:x"] }],
+          loose: ["subject:math", "subject:prog"],
+        })}
+        initialCanvases={[canvas("x")]}
+        initialFolders={subjects}
+        subjectLayers={layers}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: navStrings.suggestPreview }));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.suggestApply }));
+    await waitFor(() =>
+      expect(currentLayout().areas).toEqual([
+        { id: "old", name: "数学与理论基础", items: ["canvas:x", "subject:math", "subject:prog"] },
+      ]),
+    );
+    expect(currentLayout().hint).toBe("done");
+  });
+
+  it("自己建第一个领域就记 hint，建议不再出现", async () => {
+    render(
+      <SidebarHarness
+        initialLayout={layoutOf({ loose: ["subject:math", "subject:prog"] })}
+        initialFolders={subjects}
+        subjectLayers={layers}
+      />,
+    );
+    expect(screen.getByText(navStrings.suggestHint)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: navStrings.create }));
+    await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(navStrings.newArea) }));
+    await userEvent.type(screen.getByPlaceholderText(navStrings.areaNamePlaceholder), "数学{Enter}");
+    await waitFor(() => expect(currentLayout().hint).toBe("done"));
+    expect(screen.queryByText(navStrings.suggestHint)).toBeNull();
+  });
+
+  it("领域和未归类上的＋菜单开着时标 data-menu-open，关了就去掉", async () => {
+    const { container } = render(
+      <SidebarHarness
+        initialLayout={layoutOf({ areas: [{ id: "math", name: "数学", items: [] }], loose: ["canvas:a"] })}
+        initialCanvases={[canvas("a")]}
+      />,
+    );
+    expect(areaHead(container, "math").getAttribute("data-menu-open")).toBeNull();
+    await userEvent.click(within(areaHead(container, "math")).getByRole("button", { name: navStrings.createHere }));
+    await screen.findByRole("menu");
+    await waitFor(() => expect(areaHead(container, "math").getAttribute("data-menu-open")).toBe("true"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(areaHead(container, "math").getAttribute("data-menu-open")).toBeNull());
+
+    const looseHead = areaHead(container, "no");
+    await userEvent.click(within(looseHead).getByRole("button", { name: navStrings.createHere }));
+    await screen.findByRole("menu");
+    await waitFor(() => expect(areaHead(container, "no").getAttribute("data-menu-open")).toBe("true"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(areaHead(container, "no").getAttribute("data-menu-open")).toBeNull());
   });
 
   it("看「其他」里第 20 条旧对话：不在前三条也列出来并选中；收起后组名那一行选中", async () => {
@@ -972,18 +1041,34 @@ describe("侧栏按领域分组：第一次的建议、旧对话、搜索和样�
     expect(ago).toContain("pointer-events:none");
     const count = body('[data-skin="bear"] .bear-side-area-count');
     expect(count).toContain("pointer-events:none");
-    expect(body('[data-skin="bear"] .bear-side-area-actions')).toContain("display:none");
-    expect(body('[data-skin="bear"] .bear-side-area-actions')).toContain("flex:none");
+    expect(count).toContain("opacity:1");
+    const actions = body('[data-skin="bear"] .bear-side-area-actions');
+    expect(actions).not.toContain("display:none");
+    expect(actions).toContain("flex:none");
+    expect(actions).toContain("opacity:0");
+    expect(actions).toContain("pointer-events:none");
     const hoverActions = css.slice(
       css.indexOf('[data-skin="bear"] .bear-side-area-head:hover .bear-side-area-actions'),
       css.indexOf("}", css.indexOf('[data-skin="bear"] .bear-side-area-head:hover .bear-side-area-actions')),
     );
-    expect(hoverActions).toContain("display:flex");
+    expect(hoverActions).toContain("opacity:1");
+    expect(hoverActions).toContain("pointer-events:auto");
     const hoverCount = css.slice(
       css.indexOf('[data-skin="bear"] .bear-side-area-head:hover .bear-side-area-count'),
       css.indexOf("}", css.indexOf('[data-skin="bear"] .bear-side-area-head:hover .bear-side-area-count')),
     );
-    expect(hoverCount).toContain("display:none");
+    expect(hoverCount).toContain("opacity:0");
+    expect(hoverCount).not.toContain("display:none");
+    const rowMore = body('[data-skin="bear"] .bear-side-row-more');
+    expect(rowMore).not.toContain("display:none");
+    expect(rowMore).toContain("opacity:0");
+    expect(rowMore).toContain("pointer-events:none");
+    const rowMoreOn = css.slice(
+      css.indexOf('[data-skin="bear"] .bear-side-row:hover .bear-side-row-more'),
+      css.indexOf("}", css.indexOf('[data-skin="bear"] .bear-side-row:hover .bear-side-row-more')),
+    );
+    expect(rowMoreOn).toContain("opacity:1");
+    expect(rowMoreOn).toContain("pointer-events:auto");
     const head = body('[data-skin="bear"] .bear-side-area-head');
     expect(head).toContain("height:30px");
     expect(head).toContain("border-radius:var(--r-2)");

@@ -308,10 +308,11 @@ describe("布局的 pins、hint 和规范化", () => {
 });
 
 describe("领域和置顶的纯函数", () => {
-  it("createArea 放最后，重复 id 不动", () => {
+  it("createArea 放最后，重复 id 不动，建过就记 hint done", () => {
     const layout = layoutOf({ rest: { future: 1 } });
     const one = createArea(layout, { id: "a", name: "数学" });
     expect(one.areas).toEqual([{ id: "a", name: "数学", items: [] }]);
+    expect(one.hint).toBe("done");
     expect(one.rest).toEqual({ future: 1 });
     const two = createArea(one, { id: "b", name: "计算" });
     expect(two.areas.map((area) => area.id)).toEqual(["a", "b"]);
@@ -449,6 +450,21 @@ describe("领域和置顶的纯函数", () => {
     expect(dismissHint(dismissed)).toBe(dismissed);
   });
 
+  it("applySuggestion 和已有领域重名时并进那个领域，不建第二个同名的", () => {
+    const layout = layoutOf({
+      areas: [{ id: "old", name: "数学", items: ["chat:a.jsonl"] }],
+      loose: ["subject:a", "subject:b", "canvas:x"],
+    });
+    const applied = applySuggestion(layout, [
+      { id: "m", name: "数学", items: ["subject:a", "subject:b"] },
+    ]);
+    expect(applied.areas).toEqual([
+      { id: "old", name: "数学", items: ["chat:a.jsonl", "subject:a", "subject:b"] },
+    ]);
+    expect(applied.loose).toEqual(["canvas:x"]);
+    expect(applied.hint).toBe("done");
+  });
+
   it("importFolders 每个文件夹变同名领域，id 沿用，对话变 chat: 文件名，空文件夹也搬，同一条留第一处，搬两次一样", () => {
     const layout = layoutOf({ loose: ["canvas:a"] });
     const folders = [
@@ -576,11 +592,12 @@ describe("suggestAreas", () => {
     expect(suggestAreas(entries, layers)).toHaveLength(2);
   });
 
-  it("不足两个科目、已经有领域、hint 是 done 都返回空", () => {
+  it("不足两个科目、hint 是 done 返回空；只有搬来的领域（没 hint）照样建议", () => {
     const one = layoutOf({ loose: ["subject:math"] });
     expect(suggestAreas(entries, layers, one)).toEqual([]);
     const hasAreas = layoutOf({ areas: [{ id: "a", name: "甲", items: [] }], loose: ["subject:math", "subject:sys"] });
-    expect(suggestAreas(entries, layers, hasAreas)).toEqual([]);
+    expect(suggestAreas(entries, layers, hasAreas)).toHaveLength(2);
+    expect(importFolders(layoutOf({ loose: ["subject:math", "subject:sys"] }), [{ id: "old", name: "搬来的", files: [] }]).hint).toBeUndefined();
     const done = layoutOf({ loose: ["subject:math", "subject:sys"], hint: "done" });
     expect(suggestAreas(entries, layers, done)).toEqual([]);
   });

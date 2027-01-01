@@ -12,7 +12,7 @@ import { askStrings } from "../../core/chat/ask-strings.js";
 import { sidebarBadge } from "./sidebar-badge.js";
 import { RailItem, RailTip } from "./sidebar-item.js";
 import { SidebarSearch } from "./sidebar-search.js";
-import { entryDisplayName } from "./sidebar-list-row.js";
+import { entryDisplayName } from "../../core/nav/entry-title.js";
 import logo from "./assets/xuegen-head.png";
 import { IconBook, IconCalendar, IconCanvas, IconGear, IconHome, IconMap, IconRoutine } from "./side-icons.js";
 

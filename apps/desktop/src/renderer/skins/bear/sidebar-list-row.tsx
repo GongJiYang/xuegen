@@ -4,8 +4,9 @@ import type { SidebarArea } from "@shared/sidebar-layout.js";
 import type { Folder } from "../../core/nav/folders.js";
 import type { SidebarEntry } from "../../core/nav/canvas-list.js";
 import { agoLabel } from "../../core/nav/canvas-list.js";
+import { entryDisplayName, entryTitle } from "../../core/nav/entry-title.js";
 import { navStrings } from "../../core/nav/strings.js";
-import { canvasStrings, canvasTypeName } from "../../core/canvas/strings.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconBookOpen, IconCanvas, IconChat } from "./side-icons.js";
 import { SidebarListMenu } from "./sidebar-list-menu.js";
@@ -30,22 +31,6 @@ export interface SidebarRowDrag {
   onDrop?(event: DragEvent<HTMLDivElement>): void;
   onDragEnd?(event: DragEvent<HTMLDivElement>): void;
   mark?: "before" | "after" | "into" | null;
-}
-
-export function entryDisplayName(entry: SidebarEntry): string {
-  return entry.name === "" ? canvasStrings.untitled : entry.name;
-}
-
-export function entryLessonLabel(folder: Folder | undefined): string {
-  const today = folder?.todayRows?.[0] ?? folder?.today ?? null;
-  return today === null ? "" : today.label;
-}
-
-export function entryTitle(entry: SidebarEntry, folder: Folder | undefined): string {
-  const parts = [entryDisplayName(entry), canvasTypeName(entry.type)];
-  const lesson = entryLessonLabel(folder);
-  if (lesson !== "") parts.push(lesson);
-  return parts.join(" · ");
 }
 
 export function SidebarListRow({

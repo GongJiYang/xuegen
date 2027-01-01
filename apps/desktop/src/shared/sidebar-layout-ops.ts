@@ -24,7 +24,7 @@ function basename(file: string): string {
 export function createArea(layout: SidebarLayout, input: { id: string; name: string }): SidebarLayout {
   if (findAreaIndex(layout, input.id) >= 0) return layout;
   const areas = [...layout.areas, { id: input.id, name: input.name, items: [] }];
-  return layoutWith(layout, { areas });
+  return layoutWith(layout, { areas, hint: "done" });
 }
 
 export function renameArea(layout: SidebarLayout, input: { id: string; name: string }): SidebarLayout {
@@ -123,16 +123,24 @@ export function dismissHint(layout: SidebarLayout): SidebarLayout {
 export function applySuggestion(layout: SidebarLayout, areas: readonly SidebarArea[]): SidebarLayout {
   const looseSet = new Set(layout.loose);
   const claimed = new Set<string>();
-  const added: SidebarArea[] = [];
+  const work = layout.areas.map((area) => ({ ...area, items: [...area.items] }));
   for (const area of areas) {
-    if (layout.areas.some((existing) => existing.id === area.id)) continue;
+    const nameAt = work.findIndex((existing) => existing.name === area.name);
+    if (nameAt < 0 && work.some((existing) => existing.id === area.id)) continue;
     const items = area.items.filter((key) => looseSet.has(key) && !claimed.has(key));
     if (items.length === 0) continue;
     for (const key of items) claimed.add(key);
-    added.push({ id: area.id, name: area.name, items });
+    if (nameAt >= 0) {
+      const target = work[nameAt]!;
+      const merged = [...target.items];
+      for (const key of items) if (!merged.includes(key)) merged.push(key);
+      work[nameAt] = { ...target, items: merged };
+    } else {
+      work.push({ id: area.id, name: area.name, items });
+    }
   }
   const loose = layout.loose.filter((key) => !claimed.has(key));
-  const next = layoutWith(layout, { areas: [...layout.areas, ...added], loose, hint: "done" });
+  const next = layoutWith(layout, { areas: work, loose, hint: "done" });
   return sameSidebarLayout(next, layout) ? layout : next;
 }
 

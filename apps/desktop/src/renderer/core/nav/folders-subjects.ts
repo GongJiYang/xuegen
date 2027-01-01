@@ -9,6 +9,11 @@ export function shortName(label: string): string {
   return label.slice(0, first).trim() || label.trim();
 }
 
+export function courseChatName(subjectName: string, lesson: string, topic: string): string {
+  const base = `${subjectName} ${lesson}`.trim();
+  return topic === "" ? base : `${base} · ${topic}`;
+}
+
 export function subjectFor(
   slug: string,
   name: string,
