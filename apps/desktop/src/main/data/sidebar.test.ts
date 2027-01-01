@@ -89,6 +89,25 @@ describe("sidebar.* 数据通道", () => {
     expect(stored.layout.rest).toEqual({ future: { pin: true } });
   });
 
+  it("insert 可以删掉已经归了科目的旧 course: 键", async () => {
+    writeFileSync(
+      sidebarFile(),
+      serializeSidebarLayout(layout(["course:calc", "canvas:a", "course:eng"])),
+      "utf8",
+    );
+    const updated = await handleDataRequest({
+      kind: "sidebar.update",
+      op: "insert",
+      layout: layout(["canvas:new", "canvas:a", "course:eng"]),
+      remove: ["course:calc"],
+    });
+    expect(updated.ok).toBe(true);
+    const stored = parseSidebarLayout(readFileSync(sidebarFile(), "utf8"));
+    expect(stored.ok).toBe(true);
+    if (!stored.ok) return;
+    expect(stored.layout.loose).toEqual(["canvas:new", "canvas:a", "course:eng"]);
+  });
+
   it("文件坏了：读说坏了，写时先改名成 sidebar.bad-*.json 留着再写新的，返回 bad", async () => {
     const badText = "{ not json";
     writeFileSync(sidebarFile(), badText, "utf8");

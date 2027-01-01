@@ -271,7 +271,6 @@ export interface ShellProps {
    * above `children`.
    */
   planbook: React.ReactNode | null;
-  subjectsReady?: boolean;
   /** Whether the planbook's chat column is open (Bear's 「和总控聊」 toggle). */
   chatOpen: boolean;
   /** Toggle the planbook's chat column. */

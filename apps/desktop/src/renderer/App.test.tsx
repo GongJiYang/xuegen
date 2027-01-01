@@ -415,18 +415,3 @@ describe("App 接线：学习设定从 settings.learning 到界面", () => {
     await waitFor(() => expect(skinMock.learning).toEqual({ ahead: false, review: false }));
   });
 });
-describe("App 接线：科目清单读完", () => {
-  it("domain.subjects 读失败也当作读完，subjectsReady 是 true", async () => {
-    clientMock.data.mockImplementation((request: { kind: string }) => {
-      if (request.kind === "domain.subjects") {
-        return Promise.resolve({ ok: false, code: "script-failed", error: "没有 domain.mjs" });
-      }
-      return Promise.resolve({ ok: false, code: "unknown", error: "测试里没有这项数据" });
-    });
-    const { App } = await import("./App.js");
-    await act(async () => {
-      render(<App />);
-    });
-    await waitFor(() => expect(skinMock.props?.subjectsReady).toBe(true));
-  });
-});

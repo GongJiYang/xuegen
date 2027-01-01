@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import { layoutItemKeys, type SidebarLayout } from "@shared/sidebar-layout.js";
 import type { Folder } from "./folders.js";
-import { buildCanvasList } from "./canvas-list.js";
 import { navStrings } from "./strings.js";
 import { useSidebarLayout, type SidebarLayoutState } from "./use-sidebar-layout.js";
 
@@ -40,11 +39,25 @@ function folder(key: string, name: string, over: Partial<Folder> = {}): Folder {
   };
 }
 
+function row(file: string, day: string, time: string) {
+  return {
+    file,
+    title: file,
+    time,
+    current: false,
+    lesson: null,
+    date: day.slice(5),
+    day,
+    topic: "",
+    busy: false,
+  };
+}
+
 let stored: SidebarLayout | null;
 let badFile: boolean;
 let readFails: boolean;
 let writeFails: boolean;
-let updates: { op: string; layout: SidebarLayout }[];
+let updates: { op: string; layout: SidebarLayout; remove?: string[] }[];
 let notices: string[];
 
 function installClient(): void {
@@ -56,7 +69,8 @@ function installClient(): void {
     if (request.kind === "sidebar.update") {
       const op = request.op as "seed" | "insert";
       const next = request.layout as SidebarLayout;
-      updates.push({ op, layout: next });
+      const remove = request.remove as string[] | undefined;
+      updates.push({ op, layout: next, ...(remove === undefined ? {} : { remove }) });
       if (writeFails) return { ok: false, code: "invalid-request", error: "画布文件写不进去，看看这个文件夹是不是只读" };
       const wasBad = badFile;
       if (op === "seed") {
@@ -64,9 +78,16 @@ function installClient(): void {
       } else if (stored === null) {
         stored = next;
       } else {
-        const existing = new Set(layoutItemKeys(stored));
-        const added = next.loose.filter((key) => !existing.has(key));
-        stored = { ...stored, loose: [...added, ...stored.loose] };
+        const drop = new Set(remove ?? []);
+        const base: SidebarLayout = {
+          ...stored,
+          pins: stored.pins.filter((key) => !drop.has(key)),
+          areas: stored.areas.map((area) => ({ ...area, items: area.items.filter((key) => !drop.has(key)) })),
+          loose: stored.loose.filter((key) => !drop.has(key)),
+        };
+        const existing = new Set(layoutItemKeys(base));
+        const added = layoutItemKeys(next).filter((key) => !existing.has(key));
+        stored = { ...base, loose: [...added, ...base.loose] };
       }
       badFile = false;
       return { ok: true, data: { layout: stored, bad: wasBad } };
@@ -86,27 +107,44 @@ async function settle(): Promise<void> {
 function renderLayout(initial: {
   canvases: CanvasListItem[];
   folders: Folder[];
-  canvasesReady?: boolean;
   subjectsReady?: boolean;
+  ready?: boolean;
+  assignedCourses?: string[];
 }) {
-  const hook = renderHook(
+  return renderHook(
     (props: {
       canvases: CanvasListItem[];
       folders: Folder[];
-      canvasesReady: boolean;
       subjectsReady: boolean;
-    }): SidebarLayoutState => useSidebarLayout({ ...props, onNotice: (message) => notices.push(message) }),
+      ready: boolean;
+      assignedCourses?: string[];
+    }): SidebarLayoutState =>
+      useSidebarLayout({
+        canvases: props.canvases,
+        folders: props.folders,
+        subjectsReady: props.subjectsReady,
+        ready: props.ready,
+        ...(props.assignedCourses === undefined ? {} : { assignedCourses: props.assignedCourses }),
+        onNotice: (message) => notices.push(message),
+      }),
     {
       initialProps: {
         canvases: initial.canvases,
         folders: initial.folders,
-        canvasesReady: initial.canvasesReady ?? true,
         subjectsReady: initial.subjectsReady ?? true,
+        ready: initial.ready ?? true,
+        ...(initial.assignedCourses === undefined ? {} : { assignedCourses: initial.assignedCourses }),
       },
     },
   );
-  return hook;
 }
+
+const DATA_CANVASES = [
+  canvas("a", { worked: "2026-12-20T09:00:00.000Z", updated: "2026-12-20T09:00:00.000Z" }),
+  canvas("b", { worked: "2026-12-10T09:00:00.000Z", updated: "2026-12-10T09:00:00.000Z" }),
+];
+const DATA_FOLDERS = [folder("subject:math", "数学", { rows: [row("calc1", "2026-12-18", "09:00")] })];
+const OLD_ORDER = ["canvas:a", "subject:math", "canvas:b"];
 
 beforeEach(() => {
   stored = null;
@@ -125,79 +163,60 @@ afterEach(() => {
 });
 
 describe("useSidebarLayout 第一次写顺序", () => {
-  it("画布和科目都读到以后写当时看到的顺序，只写一次", async () => {
-    const canvases = [
-      canvas("new", { created: "2026-12-20T00:00:00.000Z" }),
-      canvas("old", { created: "2026-12-01T00:00:00.000Z" }),
-    ];
-    const folders = [folder("subject:math", "数学"), folder("course:eng", "英语")];
-    const expected = buildCanvasList({ canvases, folders, subjectsReady: true }).map((entry) => entry.key);
-    const hook = renderLayout({ canvases, folders });
+  it("到齐以后写当时看到的旧排序顺序，只写一次", async () => {
+    const hook = renderLayout({ canvases: DATA_CANVASES, folders: DATA_FOLDERS, ready: false });
+    await settle();
+    expect(updates).toHaveLength(0);
+    hook.rerender({ canvases: DATA_CANVASES, folders: DATA_FOLDERS, subjectsReady: true, ready: true });
     await settle();
     expect(updates.map((item) => item.op)).toEqual(["seed"]);
-    expect(updates[0]?.layout.loose).toEqual(expected);
-    expect(stored?.loose).toEqual(expected);
-    hook.rerender({ canvases, folders, canvasesReady: true, subjectsReady: true });
+    expect(updates[0]?.layout.loose).toEqual(OLD_ORDER);
+    expect(stored?.loose).toEqual(OLD_ORDER);
+    hook.rerender({ canvases: DATA_CANVASES, folders: DATA_FOLDERS, subjectsReady: true, ready: true });
     await settle();
     expect(updates).toHaveLength(1);
   });
 
-  it("画布晚到、科目晚到都不写半份顺序；到齐才写一次", async () => {
-    const canvases = [canvas("a")];
-    const folders = [folder("subject:math", "数学")];
-    const lateCanvas = renderLayout({ canvases: [], folders, canvasesReady: false, subjectsReady: true });
-    await settle();
-    expect(updates).toHaveLength(0);
-    lateCanvas.rerender({ canvases, folders, canvasesReady: true, subjectsReady: true });
-    await settle();
-    expect(updates).toHaveLength(1);
-    expect(updates[0]?.layout.loose).toEqual(buildCanvasList({ canvases, folders, subjectsReady: true }).map((entry) => entry.key));
-    lateCanvas.unmount();
-
-    updates = [];
-    stored = null;
-    const lateSubjects = renderLayout({ canvases, folders, canvasesReady: true, subjectsReady: false });
-    await settle();
-    expect(updates).toHaveLength(0);
-    lateSubjects.rerender({ canvases, folders, canvasesReady: true, subjectsReady: true });
-    await settle();
-    expect(updates).toHaveLength(1);
-  });
-
-  it("读失败不写半份顺序", async () => {
+  it("读失败不写半份顺序，本次内存里的顺序也按旧排序固定", async () => {
     readFails = true;
-    const hook = renderLayout({
-      canvases: [canvas("a")],
-      folders: [folder("subject:math", "数学")],
-    });
+    const hook = renderLayout({ canvases: DATA_CANVASES, folders: DATA_FOLDERS });
     await settle();
     expect(updates).toHaveLength(0);
     expect(hook.result.current.error).toBe("读不出来");
+    expect(hook.result.current.layout?.loose).toEqual(OLD_ORDER);
+    const changed = [
+      canvas("a", { worked: "2026-12-01T09:00:00.000Z" }),
+      canvas("b", { worked: "2026-12-30T09:00:00.000Z" }),
+    ];
+    hook.rerender({
+      canvases: changed,
+      folders: [folder("subject:math", "数学", { dot: "today", rows: [row("calc1", "2026-12-18", "09:00")] })],
+      subjectsReady: true,
+      ready: true,
+    });
+    await settle();
+    expect(updates).toHaveLength(0);
+    expect(hook.result.current.layout?.loose).toEqual(OLD_ORDER);
   });
 
-  it("文件坏了：先写新的并提示一句，坏的另存由主进程做", async () => {
+  it("文件坏了：先写新的并提示一句", async () => {
     badFile = true;
-    const hook = renderLayout({
-      canvases: [canvas("a", { created: "2026-12-20T00:00:00.000Z" }), canvas("b", { created: "2026-12-01T00:00:00.000Z" })],
-      folders: [],
-    });
+    const hook = renderLayout({ canvases: DATA_CANVASES, folders: DATA_FOLDERS });
     await settle();
     expect(updates).toHaveLength(1);
     expect(notices).toEqual([navStrings.sidebarLayoutBad]);
-    expect(hook.result.current.layout?.loose).toEqual(["canvas:a", "canvas:b"]);
+    expect(hook.result.current.layout?.loose).toEqual(OLD_ORDER);
   });
 });
 
-describe("useSidebarLayout 之后出现的新项", () => {
+describe("useSidebarLayout 之后出现的新项和写失败", () => {
   it("新建的放最前面；时间变了、今天有课变了都不写", async () => {
-    const canvases = [canvas("a", { created: "2026-12-20T00:00:00.000Z" })];
-    const folders = [folder("subject:math", "数学", { dot: "none" })];
-    const hook = renderLayout({ canvases, folders });
+    const hook = renderLayout({ canvases: DATA_CANVASES, folders: DATA_FOLDERS });
     await settle();
     expect(updates).toHaveLength(1);
 
-    const withNew = [canvas("new", { created: "2027-01-01T00:00:00.000Z" }), ...canvases];
-    hook.rerender({ canvases: withNew, folders, canvasesReady: true, subjectsReady: true });
+    const withNew = [canvas("new", { worked: "2027-01-01T00:00:00.000Z" }), ...DATA_CANVASES];
+    hook.rerender({ canvases: withNew, folders: DATA_FOLDERS, subjectsReady: true, ready: true });
     await settle();
     expect(updates.map((item) => item.op)).toEqual(["seed", "insert"]);
     expect(stored?.loose[0]).toBe("canvas:new");
@@ -208,31 +227,73 @@ describe("useSidebarLayout 之后出现的新项", () => {
     ];
     hook.rerender({
       canvases: later,
-      folders: [folder("subject:math", "数学", { dot: "today" })],
-      canvasesReady: true,
+      folders: [folder("subject:math", "数学", { dot: "today", rows: [row("calc1", "2026-12-18", "09:00")] })],
       subjectsReady: true,
+      ready: true,
     });
     await settle();
     expect(updates).toHaveLength(2);
+    expect(stored?.loose).toEqual(["canvas:new", ...OLD_ORDER]);
   });
 
-  it("写不进去时本次按内存里的顺序走，不反复重试，不反复提示", async () => {
+  it("写不进去时本次顺序固定，只试一次", async () => {
     writeFails = true;
-    const hook = renderLayout({ canvases: [canvas("a")], folders: [] });
+    const hook = renderLayout({ canvases: DATA_CANVASES, folders: DATA_FOLDERS });
     await settle();
     expect(updates).toHaveLength(1);
     expect(notices).toEqual([]);
     expect(hook.result.current.error).toContain("写不进去");
+    expect(hook.result.current.layout?.loose).toEqual(OLD_ORDER);
     hook.rerender({
-      canvases: [canvas("b", { created: "2027-01-01T00:00:00.000Z" }), canvas("a")],
-      folders: [],
-      canvasesReady: true,
+      canvases: [
+        canvas("a", { worked: "2026-12-01T09:00:00.000Z" }),
+        canvas("b", { worked: "2026-12-30T09:00:00.000Z" }),
+      ],
+      folders: [folder("subject:math", "数学", { dot: "today", rows: [row("calc1", "2026-12-18", "09:00")] })],
       subjectsReady: true,
+      ready: true,
     });
     await settle();
     expect(updates).toHaveLength(1);
-    expect(notices).toEqual([]);
-    expect(hook.result.current.layout).toBeNull();
+    expect(hook.result.current.layout?.loose).toEqual(OLD_ORDER);
+  });
+
+  it("已经归了科目的课不写进 seed 和 insert", async () => {
+    const folders = [
+      folder("subject:math", "数学"),
+      folder("course:calc", "微积分"),
+      folder("course:eng", "英语"),
+    ];
+    const seedHook = renderLayout({
+      canvases: [canvas("a")],
+      folders,
+      assignedCourses: ["calc"],
+    });
+    await settle();
+    expect(updates[0]?.layout.loose).toEqual(["canvas:a", "subject:math", "course:eng"]);
+    expect(stored?.loose).not.toContain("course:calc");
+    seedHook.unmount();
+
+    updates = [];
+    stored = {
+      version: 1,
+      pins: [],
+      areas: [],
+      loose: ["course:calc", "canvas:a", "course:eng"],
+    };
+    const insertHook = renderLayout({
+      canvases: [canvas("new", { worked: "2027-01-01T00:00:00.000Z" }), canvas("a")],
+      folders: [folder("course:eng", "英语")],
+      assignedCourses: ["calc"],
+    });
+    await settle();
+    expect(updates.map((item) => item.op)).toEqual(["insert"]);
+    expect(updates[0]?.remove).toEqual(["course:calc"]);
+    expect(updates[0]?.layout.loose).not.toContain("course:calc");
+    expect(updates[0]?.layout.loose[0]).toBe("canvas:new");
+    expect(stored?.loose).not.toContain("course:calc");
+    expect(stored?.loose).toContain("canvas:new");
+    insertHook.unmount();
   });
 
   it("画布没被写过：只读写 sidebar.json", async () => {

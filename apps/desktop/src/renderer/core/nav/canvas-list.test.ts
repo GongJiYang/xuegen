@@ -502,50 +502,41 @@ describe("buildCanvasList 合并列表", () => {
     expect(entries.find((item) => item.key === "subject:wait")?.waiting).toBe("new");
   });
 
-  it("排序：按文件里的顺序；没有文件时按画布建立时间新的在前、名字；蓝点和多久以前照旧", () => {
+  it("排序：没有文件时按原来那套（今天有课在前、最近用过的在前、名字）；有文件后按文件", () => {
     const canvases = [
-      canvas("three", { title: "Z 三天前", created: "2026-12-28T09:00:00.000Z", updated: "2026-12-01T00:00:00.000Z" }),
-      canvas("bad", { title: "D 坏时间", created: "not a date", updated: "2026-12-30T00:00:00.000Z" }),
-      canvas("tie-z", { title: "B 同名", created: "2026-12-27T09:00:00.000Z" }),
-      canvas("tie-a", { title: "B 同名", created: "2026-12-27T09:00:00.000Z" }),
+      canvas("three", { title: "X 三天前", created: "2026-12-01T00:00:00.000Z", updated: "2026-12-28T09:00:00.000Z" }),
+      canvas("bad", { title: "A 坏时间", created: "2026-12-30T00:00:00.000Z", updated: "not a date" }),
+      canvas("tie-z", { title: "B 同名", created: "2026-12-27T09:00:00.000Z", updated: "2026-12-27T09:00:00.000Z" }),
+      canvas("tie-a", { title: "B 同名", created: "2026-12-27T09:00:00.000Z", updated: "2026-12-27T09:00:00.000Z" }),
     ];
     const folders = [
-      folder("subject:today", "A 今天", { dot: "today" }),
-      folder("subject:yesterday", "B 昨天", {
+      folder("subject:today", "Z 今天", { dot: "today" }),
+      folder("subject:yesterday", "Y 昨天", {
         rows: [row("y1", { day: "2026-12-30", time: "09:00" })],
       }),
-      folder("subject:bad", "C 坏时间", {
+      folder("subject:bad", "坏时间", {
         rows: [row("bad-row", { day: "2026-13-40", time: "99:99" })],
       }),
     ];
     const fallback = buildCanvasList({ canvases, folders, subjectsReady: true });
-    expect(fallback.map((item) => item.key)).toEqual([
+    expect(fallback.slice(0, 5).map((item) => item.key)).toEqual([
+      "subject:today",
+      "subject:yesterday",
       "canvas:three",
       "canvas:tie-a",
       "canvas:tie-z",
-      "subject:today",
-      "subject:yesterday",
-      "subject:bad",
-      "canvas:bad",
     ]);
     expect(fallback.find((item) => item.key === "subject:yesterday")?.usedAt).toBe(
       new Date(2026, 11, 30, 9, 0).getTime(),
     );
-    expect(fallback.find((item) => item.key === "subject:today")?.today).toBe(true);
+    expect(fallback.slice(5).map((item) => item.key).sort()).toEqual(["canvas:bad", "subject:bad"]);
+    expect(fallback.slice(5).every((item) => item.usedAt === null)).toBe(true);
 
     const layout = {
       version: 1 as const,
       pins: [],
       areas: [],
-      loose: [
-        "subject:bad",
-        "canvas:tie-z",
-        "subject:yesterday",
-        "canvas:three",
-        "canvas:tie-a",
-        "canvas:bad",
-        "subject:today",
-      ],
+      loose: ["subject:bad", "canvas:tie-z", "subject:yesterday", "canvas:three", "canvas:tie-a", "canvas:bad", "subject:today"],
     };
     const ordered = buildCanvasList({ canvases, folders, subjectsReady: true, layout });
     expect(ordered.map((item) => item.key)).toEqual(layout.loose);

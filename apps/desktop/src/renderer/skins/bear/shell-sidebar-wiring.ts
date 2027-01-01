@@ -35,7 +35,7 @@ export interface ShellSidebarWiringInput {
   canvas: ReturnType<typeof useShellCanvas>;
   domains: DomainsSink | null;
   subjectsReady: boolean;
-  canvasesReady: boolean;
+  ready: boolean;
 }
 
 export interface ShellSidebarWiringResult {
@@ -73,11 +73,13 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
         subjectCanvasId);
   const highlight =
     page === "subject" ? input.subjectId : page === "canvas" ? subjectCanvasId : null;
+  const assignedCourses = input.domains?.domains.flatMap((domain) => domain.courses ?? []) ?? [];
   const sidebarLayout = useSidebarLayout({
     canvases: canvas.sidebar.canvases,
     folders: input.folders,
-    canvasesReady: input.canvasesReady,
     subjectsReady: input.subjectsReady,
+    ready: input.ready,
+    assignedCourses,
     onNotice: canvas.showToast,
   });
   const props: ShellSidebarProps = {

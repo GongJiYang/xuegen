@@ -20,6 +20,7 @@ export interface SidebarLayoutEntry {
 export interface SidebarUpdateOp {
   op: "seed" | "insert";
   layout: SidebarLayout;
+  remove?: string[];
 }
 
 export type SidebarRequest =
@@ -173,23 +174,56 @@ export function applyLayout<T extends SidebarLayoutEntry>(entries: readonly T[],
   return [...fresh, ...ordered.map((item) => item.entry)];
 }
 
-export function seedLayout(entries: readonly SidebarLayoutEntry[]): SidebarLayout {
+function assignedSet(assignedCourses?: Iterable<string>): Set<string> | null {
+  return assignedCourses === undefined ? null : new Set(assignedCourses);
+}
+
+function isAssignedCourseKey(key: string, assigned: Set<string> | null): boolean {
+  if (assigned === null || !key.startsWith("course:")) return false;
+  return assigned.has(key.slice("course:".length));
+}
+
+function stripAssignedCourses(layout: SidebarLayout, assigned: Set<string>): SidebarLayout {
+  const keep = (keys: readonly string[]): string[] => keys.filter((key) => !isAssignedCourseKey(key, assigned));
+  const next: SidebarLayout = {
+    version: 1,
+    pins: keep(layout.pins),
+    areas: layout.areas.map((area) => ({ ...area, items: keep(area.items) })),
+    loose: keep(layout.loose),
+  };
+  if (layout.rest !== undefined) next.rest = { ...layout.rest };
+  return next;
+}
+
+export function seedLayout(
+  entries: readonly SidebarLayoutEntry[],
+  assignedCourses?: Iterable<string>,
+): SidebarLayout {
+  const assigned = assignedSet(assignedCourses);
   const loose: string[] = [];
   const seen = new Set<string>();
   for (const entry of entries) {
-    if (seen.has(entry.key)) continue;
+    if (seen.has(entry.key) || isAssignedCourseKey(entry.key, assigned)) continue;
     seen.add(entry.key);
     loose.push(entry.key);
   }
   return { version: 1, pins: [], areas: [], loose };
 }
 
-export function insertNew(layout: SidebarLayout, entries: readonly SidebarLayoutEntry[]): SidebarLayout {
-  const base = normalizeSidebarLayout(layout);
+export function insertNew(
+  layout: SidebarLayout,
+  entries: readonly SidebarLayoutEntry[],
+  assignedCourses?: Iterable<string>,
+): SidebarLayout {
+  const assigned = assignedSet(assignedCourses);
+  const normalized = normalizeSidebarLayout(layout);
+  const base = assigned === null ? normalized : stripAssignedCourses(normalized, assigned);
+  const removed = layoutItemKeys(normalized).length !== layoutItemKeys(base).length;
   const keys = new Set(layoutItemKeys(base));
   const entryKeys = new Set(entries.map((entry) => entry.key));
   const added: string[] = [];
   for (const entry of entries) {
+    if (isAssignedCourseKey(entry.key, assigned)) continue;
     if (keys.has(entry.key)) continue;
     if (entry.key.startsWith("canvas:") && entry.subjectId != null) {
       const subjectKey = `subject:${entry.subjectId}`;
@@ -198,7 +232,7 @@ export function insertNew(layout: SidebarLayout, entries: readonly SidebarLayout
     keys.add(entry.key);
     added.push(entry.key);
   }
-  if (added.length === 0) return layout;
+  if (added.length === 0 && !removed) return layout;
   const next: SidebarLayout = {
     version: 1,
     pins: base.pins,
@@ -223,6 +257,9 @@ export function isSidebarRequest(value: unknown): value is SidebarRequest {
   if (!isRecord(value)) return false;
   if (value.kind === "sidebar.read") return Object.keys(value).every((key) => key === "kind");
   if (value.kind !== "sidebar.update") return false;
-  if (!Object.keys(value).every((key) => key === "kind" || key === "op" || key === "layout")) return false;
+  if (!Object.keys(value).every((key) => key === "kind" || key === "op" || key === "layout" || key === "remove")) {
+    return false;
+  }
+  if (value.remove !== undefined && !isStringArray(value.remove)) return false;
   return (value.op === "seed" || value.op === "insert") && isLayoutValue(value.layout);
 }

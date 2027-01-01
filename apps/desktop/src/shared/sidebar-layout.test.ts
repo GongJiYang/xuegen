@@ -185,6 +185,21 @@ describe("seedLayout / insertNew", () => {
   });
 });
 
+describe("归了科目的课不写进布局", () => {
+  it("seed 和 insert 都跳过已经归了科目的 course: 键；insert 返回要删掉的旧键", () => {
+    const seeded = seedLayout(
+      [item("subject:math"), item("course:calc"), item("course:eng"), item("canvas:a")],
+      ["calc"],
+    );
+    expect(seeded.loose).toEqual(["subject:math", "course:eng", "canvas:a"]);
+    const layout = layoutOf({ loose: ["course:calc", "canvas:a", "course:eng"] });
+    const next = insertNew(layout, [item("canvas:new"), item("course:calc"), item("course:eng")], ["calc"]);
+    expect(next.loose).toEqual(["canvas:new", "canvas:a", "course:eng"]);
+    expect(next).not.toBe(layout);
+    expect(insertNew(layout, [item("canvas:a"), item("course:eng")], [])).toBe(layout);
+  });
+});
+
 describe("isSidebarRequest", () => {
   it("只认 read 和 seed/insert 两种 update，形状不对拒绝", () => {
     expect(isSidebarRequest({ kind: "sidebar.read" })).toBe(true);
@@ -195,6 +210,8 @@ describe("isSidebarRequest", () => {
     expect(isSidebarRequest({ kind: "sidebar.update", op: "delete", layout })).toBe(false);
     expect(isSidebarRequest({ kind: "sidebar.update", op: "seed", layout: { version: 2 } })).toBe(false);
     expect(isSidebarRequest({ kind: "sidebar.update", op: "seed", layout, extra: true })).toBe(false);
+    expect(isSidebarRequest({ kind: "sidebar.update", op: "insert", layout, remove: ["course:calc"] })).toBe(true);
+    expect(isSidebarRequest({ kind: "sidebar.update", op: "insert", layout, remove: [1] })).toBe(false);
     expect(layoutItemKeys(layout)).toEqual(["canvas:a"]);
   });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
-import { insertNew, seedLayout, type SidebarLayout } from "@shared/sidebar-layout.js";
+import { insertNew, layoutItemKeys, seedLayout, type SidebarLayout } from "@shared/sidebar-layout.js";
 import * as client from "../client.js";
 import { useVaultReload } from "../board/reload-registry.js";
 import { buildCanvasList } from "./canvas-list.js";
@@ -10,8 +10,9 @@ import { navStrings } from "./strings.js";
 export interface UseSidebarLayoutInput {
   canvases: readonly CanvasListItem[];
   folders: Folder[];
-  canvasesReady: boolean;
   subjectsReady: boolean;
+  ready: boolean;
+  assignedCourses?: readonly string[];
   onNotice?: (message: string) => void;
 }
 
@@ -26,7 +27,7 @@ function reasonOf(reason: unknown): string {
 }
 
 export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutState {
-  const { canvases, folders, canvasesReady, subjectsReady, onNotice } = input;
+  const { canvases, folders, subjectsReady, ready, assignedCourses = [], onNotice } = input;
   const [layout, setLayout] = useState<SidebarLayout | null>(null);
   const [bad, setBad] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +53,11 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
     () => entries.map((entry) => `${entry.key}\u0001${entry.subjectId ?? ""}`).join("\u0002"),
     [entries],
   );
+  const assignedKey = assignedCourses.join("\u0001");
+  const assigned = useMemo(
+    () => new Set(assignedKey === "" ? [] : assignedKey.split("\u0001")),
+    [assignedKey],
+  );
   const load = useCallback(() => {
     const run = readRunRef.current + 1;
     readRunRef.current = run;
@@ -68,8 +74,10 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
         readFailedRef.current = false;
         setError(null);
         setBad(result.data.bad);
-        layoutRef.current = result.data.layout;
-        setLayout(result.data.layout);
+        if (!(writeBlockedRef.current && result.data.layout === null && layoutRef.current !== null)) {
+          layoutRef.current = result.data.layout;
+          setLayout(result.data.layout);
+        }
         setLoaded(true);
       })
       .catch((reason: unknown) => {
@@ -87,12 +95,22 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
   }, [load]);
   useVaultReload(load, "canvas");
   useEffect(() => {
-    if (!loaded || !canvasesReady || !subjectsReady) return;
-    if (readFailedRef.current || writeBlockedRef.current || writingRef.current) return;
-    const current = layoutRef.current;
+    if (!loaded || !ready) return;
     const currentEntries = entriesRef.current;
+    if (readFailedRef.current) {
+      if (layoutRef.current === null) {
+        const fixed = seedLayout(currentEntries, assigned);
+        layoutRef.current = fixed;
+        setLayout(fixed);
+      }
+      return;
+    }
+    if (writeBlockedRef.current || writingRef.current) return;
+    const current = layoutRef.current;
     if (current === null) {
-      const next = seedLayout(currentEntries);
+      const next = seedLayout(currentEntries, assigned);
+      layoutRef.current = next;
+      setLayout(next);
       writingRef.current = true;
       void client
         .data({ kind: "sidebar.update", op: "seed", layout: next })
@@ -115,11 +133,21 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
         });
       return;
     }
-    const next = insertNew(current, currentEntries);
+    const next = insertNew(current, currentEntries, assigned);
     if (next === current) return;
+    const nextKeys = new Set(layoutItemKeys(next));
+    const remove = layoutItemKeys(current).filter((key) => !nextKeys.has(key));
+    const request = {
+      kind: "sidebar.update" as const,
+      op: "insert" as const,
+      layout: next,
+      ...(remove.length === 0 ? {} : { remove }),
+    };
+    layoutRef.current = next;
+    setLayout(next);
     writingRef.current = true;
     void client
-      .data({ kind: "sidebar.update", op: "insert", layout: next })
+      .data(request)
       .then((result) => {
         writingRef.current = false;
         if (!result.ok) {
@@ -139,6 +167,6 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
         writeBlockedRef.current = true;
         setError(reasonOf(reason));
       });
-  }, [loaded, canvasesReady, subjectsReady, signature, layout]);
+  }, [loaded, ready, signature, assigned, layout]);
   return { layout, bad, error };
 }

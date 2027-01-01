@@ -165,21 +165,20 @@ function canvasEntry(canvas: CanvasListItem): SidebarEntry {
   };
 }
 
-function compareFallback(
-  createdByKey: ReadonlyMap<string, number | null>,
-): (left: SidebarEntry, right: SidebarEntry) => number {
-  return (left, right) => {
-    const leftCreated = createdByKey.get(left.key) ?? null;
-    const rightCreated = createdByKey.get(right.key) ?? null;
-    if (leftCreated !== rightCreated) {
-      if (leftCreated === null) return 1;
-      if (rightCreated === null) return -1;
-      return rightCreated - leftCreated;
-    }
-    const byName = compareText(left.name, right.name);
-    if (byName !== 0) return byName;
-    return compareText(left.key, right.key);
-  };
+function compareNullableNewest(left: number | null, right: number | null): number {
+  if (left === right) return 0;
+  if (left === null) return 1;
+  if (right === null) return -1;
+  return right - left;
+}
+
+function compareEntries(left: SidebarEntry, right: SidebarEntry): number {
+  if (left.today !== right.today) return left.today ? -1 : 1;
+  const used = compareNullableNewest(left.usedAt, right.usedAt);
+  if (used !== 0) return used;
+  const byName = compareText(left.name, right.name);
+  if (byName !== 0) return byName;
+  return compareText(left.key, right.key);
 }
 
 export function buildCanvasList(input: {
@@ -193,27 +192,13 @@ export function buildCanvasList(input: {
     .filter((folder) => folder.key.startsWith("subject:"))
     .map((folder) => folder.key.slice("subject:".length));
   const entries: SidebarEntry[] = [];
-  const createdByKey = new Map<string, number | null>();
   for (const folder of folders) {
-    if (folder.key.startsWith("subject:")) {
-      const entry = subjectEntry(folder, canvases);
-      entries.push(entry);
-      const subjectId = folder.key.slice("subject:".length);
-      const home = pickSubjectHomeCanvas(canvases, subjectId);
-      createdByKey.set(entry.key, home === null ? null : parseCanvasTime(home.created));
-    } else if (folder.key.startsWith("course:") && subjectsReady) {
-      const entry = courseEntry(folder);
-      entries.push(entry);
-      createdByKey.set(entry.key, null);
-    }
+    if (folder.key.startsWith("subject:")) entries.push(subjectEntry(folder, canvases));
+    else if (folder.key.startsWith("course:") && subjectsReady) entries.push(courseEntry(folder));
   }
   const rest = sidebarCanvasItems(canvases, subjectsReady ? subjectIds : null);
-  for (const canvas of rest) {
-    const entry = canvasEntry(canvas);
-    entries.push(entry);
-    createdByKey.set(entry.key, parseCanvasTime(canvas.created));
-  }
-  const ordered = [...entries].sort(compareFallback(createdByKey));
+  for (const canvas of rest) entries.push(canvasEntry(canvas));
+  const ordered = [...entries].sort(compareEntries);
   return layout === undefined || layout === null ? ordered : applyLayout(ordered, layout);
 }
 

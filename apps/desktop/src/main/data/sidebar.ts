@@ -34,7 +34,15 @@ export function sidebarRun(request: SidebarRequest): DataResponse {
     }
     return {
       ok: true,
-      data: updateSidebar(vault, { op: request.op, layout: request.layout }, new Date().toISOString()),
+      data: updateSidebar(
+        vault,
+        {
+          op: request.op,
+          layout: request.layout,
+          ...(request.remove === undefined ? {} : { remove: request.remove }),
+        },
+        new Date().toISOString(),
+      ),
     };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

@@ -74,6 +74,18 @@ function prependKeys(layout: SidebarLayout, keys: readonly string[]): SidebarLay
   return next;
 }
 
+function removeKeys(layout: SidebarLayout, remove: ReadonlySet<string>): SidebarLayout {
+  const keep = (keys: readonly string[]): string[] => keys.filter((key) => !remove.has(key));
+  const next: SidebarLayout = {
+    version: 1,
+    pins: keep(layout.pins),
+    areas: layout.areas.map((area) => ({ ...area, items: keep(area.items) })),
+    loose: keep(layout.loose),
+  };
+  if (layout.rest !== undefined) next.rest = { ...layout.rest };
+  return next;
+}
+
 export function updateSidebar(vault: string, op: SidebarUpdateOp, now: string): SidebarUpdateResult {
   const { dir, target } = sidebarTarget(vault, true);
   return withLock(dir, LOCK_NAME, () => {
@@ -102,10 +114,18 @@ export function updateSidebar(vault: string, op: SidebarUpdateOp, now: string): 
       writeAtomic(dir, target, serializeSidebarLayout(next));
       return { layout: next, bad };
     }
-    const existing = new Set([
+    const remove = new Set(op.remove ?? []);
+    const beforeRemove = new Set([
       ...latest.pins,
       ...latest.areas.flatMap((area) => area.items),
       ...latest.loose,
+    ]);
+    const removedAny = [...remove].some((key) => beforeRemove.has(key));
+    const base = removedAny ? removeKeys(latest, remove) : latest;
+    const existing = new Set([
+      ...base.pins,
+      ...base.areas.flatMap((area) => area.items),
+      ...base.loose,
     ]);
     const incoming = [
       ...op.layout.pins,
@@ -119,8 +139,8 @@ export function updateSidebar(vault: string, op: SidebarUpdateOp, now: string): 
       seen.add(key);
       added.push(key);
     }
-    if (added.length === 0) return { layout: latest, bad: false };
-    const next = normalizeSidebarLayout(prependKeys(latest, added));
+    if (added.length === 0 && !removedAny) return { layout: latest, bad: false };
+    const next = normalizeSidebarLayout(prependKeys(base, added));
     writeAtomic(dir, target, serializeSidebarLayout(next));
     return { layout: next, bad: false };
   });
