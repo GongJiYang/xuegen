@@ -292,6 +292,7 @@ describe("sidebar.update 的领域、置顶和撤回操作", () => {
           pins: [],
           areas: [{ id: "b", name: "乙", items: [] }],
           loose: [],
+          hint: "done",
         },
         previous: null,
         bad: true,
