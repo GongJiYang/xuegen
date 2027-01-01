@@ -1771,7 +1771,8 @@ describe("学完收成一张卡：fold", () => {
   });
 
   it("60 张卡收起、展开各一次，没有多余的写文件（只改 open）", async () => {
-    docs.set("a", foldDoc(true, 60));
+    const settled = foldDoc(true, 60);
+    docs.set("a", { ...settled, nodes: settled.nodes.map((node) => ({ ...node, height: 80 })) });
     const { container } = renderPage();
     await screen.findByDisplayValue("我的笔记");
     await waitFor(() => expect(container.querySelectorAll('.bear-node[data-kind="card"]')).toHaveLength(60));
