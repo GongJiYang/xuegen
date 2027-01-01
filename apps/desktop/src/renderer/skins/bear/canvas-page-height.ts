@@ -246,6 +246,6 @@ export function useCanvasPageCardHeight({
       }
     }
     if (patches.size === 0) return;
-    apply({ setNodes: [...patches.values()] });
+    apply({ setNodes: [...patches.values()], quiet: true });
   }, [doc, sizes, apply, far]);
 }

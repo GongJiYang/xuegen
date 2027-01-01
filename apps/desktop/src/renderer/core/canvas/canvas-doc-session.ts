@@ -6,6 +6,9 @@ export interface Session {
   ticket: number;
   waiting: QueuedPatch[];
   pending: CanvasPatch[];
+  held: CanvasPatch[];
+  waiters: Array<() => void>;
+  initialContent: Map<string, string>;
   inFlight: QueuedPatch | null;
   timer: ReturnType<typeof setTimeout> | null;
   forceAll: boolean;
@@ -17,6 +20,29 @@ export interface Session {
   lastChangeAt: number;
   readSeq: number;
   savedSeq: number;
+}
+
+export function createSession(id: string, ticket: number): Session {
+  return {
+    id,
+    ticket,
+    waiting: [],
+    pending: [],
+    held: [],
+    waiters: [],
+    initialContent: new Map(),
+    inFlight: null,
+    timer: null,
+    forceAll: false,
+    forceHead: false,
+    failed: false,
+    reloadPending: false,
+    reloadPendingForce: false,
+    skipOwnReload: false,
+    lastChangeAt: 0,
+    readSeq: 0,
+    savedSeq: 0,
+  };
 }
 
 function clearTimer(session: Session): void {

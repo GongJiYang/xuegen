@@ -36,6 +36,8 @@ describe("isDataRequest — canvas.*", () => {
       { type: "book" },
       { type: null },
       { home: true },
+      { setNodes: [{ id: "a", height: 120 }], quiet: true },
+      { raiseNodes: ["a"], quiet: true },
     ];
     const valid: unknown[] = [
       { kind: "canvas.list" },
@@ -75,6 +77,9 @@ describe("isDataRequest — canvas.*", () => {
       { kind: "canvas.patch", id: "ok" },
       { kind: "canvas.patch", id: "ok", patch: {}, extra: 1 },
       { kind: "canvas.patch", id: "ok", patch: { unknown: true } },
+      { kind: "canvas.patch", id: "ok", patch: { worked: "2026-12-22T09:00:00.000Z" } },
+      { kind: "canvas.patch", id: "ok", patch: { quiet: false } },
+      { kind: "canvas.patch", id: "ok", patch: { quiet: "yes" } },
       { kind: "canvas.patch", id: "ok", patch: { title: "x".repeat(CANVAS_TITLE_LIMIT + 1) } },
       { kind: "canvas.patch", id: "ok", patch: { addNodes: "no" } },
       { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { x: Number.NaN })] } },

@@ -1,5 +1,6 @@
 import type { CanvasFindReply, CanvasFindRequest } from "@shared/canvas-find.js";
 import * as client from "../client.js";
+import { sendAfterCanvasWrites } from "./write-gate.js";
 
 const unsubs = new Map<string, () => void>();
 
@@ -32,5 +33,5 @@ export function sendFindRequest(
     onReply(event);
   });
   unsubs.set(key, cleanup);
-  client.send(request);
+  sendAfterCanvasWrites(request.canvasId, () => client.send(request));
 }

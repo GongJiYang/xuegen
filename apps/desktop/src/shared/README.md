@@ -14,6 +14,7 @@
 - `assertNever()`：联合类型穷尽检查。
 - `busy-sessions.ts`：`busy-sessions` 事件（会话池里正在回答的会话文件列表，`{ sessionFiles }`）的类型与 `isBusySessionsEvent()` 守卫（#178）。
 - `session-trash.ts`：会话回收站的请求与返回类型（`sessions.trash` / `trashList` / `restore`）与 `isSessionTrashRequest()` 守卫（#175）。
+- `canvas-doc.ts` / `canvas-doc-types.ts` / `canvas-doc-patch.ts` / `canvas-guard.ts`：画布文件格式、`rest` 保留、补丁与请求守卫；文档 `xuegen.worked` 是可选的「真的学过或改过」时间（空字符串表示还没学过、没改过；没有这个字段时列表用 `updated`），界面补丁不能带 `worked`，只由 `applyCanvasPatch` 按改动算；补丁 `quiet: true` 不写进文件，补高度、因高度推开别的卡时不算真的改动，`worked` 不动（老文件没有 `worked` 时记改之前的 `updated`），`updated` 照旧变（#678）。
 - `canvas-types.ts`：画布类型登记表 `CANVAS_TYPES`（`note` 画布笔记「空白画布，自己写」、`book` 书籍学习「放一本书，学根跟着讲」的 id、名字、一句说明与 `pluginDefault(id)`：`note` 对任何插件都给 `false`、`book` 对任何插件都给 `true`，按规则算不逐个列插件名）、`isCanvasType()`、`canvasTypeOf({ type, home, hasMaterial })`（存了类型用存的；没存时 `home` 是 `true` 或放过资料算 `book`，否则 `note`）。
 - `plugins.ts`：画布插件登记表（`PLUGINS`：`course` / `teach` / `ask` / `link` / `find` 的 id、surface、名称、说明与 `defaultOn`）、`canvasPluginOn({ plugins?, home?, type? }, id)`（用户拨过的 → 存着的 `type` 默认 → 没有 `type` 时老默认：课程进度看 `home`，其余看 `defaultOn`；推出来的类型不参与）、`allCanvasPluginsOff()`（按 `PLUGINS` 算出的全关对象）、`clearCanvasPlugins()`（#571、#623、#700、#613）；纯数据与纯函数，供画布和以后的学桌共用。
 - `canvas-teach.ts` / `canvas-teach-placement.ts` / `canvas-placement.ts`：画布讲课的请求/回复类型与守卫、卡片节点与小节进度类型、卡片摆位与找空位纯函数（#571）。

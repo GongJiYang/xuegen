@@ -287,6 +287,7 @@ function listItem(id: string): CanvasListItem {
     home: true,
     created: NOW,
     updated: NOW,
+    worked: NOW,
     nodes: 0,
   };
 }
@@ -2478,5 +2479,34 @@ describe("收起来的卡：学到哪、还差什么、下次从哪开始", () =
     expect(new Set(recordStatusReads.map((entry) => entry.record))).toEqual(
       new Set(["2026-12-28-01", "2026-12-28-02", "2026-12-28-03"]),
     );
+  });
+});
+
+describe("发请求前先写完留着的画布改动", () => {
+  it("打开后马上点学完了：course.finish 发出前留着的高度已经写进文件", async () => {
+    const doc = learningDoc("D10", 2);
+    doc.nodes = doc.nodes.map((item) => ({ ...item, height: 200 }));
+    docs.set("a", doc);
+    renderPage();
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(patchCalls).toHaveLength(0);
+    const heightsAtFinish: Array<number | undefined> = [];
+    const base = clientMock.data.getMockImplementation()!;
+    clientMock.data.mockImplementation((request: Record<string, unknown>) => {
+      if (request.kind === "course.finish") {
+        heightsAtFinish.push(docs.get("a")?.nodes.find((item) => item.id === "c1")?.height);
+      }
+      return base(request);
+    });
+    await clickFinish();
+    await waitFor(() => expect(heightsAtFinish).toHaveLength(1));
+    expect(heightsAtFinish).toEqual([80]);
+    expect(patchCalls[0]).toMatchObject({
+      id: "a",
+      patch: {
+        quiet: true,
+        setNodes: expect.arrayContaining([{ id: "c1", height: 80 }]),
+      },
+    });
   });
 });

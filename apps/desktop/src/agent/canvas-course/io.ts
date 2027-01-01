@@ -87,7 +87,7 @@ export function courseCanvasDeps(
       addMaterial(
         vault,
         { kind: "canvas.addMaterial", id: input.id, source: input.source, x: input.x, y: input.y },
-        { now: now() },
+        { now: now(), ...(input.quiet === true ? { quiet: true } : {}) },
       ),
     backupCanvas: (id) => backupCanvasFile(vault, home, id, now()),
     removeCanvas: (id) => {

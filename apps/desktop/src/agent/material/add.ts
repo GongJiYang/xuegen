@@ -27,6 +27,7 @@ export interface AddMaterialOptions {
   exec?: RunExecFile;
   now?: string;
   url?: UrlMaterialOptions;
+  quiet?: true;
 }
 
 function isStatus(value: unknown): value is MaterialStatus {
@@ -191,7 +192,7 @@ export async function addMaterial(
     y: request.y,
     xuegen: xuegenOf(intake, outline, title, status, sections),
   });
-  const patch: CanvasPatch = { addNodes: [node] };
+  const patch: CanvasPatch = { addNodes: [node], ...(options.quiet === true ? { quiet: true as const } : {}) };
   if (doc.xuegen.title.trim() === "") {
     const canvasTitle = materialCanvasTitle(title);
     if (canvasTitle !== "") patch.title = canvasTitle;

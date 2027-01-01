@@ -31,7 +31,7 @@ export function applyCanvasPatch(
   doc: CanvasDoc,
   patch: CanvasPatch,
   now: string,
-): { ok: true; doc: CanvasDoc; changed: boolean } | { ok: false; reason: string } {
+): { ok: true; doc: CanvasDoc; changed: boolean; real: boolean } | { ok: false; reason: string } {
   const rest = doc.rest ?? emptyRest();
   const w: Work = {
     nodes: doc.nodes,
@@ -50,6 +50,7 @@ export function applyCanvasPatch(
     edgeFieldsCopied: false,
     rawEdges: rest.rawEdges ?? [],
     changed: false,
+    realChange: false,
   };
   for (const candidate of patch.addNodes ?? []) {
     if (nodeIdExists(w, candidate.id)) continue;
@@ -57,9 +58,10 @@ export function applyCanvasPatch(
     editNodes(w).push(added);
     if (w.order.length > 0) editOrder(w).push({ kind: "node", id: added.id });
     w.changed = true;
+    w.realChange = true;
   }
   for (const fields of patch.setNodes ?? []) {
-    applyNodeSet(w, fields);
+    if (applyNodeSet(w, fields)) w.realChange = true;
   }
   const removedNodes = new Set<string>();
   for (const id of patch.removeNodes ?? []) {
@@ -70,6 +72,7 @@ export function applyCanvasPatch(
         editOrder(w).splice(rawIndex, 1);
         removedNodes.add(id);
         w.changed = true;
+        w.realChange = true;
       }
       continue;
     }
@@ -81,6 +84,7 @@ export function applyCanvasPatch(
     }
     removedNodes.add(id);
     w.changed = true;
+    w.realChange = true;
   }
   if (patch.raiseNodes !== undefined) raiseNodes(w, patch.raiseNodes);
   if (removedNodes.size > 0) {
@@ -94,6 +98,7 @@ export function applyCanvasPatch(
       w.edges = kept;
       w.edgesCopied = true;
       w.changed = true;
+      w.realChange = true;
     }
   }
   const nodeIds = new Set(w.nodes.map((node) => node.id));
@@ -111,9 +116,10 @@ export function applyCanvasPatch(
     if (duplicate) continue;
     editEdges(w).push(cloneValue(candidate));
     w.changed = true;
+    w.realChange = true;
   }
   for (const fields of patch.setEdges ?? []) {
-    applyEdgeSet(w, fields);
+    if (applyEdgeSet(w, fields)) w.realChange = true;
   }
   for (const id of patch.removeEdges ?? []) {
     const index = w.edges.findIndex((edge) => edge.id === id);
@@ -121,6 +127,7 @@ export function applyCanvasPatch(
     editEdges(w).splice(index, 1);
     deleteEdgeFields(w, id);
     w.changed = true;
+    w.realChange = true;
   }
   if (patch.title !== undefined && patch.title !== w.xuegen.title) {
     editXuegen(w).title = patch.title;
@@ -139,6 +146,7 @@ export function applyCanvasPatch(
     if (!Array.isArray(w.xuegen.placed) || !sameValue(current, merged)) {
       editXuegen(w).placed = merged;
       w.changed = true;
+      w.realChange = true;
     }
   }
   if (patch.plugins !== undefined) {
@@ -195,6 +203,7 @@ export function applyCanvasPatch(
       if (next === undefined) delete editXuegen(w).lessons;
       else editXuegen(w).lessons = next;
       w.changed = true;
+      w.realChange = true;
     }
   }
   if (patch.learning !== undefined) {
@@ -202,15 +211,18 @@ export function applyCanvasPatch(
       if (w.xuegen.learning !== undefined) {
         delete editXuegen(w).learning;
         w.changed = true;
+        w.realChange = true;
       }
     } else if (w.xuegen.learning !== patch.learning) {
       const lessons = w.xuegen.lessons;
       if (lessons !== undefined && Object.hasOwn(lessons, patch.learning)) {
         editXuegen(w).learning = patch.learning;
         w.changed = true;
+        w.realChange = true;
       } else if (w.xuegen.learning !== undefined) {
         delete editXuegen(w).learning;
         w.changed = true;
+        w.realChange = true;
       }
     }
   }
@@ -219,10 +231,12 @@ export function applyCanvasPatch(
       if (w.xuegen.free !== undefined) {
         delete editXuegen(w).free;
         w.changed = true;
+        w.realChange = true;
       }
     } else if (!sameValue(w.xuegen.free, patch.free)) {
       editXuegen(w).free = cloneValue(patch.free);
       w.changed = true;
+      w.realChange = true;
     }
   }
   if (w.xuegen.learning !== undefined) {
@@ -230,6 +244,7 @@ export function applyCanvasPatch(
     if (lessons === undefined || !Object.hasOwn(lessons, w.xuegen.learning)) {
       delete editXuegen(w).learning;
       w.changed = true;
+      w.realChange = true;
     }
   }
   const rawCount = w.order.filter((entry) => entry.kind === "raw").length;
@@ -247,7 +262,7 @@ export function applyCanvasPatch(
   if (w.xuegen.title.length > CANVAS_TITLE_LIMIT) {
     return { ok: false, reason: `画布标题超过上限 ${CANVAS_TITLE_LIMIT} 字。` };
   }
-  if (!w.changed) return { ok: true, doc, changed: false };
+  if (!w.changed) return { ok: true, doc, changed: false, real: false };
   const restChanged =
     w.restCopied || w.orderCopied || w.nodeFieldsCopied || w.edgeFieldsCopied;
   const nextRest = restChanged
@@ -260,14 +275,19 @@ export function applyCanvasPatch(
         order: w.order,
       }
     : rest;
+  const real = w.realChange && patch.quiet !== true;
+  const nextXuegen = { ...w.xuegen, updated: now };
+  if (real) nextXuegen.worked = now;
+  else if (w.xuegen.worked === undefined) nextXuegen.worked = w.xuegen.updated;
   return {
     ok: true,
     doc: {
       nodes: w.nodes,
       edges: w.edges,
-      xuegen: { ...w.xuegen, updated: now },
+      xuegen: nextXuegen,
       rest: nextRest,
     },
     changed: true,
+    real,
   };
 }

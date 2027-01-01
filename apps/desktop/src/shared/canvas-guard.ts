@@ -222,6 +222,7 @@ function isCanvasPatch(value: unknown): boolean {
   if (value.lessons !== undefined && !isLessonsPatch(value.lessons)) return false;
   if (value.learning !== undefined && !isLearningPatch(value.learning)) return false;
   if (value.free !== undefined && value.free !== null && !isCanvasFreeSection(value.free)) return false;
+  if (value.quiet !== undefined && value.quiet !== true) return false;
   return true;
 }
 

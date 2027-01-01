@@ -58,6 +58,32 @@ if (typeof Element.prototype.animate !== "function") {
 
 const NOW = "2026-12-22T09:00:00.000Z";
 
+async function waitCall<T>(
+  list: () => T[],
+  count: number,
+): Promise<T> {
+  await waitFor(() => expect(list().length).toBeGreaterThanOrEqual(count));
+  return list()[count - 1]!;
+}
+
+async function waitSend(
+  type: string,
+  predicate: (message: Record<string, unknown>) => boolean = () => true,
+): Promise<Record<string, unknown>> {
+  await waitFor(() =>
+    expect(
+      clientMock.send.mock.calls.some((call) => {
+        const message = call[0] as Record<string, unknown>;
+        return message?.type === type && predicate(message);
+      }),
+    ).toBe(true),
+  );
+  const found = clientMock.send.mock.calls
+    .map((call) => call[0] as Record<string, unknown>)
+    .find((message) => message?.type === type && predicate(message));
+  return found!;
+}
+
 const clientMock = vi.hoisted(() => ({
   data: vi.fn(),
   pathForFile: vi.fn(),
@@ -175,7 +201,7 @@ function defaultAddMaterial(request: Record<string, unknown>): Promise<unknown> 
 }
 
 function listItem(id: string, title: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
-  return { id, title, subject: null, type: "note", created: NOW, updated: NOW, nodes: 0, ...over };
+  return { id, title, subject: null, type: "note", created: NOW, updated: NOW, worked: NOW, nodes: 0, ...over };
 }
 
 class TestPointerEvent extends MouseEvent {
@@ -1212,17 +1238,18 @@ describe("CanvasPage 叠在一起的卡", () => {
     expect(patchCalls.some((call) => (call.patch.raiseNodes ?? []).includes("b"))).toBe(false);
 
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-node-head')!);
-    await waitFor(() => expect(patchCalls.some((call) => call.patch.raiseNodes?.[0] === "a")).toBe(true));
-    expect(docs.get("a")?.nodes.map((entry) => entry.id)).toEqual(["b", "a"]);
+    await waitFor(() => {
+      const zA = Number(container.querySelector<HTMLElement>('[data-node-slot="a"]')!.style.zIndex);
+      const zB = Number(container.querySelector<HTMLElement>('[data-node-slot="b"]')!.style.zIndex);
+      expect(zA).toBeGreaterThan(zB);
+    });
+    expect(docs.get("a")?.nodes.map((entry) => entry.id)).toEqual(["a", "b"]);
     expect(slotIds(container)).toEqual(before);
-    const zA = Number(container.querySelector<HTMLElement>('[data-node-slot="a"]')!.style.zIndex);
-    const zB = Number(container.querySelector<HTMLElement>('[data-node-slot="b"]')!.style.zIndex);
-    expect(zA).toBeGreaterThan(zB);
+    expect(patchCalls.filter((call) => call.patch.raiseNodes !== undefined)).toHaveLength(0);
 
-    const raiseCount = patchCalls.filter((call) => call.patch.raiseNodes !== undefined).length;
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-node-head')!);
     await waitFor(() => expect(container.querySelector('[data-node-slot="a"] [data-selected]')).not.toBeNull());
-    expect(patchCalls.filter((call) => call.patch.raiseNodes !== undefined)).toHaveLength(raiseCount);
+    expect(patchCalls.filter((call) => call.patch.raiseNodes !== undefined)).toHaveLength(0);
   });
 
   it("输入中浮上不丢光标和选区", async () => {
@@ -1233,7 +1260,12 @@ describe("CanvasPage 叠在一起的卡", () => {
     const { container } = renderPage("a");
     const area = (await screen.findByDisplayValue("甲")) as HTMLTextAreaElement;
     area.focus();
-    await waitFor(() => expect(docs.get("a")?.nodes.map((entry) => entry.id)).toEqual(["b", "a"]));
+    await waitFor(() => {
+      const zA = Number(container.querySelector<HTMLElement>('[data-node-slot="a"]')!.style.zIndex);
+      const zB = Number(container.querySelector<HTMLElement>('[data-node-slot="b"]')!.style.zIndex);
+      expect(zA).toBeGreaterThan(zB);
+    });
+    expect(docs.get("a")?.nodes.map((entry) => entry.id)).toEqual(["a", "b"]);
     expect(slotIds(container)).toEqual(["a", "b"]);
     expect(document.activeElement).toBe(area);
     const current = screen.getByDisplayValue("甲");
@@ -1241,6 +1273,7 @@ describe("CanvasPage 叠在一起的卡", () => {
     area.setSelectionRange(1, 1);
     await userEvent.type(area, "乙");
     await waitFor(() => expect((area as HTMLTextAreaElement).value).toBe("甲乙"));
+    await waitFor(() => expect(docs.get("a")?.nodes.map((entry) => entry.id)).toEqual(["b", "a"]));
     expect(document.activeElement).toBe(area);
   });
 
@@ -1496,10 +1529,10 @@ describe("CanvasPage 画布讲课", () => {
     expect(ch2.querySelector(".bear-mat-act--hover")?.textContent).toBe(canvasStrings.teachSection);
     expect(ch2.querySelector(".bear-mat-range")?.textContent).toBe("PDF pp.20–40");
     fireEvent.click(ch2.querySelector(".bear-mat-sec-title")!);
-    expect(teachCalls()).toHaveLength(0);
+    await waitFor(() => expect(teachCalls()).toHaveLength(0));
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachSection }));
-    expect(teachCalls()).toHaveLength(1);
-    expect(teachCalls()[0]).toMatchObject({
+    await waitFor(() => expect(teachCalls()).toHaveLength(1));
+    expect((await waitCall(teachCalls, 1))).toMatchObject({
       canvasId: "a",
       materialId: "m1",
       sectionId: "s3",
@@ -1538,7 +1571,7 @@ describe("CanvasPage 画布讲课", () => {
     );
     expect(whole.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(whole);
-    expect(teachCalls()[0]).toMatchObject({ materialId: "m1", sectionId: "s1", action: "next" });
+    expect((await waitCall(teachCalls, 1))).toMatchObject({ materialId: "m1", sectionId: "s1", action: "next" });
     expect(container.querySelector("[data-teach-slot]")).not.toBeNull();
   });
 
@@ -1601,7 +1634,7 @@ describe("CanvasPage 画布讲课", () => {
     Object.defineProperty(list, "scrollTop", { configurable: true, writable: true, value: 120 });
     const row = rowOf(container, "Sec 1.1");
     fireEvent.click(row.querySelector(".bear-mat-act--hover")!);
-    const request = teachCalls()[0]!;
+    const request = (await waitCall(teachCalls, 1))!;
     docs.set("a", makeDoc("", [
       teachMaterial({ teach: { s2: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } } }),
       lessonNode("c1", 1, { section: "s2" }),
@@ -1626,7 +1659,15 @@ describe("CanvasPage 画布讲课", () => {
     expect(slot?.textContent).toContain("在读原文 PDF pp.20–40…");
     expect(slot?.querySelectorAll(".bear-node-sk").length).toBeGreaterThan(0);
     expect(savedView("a").x).toBeLessThan(0);
-    expect(patchCalls).toHaveLength(before);
+    await act(async () => {
+      for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    });
+    expect(patchCalls.length).toBe(before + 1);
+    expect(patchCalls[before]?.patch).toMatchObject({
+      quiet: true,
+      setNodes: [{ id: "m1", height: 80 }],
+    });
+    expect(patchCalls[before]?.patch.addNodes).toBeUndefined();
     expect(docs.get("a")?.nodes).toHaveLength(1);
     act(() => {
       vi.advanceTimersByTime(10000);
@@ -1639,13 +1680,13 @@ describe("CanvasPage 画布讲课", () => {
     const { container } = renderPage("a");
     await screen.findByText("CTM 第 4 章");
     fireEvent.click(rowOf(container, "Ch2").querySelector(".bear-mat-act--hover")!);
-    const request = teachCalls()[0]!;
+    const request = (await waitCall(teachCalls, 1))!;
     replyTeach(request.requestId, { ok: false, error: "读不出原文" });
     expect(await screen.findByText("读不出原文")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachRetry }));
-    expect(teachCalls()).toHaveLength(2);
+    await waitFor(() => expect(teachCalls()).toHaveLength(2));
     expect(container.textContent).not.toContain("读不出原文");
-    const second = teachCalls()[1]!;
+    const second = (await waitCall(teachCalls, 2))!;
     replyTeach(second.requestId, { ok: false, error: "还是读不出" });
     expect(await screen.findByText("还是读不出")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachDismiss }));
@@ -1720,7 +1761,7 @@ describe("CanvasPage 画布讲课", () => {
     const button = screen.getByRole("button", { name: canvasStrings.teachWritingNext }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(button.querySelector(".bear-spin")).not.toBeNull();
-    const request = teachCalls()[0]!;
+    const request = (await waitCall(teachCalls, 1))!;
     docs.set("a", makeDoc("", [
       teachMaterial({
         teach: {
@@ -1763,7 +1804,7 @@ describe("CanvasPage 画布讲课", () => {
     fireEvent.pointerMove(canvas, { pointerId: 41, clientX: 160, clientY: 140 });
     fireEvent.pointerUp(canvas, { pointerId: 41, clientX: 160, clientY: 140 });
     const panned = savedView("a");
-    const request = teachCalls()[0]!;
+    const request = (await waitCall(teachCalls, 1))!;
     docs.set("a", makeTeachDoc([
       lessonNode("c1", 1, { x: 480, y: 0, total: 3 }),
       lessonNode("c2", 2, { x: 480, y: 500, total: 3 }),
@@ -1785,6 +1826,7 @@ describe("CanvasPage 画布讲课", () => {
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
     const textarea = second.container.querySelector<HTMLTextAreaElement>('[data-node-slot="n1"] textarea')!;
     fireEvent.change(textarea, { target: { value: "正在写" } });
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next").length).toBeGreaterThanOrEqual(2));
     const typedRequest = teachCalls().filter((call) => call.action === "next").at(-1)!;
     const viewBeforeReply = savedView("b");
     docs.set("b", makeTeachDoc([
@@ -1810,7 +1852,7 @@ describe("CanvasPage 画布讲课", () => {
     const first = renderPage("a");
     await screen.findByText("卡1");
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
-    const request = teachCalls()[0]!;
+    const request = (await waitCall(teachCalls, 1))!;
     docs.set("a", makeDoc("", [
       teachMaterial({
         teach: {
@@ -1844,7 +1886,7 @@ describe("CanvasPage 画布讲课", () => {
     );
     await screen.findByText("卡1");
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
-    const offRequest = teachCalls()[0]!;
+    const offRequest = (await waitCall(teachCalls, 1))!;
     docs.set("b", makeDoc("", [
       teachMaterial({
         teach: {
@@ -1879,7 +1921,7 @@ describe("CanvasPage 画布讲课", () => {
     const first = renderPage("a");
     await screen.findByText("卡1");
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
-    const request = teachCalls()[0]!;
+    const request = (await waitCall(teachCalls, 1))!;
     first.unmount();
     docs.set("a", makeDoc("", [
       teachMaterial({
@@ -2018,7 +2060,8 @@ describe("CanvasPage 画布讲课", () => {
     window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.41 }));
     const near = renderPage("a");
     await screen.findByText("卡2");
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
     patchCalls.length = 0;
     offsetWidthSpy.mockClear();
     offsetHeightSpy.mockClear();
@@ -2066,7 +2109,10 @@ describe("CanvasPage 画布讲课", () => {
     ]));
     const { container } = renderPage("a");
     await screen.findByText("卡2");
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.doubleClick(container.querySelector(".bear-canvas")!, { clientX: 600, clientY: 400 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThanOrEqual(2));
     expect(patchCalls[0]?.patch.setNodes).toEqual(
       expect.arrayContaining([
         { id: "m1", height: 200 },
@@ -2075,10 +2121,11 @@ describe("CanvasPage 画布讲课", () => {
       ]),
     );
     expect(patchCalls[0]?.patch.setNodes).toHaveLength(3);
+    expect(patchCalls[0]?.patch.quiet).toBe(true);
     expect(screen.queryByRole("status")).toBeNull();
     expect(container.textContent).not.toContain(canvasStrings.undo);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(patchCalls).toHaveLength(1);
+    const heightWrites = patchCalls.filter((call) => call.patch.setNodes?.some((entry) => entry.id === "c1"));
+    expect(heightWrites).toHaveLength(1);
   });
 
   it("does not push the first card of the next column when a card grows", async () => {
@@ -2098,9 +2145,12 @@ describe("CanvasPage 画布讲课", () => {
       lessonNode("c3", 3, { x: 480, y: 496, height: 100, total: 4 }),
       lessonNode("c4", 4, { x: 1056, y: 650, height: 200, total: 4 }),
     ]));
-    renderPage("a");
+    const { container } = renderPage("a");
     await screen.findByText("卡4");
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.doubleClick(container.querySelector(".bear-canvas")!, { clientX: 600, clientY: 400 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThanOrEqual(2));
     expect(patchCalls[0]?.patch.setNodes).toEqual([
       { id: "m1", height: 200 },
       { id: "c3", height: 200 },
@@ -2124,7 +2174,10 @@ describe("CanvasPage 画布讲课", () => {
     ]));
     const first = renderPage("a");
     await screen.findByText("卡2");
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.doubleClick(first.container.querySelector(".bear-canvas")!, { clientX: 600, clientY: 400 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThanOrEqual(2));
     expect(patchCalls[0]?.patch.setNodes).toEqual([
       { id: "m1", height: 200 },
       { id: "c1", height: 200 },
@@ -2657,12 +2710,12 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     fireEvent.change(area, { target: { value: "第一问" } });
     expect(send.disabled).toBe(false);
     fireEvent.keyDown(area, { key: "Enter", shiftKey: true });
-    expect(askCalls()).toHaveLength(0);
+    await waitFor(() => expect(askCalls()).toHaveLength(0));
     fireEvent.keyDown(area, { key: "Enter", keyCode: 229 });
-    expect(askCalls()).toHaveLength(0);
+    await waitFor(() => expect(askCalls()).toHaveLength(0));
     fireEvent.keyDown(area, { key: "Enter" });
-    expect(askCalls()).toHaveLength(1);
-    expect(askCalls()[0]).toMatchObject({
+    await waitFor(() => expect(askCalls()).toHaveLength(1));
+    expect((await waitCall(askCalls, 1))).toMatchObject({
       type: "canvas-ask",
       canvasId: "a",
       nodeId: "c1",
@@ -2677,8 +2730,8 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     expect((screen.getByRole("button", { name: canvasStrings.askSend }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(again, { target: { value: "第二问" } });
     fireEvent.keyDown(again, { key: "Enter" });
-    expect(askCalls()).toHaveLength(2);
-    expect(askCalls()[1]).toMatchObject({ question: "第二问" });
+    await waitFor(() => expect(askCalls()).toHaveLength(2));
+    expect((await waitCall(askCalls, 2))).toMatchObject({ question: "第二问" });
   });
 
   it("草稿按画布记在 localStorage，换画布不串；长了到 5 行再滚；远看也在", async () => {
@@ -2756,7 +2809,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     );
     fireEvent.change(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { target: { value: "接着问" } });
     fireEvent.keyDown(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { key: "Enter" });
-    expect(askCalls()[0]).toMatchObject({ nodeId: "a1", question: "接着问" });
+    expect((await waitCall(askCalls, 1))).toMatchObject({ nodeId: "a1", question: "接着问" });
     expect(window.localStorage.getItem(learningCardKey("a"))).toBe("c1");
 
     patchCalls.length = 0;
@@ -2797,7 +2850,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     expect(skeleton?.textContent).toContain(canvasStrings.askAsking);
     expect(skeleton?.style.left).toBe("1008px");
     expect(skeleton?.style.width).toBe("340px");
-    const request = askCalls()[0]!;
+    const request = (await waitCall(askCalls, 1))!;
     first.unmount();
 
     const second = renderPage("a");
@@ -2806,8 +2859,8 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     replyAsk(String(request.requestId), { ok: false, error: "没答出来：太长了" });
     expect(await screen.findByText("没答出来：太长了")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.askRetry }));
-    expect(askCalls()).toHaveLength(2);
-    const retry = askCalls()[1]!;
+    await waitFor(() => expect(askCalls()).toHaveLength(2));
+    const retry = (await waitCall(askCalls, 2))!;
     replyAsk(String(retry.requestId), { ok: false, error: "还是不行" });
     expect(await screen.findByText("还是不行")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.askDismiss }));
@@ -2828,7 +2881,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     fireEvent.keyDown(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { key: "Enter" });
     const skeletonView = savedView("a");
     expect(skeletonView.x).toBeLessThan(-500);
-    const inViewRequest = askCalls()[0]!;
+    const inViewRequest = (await waitCall(askCalls, 1))!;
     docs.set("a", makeDoc("", [
       lessonCard("c1", "卡一", { x: 480, y: 0 }),
       node("r1", { x: 1396, y: 0, width: 340, height: 80, text: "右边卡" }),
@@ -2849,7 +2902,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     openAsk(second.container);
     fireEvent.change(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { target: { value: "在外面" } });
     fireEvent.keyDown(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { key: "Enter" });
-    const outRequest = askCalls().at(-1)!;
+    const outRequest = (await waitCall(askCalls, 2))!;
     const canvas = second.container.querySelector<HTMLElement>(".bear-canvas")!;
     fireEvent.pointerDown(canvas, { button: 0, pointerId: 71, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(canvas, { pointerId: 71, clientX: 160, clientY: 140 });
@@ -2891,7 +2944,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     );
     fireEvent.change(area, { target: { value: "这句什么意思" } });
     fireEvent.keyDown(area, { key: "Enter" });
-    expect(askCalls()[0]).toMatchObject({
+    expect((await waitCall(askCalls, 1))).toMatchObject({
       nodeId: "c1",
       question: "这句什么意思",
       quote: selected,
@@ -3158,7 +3211,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     const first = renderPage("a");
     await screen.findByText("CTM 第 4 章");
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachWhole }));
-    const teachRequest = teachCalls()[0]!;
+    const teachRequest = (await waitCall(teachCalls, 1))!;
     replyTeach(String(teachRequest.requestId), { ok: true, nodeId: "c1", done: false });
     expect(window.localStorage.getItem(learningCardKey("a"))).toBe("c1");
     first.unmount();
@@ -3178,10 +3231,14 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     docs.set("a", makeDoc("", [materialNode("m1", { x: 100, y: 100 })]));
     const first = renderPage("a");
     await screen.findByText("CTM 第 4 章");
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
-    expect(patchCalls[0]?.patch.setNodes).toContainEqual({ id: "m1", height: 80 });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(patchCalls).toHaveLength(1);
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.doubleClick(first.container.querySelector(".bear-canvas")!, { clientX: 300, clientY: 300 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThanOrEqual(1));
+    expect(patchCalls[0]?.patch.setNodes).toContainEqual({ id: "m1", height: 80 });
+    expect(patchCalls[0]?.patch.quiet).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls.filter((call) => call.patch.setNodes?.some((entry) => entry.id === "m1"))).toHaveLength(1);
     first.unmount();
 
     setView("a", { x: 0, y: 0, scale: 0.3 });
@@ -3241,7 +3298,11 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     ]));
     const { container } = renderPage("a");
     await waitFor(() => expect(container.querySelectorAll("[data-node-slot]").length).toBe(3));
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    await waitFor(() => expect(container.querySelector<HTMLElement>('[data-node-slot="a2"]')?.style.top).toBe("250px"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.doubleClick(container.querySelector(".bear-canvas")!, { clientX: 600, clientY: 400 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThanOrEqual(2));
     expect(patchCalls[0]?.patch.setNodes).toEqual(
       expect.arrayContaining([
         { id: "a1", height: 200 },
@@ -3296,15 +3357,19 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     act(() => {
       for (const observer of ManualResizeObserver.instances) observer.trigger(a1Slot);
     });
-    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    await waitFor(() => expect(container.querySelector<HTMLElement>('[data-node-slot="a2"]')?.style.top).toBe("515px"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.doubleClick(container.querySelector(".bear-canvas")!, { clientX: 100, clientY: 400 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThanOrEqual(2));
     expect(patchCalls[0]?.patch.setNodes).toEqual(
       expect.arrayContaining([
         { id: "a1", height: 483 },
         { id: "a2", y: 515 },
       ]),
     );
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(patchCalls).toHaveLength(1);
+    const heightWrites = patchCalls.filter((call) => call.patch.setNodes?.some((entry) => entry.id === "a1" && entry.height === 483));
+    expect(heightWrites).toHaveLength(1);
   });
 
   it("展开输入框临时变高会推开下面的卡，收起退回且不写文件", async () => {
@@ -3540,13 +3605,16 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     ]));
     const { container } = renderPage("a");
     await screen.findByText("回答标题");
-    await waitFor(() =>
-      expect(patchCalls.some((call) =>
-        call.patch.setNodes?.some((entry) => entry.id === "a1" && entry.height === 200) &&
-        call.patch.setNodes?.some((entry) => entry.id === "n1" && entry.y === 250) &&
-        call.patch.setNodes?.some((entry) => entry.id === "l1" && entry.y === 350),
-      )).toBe(true),
-    );
+    await waitFor(() => expect(container.querySelector<HTMLElement>('[data-node-slot="l1"]')?.style.top).toBe("350px"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.doubleClick(container.querySelector(".bear-canvas")!, { clientX: 100, clientY: 400 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThanOrEqual(2));
+    expect(patchCalls.some((call) =>
+      call.patch.setNodes?.some((entry) => entry.id === "a1" && entry.height === 200) &&
+      call.patch.setNodes?.some((entry) => entry.id === "n1" && entry.y === 250) &&
+      call.patch.setNodes?.some((entry) => entry.id === "l1" && entry.y === 350),
+    )).toBe(true);
     expect(container.querySelector<HTMLElement>('[data-node-slot="n1"]')?.style.top).toBe("250px");
     expect(container.querySelector<HTMLElement>('[data-node-slot="l1"]')?.style.top).toBe("350px");
   });
@@ -3662,7 +3730,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     openAsk(first.container);
     fireEvent.change(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { target: { value: "问一句" } });
     fireEvent.keyDown(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { key: "Enter" });
-    const request = askCalls()[0]!;
+    const request = (await waitCall(askCalls, 1))!;
     const canvas = first.container.querySelector<HTMLElement>(".bear-canvas")!;
     fireEvent.pointerDown(canvas, { button: 0, pointerId: 81, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(canvas, { pointerId: 81, clientX: 160, clientY: 140 });
@@ -3695,7 +3763,7 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     openAsk(second.container);
     fireEvent.change(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { target: { value: "再问一句" } });
     fireEvent.keyDown(screen.getByPlaceholderText(canvasStrings.askPlaceholder), { key: "Enter" });
-    const secondRequest = askCalls().at(-1)!;
+    const secondRequest = (await waitCall(askCalls, 2))!;
     const secondCanvas = second.container.querySelector<HTMLElement>(".bear-canvas")!;
     fireEvent.pointerDown(secondCanvas, { button: 0, pointerId: 82, clientX: 100, clientY: 100 });
     fireEvent.pointerMove(secondCanvas, { pointerId: 82, clientX: 160, clientY: 140 });
@@ -3834,9 +3902,7 @@ describe("CanvasPage 学根自己连线", () => {
     const { container } = renderPage("a");
     await screen.findByText("卡1");
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
-    const next = clientMock.send.mock.calls
-      .map((call) => call[0] as Record<string, unknown>)
-      .find((message) => message?.type === "canvas-teach" && message.action === "next");
+    const next = await waitSend("canvas-teach", (message) => message.action === "next");
     docs.set("a", makeDoc("", [
       materialNode("m1", {
         sections: [{ id: "s3", level: 1, title: "Ch2", from: 20, to: 40 }],
@@ -3865,7 +3931,7 @@ describe("CanvasPage 学根自己连线", () => {
     );
     expect(prepareIndex).toBeGreaterThan(-1);
     expect(linkIndex).toBeGreaterThan(prepareIndex);
-    expect(linkCalls()[0]).toMatchObject({ canvasId: "a", nodeId: "c2" });
+    expect((await waitCall(linkCalls, 1))).toMatchObject({ canvasId: "a", nodeId: "c2" });
     expect(types.length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector('[data-node-slot="c2"]')).not.toBeNull();
   });
@@ -3880,13 +3946,11 @@ describe("CanvasPage 学根自己连线", () => {
     const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
     fireEvent.change(area, { target: { value: "问一句" } });
     fireEvent.keyDown(area, { key: "Enter" });
-    const ask = clientMock.send.mock.calls
-      .map((call) => call[0] as Record<string, unknown>)
-      .find((message) => message?.type === "canvas-ask");
+    const ask = await waitSend("canvas-ask");
     docs.set("a", makeDoc("", [card("c1", "卡1"), answerCard("a1", "回答")]));
     replyAsk(String(ask?.requestId), { ok: true, nodeId: "a1" });
     await waitFor(() => expect(linkCalls()).toHaveLength(1));
-    expect(linkCalls()[0]).toMatchObject({ canvasId: "a", nodeId: "a1" });
+    expect((await waitCall(linkCalls, 1))).toMatchObject({ canvasId: "a", nodeId: "a1" });
   });
 
   it("回复 null 不重读画布", async () => {
@@ -3898,7 +3962,7 @@ describe("CanvasPage 学根自己连线", () => {
       clientMock.data.mock.calls.filter((call) => (call[0] as Record<string, unknown>).kind === "canvas.read").length;
     const before = reads();
     startLink({ canvasId: "a", nodeId: "c1" });
-    const request = linkCalls()[0]!;
+    const request = (await waitCall(linkCalls, 1))!;
     replyLink(String(request.requestId), { ok: true, edgeId: null });
     await act(async () => {
       await Promise.resolve();
@@ -3914,7 +3978,7 @@ describe("CanvasPage 学根自己连线", () => {
     await screen.findByText("旧卡");
     const beforeView = savedView("a");
     startLink({ canvasId: "a", nodeId: "a1" });
-    const request = linkCalls()[0]!;
+    const request = (await waitCall(linkCalls, 1))!;
     docs.set("a", makeDoc("", [
       card("c1", "旧卡"),
       answerCard("a1", "新卡"),
@@ -4247,8 +4311,8 @@ describe("CanvasPage 学根找资料", () => {
     expect(removeIndex).toBeGreaterThan(findIndex);
     const patchesBefore = patchCalls.length;
     fireEvent.click(within(tool).getByRole("button", { name: findStrings.action }));
-    expect(findCalls()).toHaveLength(1);
-    expect(findCalls()[0]).toMatchObject({
+    await waitFor(() => expect(findCalls()).toHaveLength(1));
+    expect((await waitCall(findCalls, 1))).toMatchObject({
       type: "canvas-find",
       canvasId: "a",
       nodeId: "c1",
@@ -4265,7 +4329,11 @@ describe("CanvasPage 学根找资料", () => {
     expect(slot.textContent).toContain(findStrings.forCard("闭包"));
     expect(slot.querySelector('[role="status"]')?.textContent).toContain(findStrings.searching);
     expect(screen.getByRole("button", { name: findStrings.stop })).toBeTruthy();
-    expect(patchCalls).toHaveLength(patchesBefore);
+    expect(docs.get("a")?.nodes).toHaveLength(1);
+    for (const call of patchCalls.slice(patchesBefore)) {
+      expect(call.patch.addNodes).toBeUndefined();
+      expect(call.patch.removeNodes).toBeUndefined();
+    }
   });
 
   it("同一张卡再点找资料还是同一张小卡，不重新找", async () => {
@@ -4275,10 +4343,10 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")]);
     await screen.findByText("文章 a1");
     fireEvent.click(toolbarFind(container));
-    expect(findCalls()).toHaveLength(1);
+    await waitFor(() => expect(findCalls()).toHaveLength(1));
     expect(container.querySelectorAll("[data-find-card]")).toHaveLength(1);
   });
 
@@ -4297,8 +4365,8 @@ describe("CanvasPage 学根找资料", () => {
     expect(button.disabled).toBe(false);
     expect(window.localStorage.getItem(askDraftKey("a"))).toBe("找点好懂的");
     fireEvent.click(button);
-    expect(findCalls()).toHaveLength(1);
-    expect(findCalls()[0]).toMatchObject({
+    await waitFor(() => expect(findCalls()).toHaveLength(1));
+    expect((await waitCall(findCalls, 1))).toMatchObject({
       type: "canvas-find",
       canvasId: "a",
       nodeId: "c1",
@@ -4314,7 +4382,7 @@ describe("CanvasPage 学根找资料", () => {
     fireEvent.change(secondArea, { target: { value: "按整张画布找" } });
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.askDropContext }));
     fireEvent.click(askFind(container));
-    expect(findCalls()[1]).toMatchObject({ nodeId: null, text: "按整张画布找" });
+    expect((await waitCall(findCalls, 2))).toMatchObject({ nodeId: null, text: "按整张画布找" });
     openAsk(container);
     const thirdArea = screen.getByPlaceholderText(canvasStrings.askPlaceholder) as HTMLTextAreaElement;
     fireEvent.change(thirdArea, { target: { value: "还是提问" } });
@@ -4331,7 +4399,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [
       item("a1", {
         kind: "article",
         site: "某站",
@@ -4359,8 +4427,8 @@ describe("CanvasPage 学根找资料", () => {
     const metaParts = [...slot.querySelectorAll(".bear-find-meta-part")].map((node) => node.textContent);
     expect(metaParts.slice(0, 5)).toEqual(["文章", " · 某站", " · 作者", " · 2024", " · 约 12 分钟"]);
     fireEvent.click(within(slot).getByRole("button", { name: findStrings.more }));
-    expect(findCalls()).toHaveLength(2);
-    expect(findCalls()[1]).toMatchObject({
+    await waitFor(() => expect(findCalls()).toHaveLength(2));
+    expect((await waitCall(findCalls, 2))).toMatchObject({
       text: "",
       prefer: "article",
       exclude: [
@@ -4373,10 +4441,10 @@ describe("CanvasPage 学根找资料", () => {
         "n1",
       ],
     });
-    replyOk(findCalls()[1]!.requestId as string, [item("a4"), item("a5"), item("a6")]);
+    replyOk((await waitCall(findCalls, 2))!.requestId as string, [item("a4"), item("a5"), item("a6")]);
     await waitFor(() => expect(slot.textContent).toContain("文章 a6"));
     fireEvent.click(within(slot).getByRole("button", { name: findStrings.more }));
-    replyOk(findCalls()[2]!.requestId as string, [item("a7"), item("a8"), item("a9"), item("a10")]);
+    replyOk((await waitCall(findCalls, 3))!.requestId as string, [item("a7"), item("a8"), item("a9"), item("a10")]);
     await waitFor(() => expect(slot.textContent).toContain("文章 a9"));
     expect(slot.textContent).not.toContain("文章 a10");
     expect(within(slot).queryByRole("button", { name: findStrings.more })).toBeNull();
@@ -4389,17 +4457,17 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")], { direction: "article" });
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")], { direction: "article" });
     await screen.findByText("文章 a1");
     const slot = findSlot(container)!;
     fireEvent.click(within(slot).getByRole("button", { name: findStrings.toPaper }));
-    expect(findCalls()[1]).toMatchObject({ prefer: "paper", exclude: [] });
-    replyOk(findCalls()[1]!.requestId as string, [item("p1", { kind: "paper" })], { direction: "paper" });
+    expect((await waitCall(findCalls, 2))).toMatchObject({ prefer: "paper", exclude: [] });
+    replyOk((await waitCall(findCalls, 2))!.requestId as string, [item("p1", { kind: "paper" })], { direction: "paper" });
     await waitFor(() => expect(slot.textContent).toContain("文章 p1"));
     expect(slot.textContent).not.toContain("文章 a1");
     fireEvent.click(within(slot).getByRole("button", { name: findStrings.toArticle }));
-    expect(findCalls()[2]).toMatchObject({ prefer: "article", exclude: [] });
-    replyOk(findCalls()[2]!.requestId as string, [item("a2")], { direction: "article" });
+    expect((await waitCall(findCalls, 3))).toMatchObject({ prefer: "article", exclude: [] });
+    replyOk((await waitCall(findCalls, 3))!.requestId as string, [item("a2")], { direction: "article" });
     await waitFor(() => expect(slot.textContent).toContain("文章 a2"));
     fireEvent.click(within(slot).getByRole("button", { name: findStrings.dismissAll }));
     expect(findSlot(container)).toBeNull();
@@ -4412,7 +4480,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    const requestId = findCalls()[0]!.requestId as string;
+    const requestId = (await waitCall(findCalls, 1))!.requestId as string;
     fireEvent.click(screen.getByRole("button", { name: findStrings.stop }));
     expect(findSlot(container)).toBeNull();
     replyOk(requestId, [item("a1")]);
@@ -4436,7 +4504,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, []);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, []);
     const slot = findSlot(container)!;
     expect(slot.textContent).toContain(findStrings.empty);
     fireEvent.click(within(slot).getByRole("button", { name: findStrings.pasteUrl }));
@@ -4447,7 +4515,7 @@ describe("CanvasPage 学根找资料", () => {
 
     fireEvent.click(container.querySelector('[data-node-slot="c2"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyFind(findCalls()[1]!.requestId as string, { ok: false, code: "no-key", error: "没有密钥" });
+    replyFind((await waitCall(findCalls, 2))!.requestId as string, { ok: false, code: "no-key", error: "没有密钥" });
     const noKey = findSlot(container)!;
     expect(noKey.textContent).toContain(findStrings.noKey);
     fireEvent.click(within(noKey).getByRole("button", { name: findStrings.goKeys }));
@@ -4458,7 +4526,7 @@ describe("CanvasPage 学根找资料", () => {
 
     fireEvent.click(container.querySelector('[data-node-slot="c2"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyFind(findCalls()[2]!.requestId as string, { ok: false, code: "not-ready", error: "还没接上" });
+    replyFind((await waitCall(findCalls, 3))!.requestId as string, { ok: false, code: "not-ready", error: "还没接上" });
     const notReady = findSlot(container)!;
     expect(notReady.textContent).toContain(findStrings.notReady);
     fireEvent.click(within(notReady).getByRole("button", { name: findStrings.collapse }));
@@ -4466,11 +4534,11 @@ describe("CanvasPage 学根找资料", () => {
 
     fireEvent.click(container.querySelector('[data-node-slot="c2"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyFind(findCalls()[3]!.requestId as string, { ok: false, code: "failed", error: "搜索坏了" });
+    replyFind((await waitCall(findCalls, 4))!.requestId as string, { ok: false, code: "failed", error: "搜索坏了" });
     const failed = findSlot(container)!;
     expect(failed.textContent).toContain("搜索坏了");
     fireEvent.click(within(failed).getByRole("button", { name: findStrings.retry }));
-    expect(findCalls()).toHaveLength(5);
+    await waitFor(() => expect(findCalls()).toHaveLength(5));
     fireEvent.click(within(findSlot(container)!).getByRole("button", { name: findStrings.stop }));
     expect(findSlot(container)).toBeNull();
   });
@@ -4490,7 +4558,7 @@ describe("CanvasPage 学根找资料", () => {
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
     const title = "Attention Is All You Need";
-    replyOk(findCalls()[0]!.requestId as string, [
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [
       item("p1", { kind: "paper", title, url: "https://arxiv.org/pdf/1706.03762" }),
     ]);
     await screen.findByText(title, { selector: "a.bear-find-item-title" });
@@ -4523,11 +4591,11 @@ describe("CanvasPage 学根找资料", () => {
     const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
     fireEvent.change(area, { target: { value: "好懂的" } });
     fireEvent.click(askFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")]);
     await screen.findByText("文章 a1");
     expect(findSlot(container)?.textContent).toContain(findStrings.forText("好懂的"));
     fireEvent.click(toolbarFind(container));
-    expect(findCalls()).toHaveLength(1);
+    await waitFor(() => expect(findCalls()).toHaveLength(1));
     expect(container.querySelectorAll("[data-find-card]")).toHaveLength(1);
     expect(findSlot(container)?.textContent).toContain(findStrings.forText("好懂的"));
   });
@@ -4542,7 +4610,7 @@ describe("CanvasPage 学根找资料", () => {
     const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
     fireEvent.change(area, { target: { value: "好懂的" } });
     fireEvent.click(askFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1", { title: "第一篇" })]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1", { title: "第一篇" })]);
     await screen.findByText("第一篇");
     const slot = findSlot(container)!;
     const key = slot.dataset.findCard!;
@@ -4556,15 +4624,15 @@ describe("CanvasPage 学根找资料", () => {
     const area2 = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
     fireEvent.change(area2, { target: { value: "好懂的" } });
     fireEvent.click(askFind(container));
-    expect(findCalls()).toHaveLength(1);
+    await waitFor(() => expect(findCalls()).toHaveLength(1));
     expect(findSlot(container)?.dataset.findCard).toBe(key);
     expect(findSlot(container)?.textContent).toContain(findStrings.forText("好懂的"));
     openAsk(container);
     const area3 = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
     fireEvent.change(area3, { target: { value: "换成论文" } });
     fireEvent.click(askFind(container));
-    expect(findCalls()).toHaveLength(2);
-    expect(findCalls()[1]).toMatchObject({ text: "换成论文" });
+    await waitFor(() => expect(findCalls()).toHaveLength(2));
+    expect((await waitCall(findCalls, 2))).toMatchObject({ text: "换成论文" });
     const replaced = findSlot(container)!;
     expect(replaced.dataset.findCard).toBe(key);
     expect(replaced.style.left).toBe(movedLeft);
@@ -4575,14 +4643,14 @@ describe("CanvasPage 学根找资料", () => {
     const area4 = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
     fireEvent.change(area4, { target: { value: "第三句" } });
     fireEvent.click(askFind(container));
-    expect(findCalls()).toHaveLength(3);
-    replyOk(findCalls()[1]!.requestId as string, [item("old", { title: "旧结果" })]);
+    await waitFor(() => expect(findCalls()).toHaveLength(3));
+    replyOk((await waitCall(findCalls, 2))!.requestId as string, [item("old", { title: "旧结果" })]);
     await act(async () => {
       await Promise.resolve();
     });
     expect(findSlot(container)?.textContent).toContain(findStrings.searching);
     expect(findSlot(container)?.textContent).not.toContain("旧结果");
-    replyOk(findCalls()[2]!.requestId as string, [item("new", { title: "新结果" })]);
+    replyOk((await waitCall(findCalls, 3))!.requestId as string, [item("new", { title: "新结果" })]);
     await screen.findByText("新结果");
     expect(findSlot(container)?.textContent).toContain(findStrings.forText("第三句"));
   });
@@ -4595,7 +4663,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1", { title: "好文章" })]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1", { title: "好文章" })]);
     await screen.findByText("好文章");
     fireEvent.click(screen.getByRole("button", { name: findStrings.add }));
     await waitFor(() =>
@@ -4632,7 +4700,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1", { title: "要登录的文章" })]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1", { title: "要登录的文章" })]);
     await screen.findByText("要登录的文章");
     addMaterialImpl = () => Promise.resolve({ ok: false, code: "invalid-request", error: "这个网页要登录" });
     fireEvent.click(screen.getByRole("button", { name: findStrings.add }));
@@ -4656,7 +4724,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")]);
     const slot = findSlot(container)!;
     const before = patchCalls.length;
     const viewBefore = savedView("a");
@@ -4684,7 +4752,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(first.container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(first.container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1"), item("a2")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1"), item("a2")]);
     await screen.findByText("文章 a1");
     fireEvent.wheel(first.container.querySelector<HTMLElement>(".bear-canvas")!, {
       deltaY: 100,
@@ -4711,7 +4779,7 @@ describe("CanvasPage 学根找资料", () => {
     fireEvent.click(toolbarFind(container));
     expect(cardRenders.byId["c1"] ?? 0).toBe(0);
     expect(cardRenders.byId["c2"] ?? 0).toBe(0);
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")]);
     await screen.findByText("文章 a1");
     expect(cardRenders.byId["c1"] ?? 0).toBe(0);
     expect(cardRenders.byId["c2"] ?? 0).toBe(0);
@@ -4723,7 +4791,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1"), item("a2"), item("a3")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1"), item("a2"), item("a3")]);
     await screen.findByText("文章 a1");
     const slot = findSlot(container)!;
     const viewBefore = savedView("a");
@@ -4755,7 +4823,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1"), item("a2"), item("a3"), item("a4")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1"), item("a2"), item("a3"), item("a4")]);
     await screen.findByText("文章 a1");
     const slot = findSlot(container)!;
     const card = slot.querySelector<HTMLElement>(".bear-find")!;
@@ -4783,7 +4851,7 @@ describe("CanvasPage 学根找资料", () => {
     fireEvent.click(first.container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(first.container));
     expect(savedView("a").y).toBe(-72);
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")]);
     await screen.findByText("文章 a1");
     await waitFor(() => expect(savedView("a").y).toBe(-344));
     expect(findSlot(first.container)?.querySelector<HTMLElement>(".bear-find")?.style.maxHeight).toBe("512px");
@@ -4804,7 +4872,7 @@ describe("CanvasPage 学根找资料", () => {
     fireEvent.pointerUp(canvas, { pointerId: 99, clientX: 100, clientY: 50 });
     const panned = savedView("a");
     expect(panned).not.toEqual({ x: 0, y: 0, scale: 1 });
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")]);
     await screen.findByText("文章 a1");
     await act(async () => {
       await Promise.resolve();
@@ -4820,7 +4888,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1", { title: "早就有" })]);
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1", { title: "早就有" })]);
     await screen.findByText("早就有", { selector: "a.bear-find-item-title" });
     const slot = findSlot(container)!;
     expect(within(slot).getByText(findStrings.added)).toBeTruthy();
@@ -4851,17 +4919,17 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [item("a1")], { direction: "article" });
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [item("a1")], { direction: "article" });
     await screen.findByText("文章 a1");
     fireEvent.click(screen.getByRole("button", { name: findStrings.add }));
     expect(screen.getByRole("button", { name: findStrings.adding })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: findStrings.toPaper }));
-    replyOk(findCalls()[1]!.requestId as string, [item("p1", { kind: "paper" })], { direction: "paper" });
+    replyOk((await waitCall(findCalls, 2))!.requestId as string, [item("p1", { kind: "paper" })], { direction: "paper" });
     await screen.findByText("文章 p1");
     release.run?.();
     await waitFor(() => expect(docs.get("a")?.edges.some((edge) => edge.xuegen.by === "flow")).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: findStrings.toArticle }));
-    replyOk(findCalls()[2]!.requestId as string, [item("a1")], { direction: "article" });
+    replyOk((await waitCall(findCalls, 3))!.requestId as string, [item("a1")], { direction: "article" });
     await screen.findByText("文章 a1");
     expect(await screen.findByText(findStrings.added)).toBeTruthy();
   });
@@ -4882,7 +4950,7 @@ describe("CanvasPage 学根找资料", () => {
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(container));
-    replyOk(findCalls()[0]!.requestId as string, [
+    replyOk((await waitCall(findCalls, 1))!.requestId as string, [
       item("a1", { title: "能放的" }),
       item("d1", { kind: "discussion", title: "讨论", canAdd: false, url: "https://example.com/d1" }),
       item("b1", { kind: "book", title: "一本书", canAdd: false, url: "https://example.com/b1" }),
@@ -5333,9 +5401,7 @@ describe("CanvasPage 画布插件", () => {
     const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder) as HTMLTextAreaElement;
     fireEvent.change(area, { target: { value: "草稿还在" } });
     fireEvent.keyDown(area, { key: "Enter" });
-    const askRequest = clientMock.send.mock.calls
-      .map((call) => call[0] as Record<string, unknown>)
-      .find((message) => message?.type === "canvas-ask")!;
+    const askRequest = await waitSend("canvas-ask");
     openAsk(container);
     const againArea = screen.getByPlaceholderText(canvasStrings.askPlaceholder) as HTMLTextAreaElement;
     fireEvent.change(againArea, { target: { value: "草稿还在" } });
@@ -5395,9 +5461,7 @@ describe("CanvasPage 画布插件", () => {
     expect(container.querySelector(".bear-canvas-ai-tag")).not.toBeNull();
     expect(container.querySelector(".bear-card-link")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
-    const teachRequest = clientMock.send.mock.calls
-      .map((call) => call[0] as Record<string, unknown>)
-      .find((message) => message?.type === "canvas-teach")!;
+    const teachRequest = await waitSend("canvas-teach");
     act(() => {
       for (const listener of [...clientMock.listeners]) {
         listener({ type: "canvas-teach-reply", requestId: teachRequest.requestId, ok: true, nodeId: "c3", done: false });
@@ -5787,7 +5851,7 @@ describe("CanvasPage 查看模式", () => {
     expect(area).not.toBeNull();
     fireEvent.change(area, { target: { value: "问一下" } });
     fireEvent.keyDown(area, { key: "Enter" });
-    expect(askCalls()).toHaveLength(1);
+    await waitFor(() => expect(askCalls()).toHaveLength(1));
     expect(container.querySelector(".bear-canvas-ask")).toBeNull();
   });
 
@@ -5801,5 +5865,68 @@ describe("CanvasPage 查看模式", () => {
     fireEvent.doubleClick(card);
     await waitFor(() => expect(savedView("a").scale).toBe(1));
     expect(container.querySelector(".bear-canvas-node-tool")).toBeNull();
+  });
+});
+
+describe("发请求前先写完留着的画布改动", () => {
+  it("打开后马上点讲这节：请求发出前留着的高度已经写进文件", async () => {
+    docs.set("a", makeDoc("", [
+      materialNode("m1", {
+        sections: [{ id: "s3", level: 1, title: "Ch2", from: 20, to: 40 }],
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }, { title: "B" }, { title: "C" }], cards: ["c1"] },
+        },
+      }),
+      node("c1", {
+        x: 480,
+        y: 0,
+        width: 480,
+        height: 80,
+        text: "## 卡1",
+        xuegen: {
+          kind: "card",
+          card: { n: 1, total: 3, title: "卡1", paragraphs: ["正文"], terms: [] },
+          summary: "小结",
+          source: { material: "m1", section: "s3", title: "Ch2" },
+          at: NOW,
+        },
+      }),
+    ]));
+    renderPage("a");
+    await screen.findByText("卡1");
+    expect(patchCalls).toHaveLength(0);
+    const seen: CanvasDoc[] = [];
+    clientMock.send.mockImplementation((message: Record<string, unknown>) => {
+      if (message.type === "canvas-teach") seen.push(JSON.parse(JSON.stringify(docs.get("a"))) as CanvasDoc);
+    });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: canvasStrings.teachNext })).toBeNull());
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]?.nodes.find((item) => item.id === "m1")?.height).toBe(80);
+    expect(patchCalls[0]?.patch).toMatchObject({
+      quiet: true,
+      setNodes: [{ id: "m1", height: 80 }],
+    });
+  });
+
+  it("打开后马上提问：请求发出前留着的高度已经写进文件", async () => {
+    docs.set("a", makeDoc("", [materialNode("m1")]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    expect(patchCalls).toHaveLength(0);
+    const seen: CanvasDoc[] = [];
+    clientMock.send.mockImplementation((message: Record<string, unknown>) => {
+      if (message.type === "canvas-ask") seen.push(JSON.parse(JSON.stringify(docs.get("a"))) as CanvasDoc);
+    });
+    openAsk(container);
+    const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
+    fireEvent.change(area, { target: { value: "问一句" } });
+    fireEvent.keyDown(area, { key: "Enter" });
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]?.nodes.find((item) => item.id === "m1")?.height).toBe(80);
+    expect(patchCalls[0]?.patch).toMatchObject({
+      quiet: true,
+      setNodes: [{ id: "m1", height: 80 }],
+    });
   });
 });

@@ -22,13 +22,15 @@ afterEach(() => {
 });
 
 function item(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
+  const updated = over.updated ?? "2026-12-22T09:00:00.000Z";
   return {
     id,
     title: id,
     subject: null,
     type: "note",
     created: "2026-12-01T00:00:00.000Z",
-    updated: "2026-12-22T09:00:00.000Z",
+    updated,
+    worked: updated,
     nodes: 0,
     ...over,
   };

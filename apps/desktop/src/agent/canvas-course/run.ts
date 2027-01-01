@@ -34,6 +34,7 @@ export interface CourseCanvasDeps {
     today: string;
     now: string;
     home?: true;
+    worked?: string;
   }): { id: string; doc: CanvasDoc };
   patchCanvas(id: string, patch: CanvasPatch, now: string): void;
   addMaterial(input: {
@@ -41,6 +42,7 @@ export interface CourseCanvasDeps {
     source: { shelf: string };
     x: number;
     y: number;
+    quiet?: true;
   }): Promise<{ nodeId: string; status: string; reused: boolean }>;
   backupCanvas(id: string): void;
   removeCanvas(id: string): void;
@@ -151,7 +153,7 @@ async function createCourseCanvas(
   course: CourseInfo,
   cards: CourseCard[],
   structureGroups: CourseGroup[],
-  options: { title?: string; home?: true } = {},
+  options: { title?: string; home?: true; worked?: string } = {},
 ): Promise<CanvasFromCourseResult> {
   const now = deps.now();
   const title = options.title ?? course.title;
@@ -161,6 +163,7 @@ async function createCourseCanvas(
     today: input.today,
     now,
     ...(options.home === true ? { home: true as const } : {}),
+    ...(options.worked === undefined ? {} : { worked: options.worked }),
   });
   try {
     let materialId: string | null = null;
@@ -172,6 +175,7 @@ async function createCourseCanvas(
           source: { shelf: course.book },
           x: 0,
           y: 0,
+          ...(options.worked === undefined ? {} : { quiet: true as const }),
         });
         const doc = deps.readCanvas(created.id);
         const node = doc.nodes.find((item) => item.id === added.nodeId);
@@ -196,7 +200,9 @@ async function createCourseCanvas(
       newId: (prefix) => deps.newId(prefix),
     });
     const patch = patchOf(plan);
-    if (Object.keys(patch).length > 0) deps.patchCanvas(created.id, patch, now);
+    if (Object.keys(patch).length > 0) {
+      deps.patchCanvas(created.id, options.worked === undefined ? patch : { ...patch, quiet: true }, now);
+    }
     return {
       canvasId: created.id,
       title,
@@ -286,9 +292,10 @@ export async function openSubject(
       today: input.today,
       now,
       home: true,
+      worked: "",
     });
     return { canvasId: created.id, title, created: true };
   }
-  const result = await createCourseCanvas(input, deps, course, cards, groups, { title, home: true });
+  const result = await createCourseCanvas(input, deps, course, cards, groups, { title, home: true, worked: "" });
   return { canvasId: result.canvasId, title: result.title, created: true };
 }

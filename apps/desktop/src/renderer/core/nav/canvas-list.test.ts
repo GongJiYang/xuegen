@@ -18,13 +18,15 @@ import {
 import { navStrings } from "./strings.js";
 
 function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
+  const updated = over.updated ?? "2026-12-20T09:00:00.000Z";
   return {
     id,
     title: id,
     subject: null,
     type: "note",
     created: "2026-12-01T00:00:00.000Z",
-    updated: "2026-12-20T09:00:00.000Z",
+    updated,
+    worked: updated,
     nodes: 0,
     ...over,
   };
@@ -533,6 +535,31 @@ describe("buildCanvasList 合并列表", () => {
     expect(entries.slice(5).every((item) => item.usedAt === null)).toBe(true);
   });
 });
+
+
+  it("第一次点开科目建出的画布 worked 是空的：列表时间只看对话，没有对话就是空", () => {
+    const withChat = buildCanvasList({
+      canvases: [canvas("home-a", { subject: "alpha", home: true, worked: "" })],
+      folders: [
+        folder("subject:alpha", "甲学科", {
+          rows: [
+            row("a1", { day: "2026-12-19", time: "09:00" }),
+            row("a2", { day: "2026-12-20", time: "10:30" }),
+          ],
+        }),
+      ],
+      subjectsReady: true,
+    });
+    expect(withChat.find((item) => item.key === "subject:alpha")?.usedAt).toBe(
+      new Date(2026, 11, 20, 10, 30).getTime(),
+    );
+    const noChat = buildCanvasList({
+      canvases: [canvas("home-b", { subject: "beta", home: true, worked: "" })],
+      folders: [folder("subject:beta", "乙学科")],
+      subjectsReady: true,
+    });
+    expect(noChat.find((item) => item.key === "subject:beta")?.usedAt).toBeNull();
+  });
 
 describe("selectedEntryKey 选中", () => {
   const entries = [

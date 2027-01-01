@@ -31,6 +31,7 @@ export interface Work {
   edgeFieldsCopied: boolean;
   rawEdges: Record<string, unknown>[];
   changed: boolean;
+  realChange: boolean;
 }
 
 export function editNodes(w: Work): CanvasDocNode[] {

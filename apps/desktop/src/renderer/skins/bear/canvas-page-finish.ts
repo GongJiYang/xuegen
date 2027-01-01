@@ -43,7 +43,7 @@ export function useCanvasPageFinish({
   getView: () => CanvasView;
   revealNode: (nodeId: string) => boolean;
 }): CanvasPageFinish {
-  const deps = useMemo(() => createFinishDeps(showToast), [showToast]);
+  const deps = useMemo(() => createFinishDeps(showToast, canvasId), [showToast, canvasId]);
   const [assignedKey, setAssignedKey] = useState<string | null>(null);
   const docLearningKey = doc.xuegen.learning ?? null;
   const learningKey =

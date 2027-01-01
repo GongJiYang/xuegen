@@ -1,13 +1,15 @@
 import type { MaterialSplitReply, MaterialSplitRequest } from "@shared/material-split.js";
 import { send, subscribe } from "../client.js";
+import { waitForCanvasWrites } from "./write-gate.js";
 
 let counter = 0;
 
-export function requestMaterialSplit(
+export async function requestMaterialSplit(
   canvasId: string,
   nodeId: string,
   timeoutMs = 180000,
 ): Promise<MaterialSplitReply> {
+  await waitForCanvasWrites(canvasId);
   const requestId = `ms-${Date.now()}-${counter++}`;
   const request: MaterialSplitRequest = { type: "material-split", requestId, canvasId, nodeId };
   return new Promise((resolve) => {

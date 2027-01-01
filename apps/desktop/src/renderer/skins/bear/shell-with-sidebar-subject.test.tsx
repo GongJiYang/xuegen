@@ -103,6 +103,7 @@ function homeItem(
     type: "note",
     created: "2026-01-01T00:00:00.000Z",
     updated: "2026-12-22T09:00:00.000Z",
+    worked: "2026-12-22T09:00:00.000Z",
     nodes: 0,
     home: true,
     ...over,
@@ -454,7 +455,7 @@ describe("ShellWithSidebar 科目页", () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(container.querySelector<HTMLButtonElement>('.bear-side-row[data-key="subject:discrete-math"] .bear-side-row-main')!);
     expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" }));
-    listItems = [{ id: "own-1", title: "自己的", subject: null, type: "note", created: "2026-01-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 }];
+    listItems = [{ id: "own-1", title: "自己的", subject: null, type: "note", created: "2026-01-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", worked: "2026-12-22T09:00:00.000Z", nodes: 0 }];
     await act(async () => {
       list.resolve({ ok: true, data: listItems });
       await list.promise;

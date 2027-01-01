@@ -271,6 +271,7 @@ function listItem(id: string, doc: CanvasDoc): CanvasListItem {
     ...(doc.xuegen.home === true ? { home: true as const } : {}),
     created: NOW,
     updated: NOW,
+    worked: NOW,
     nodes: doc.nodes.length,
   };
 }
@@ -2220,4 +2221,24 @@ describe("CanvasPage 讲完的卡对照原书", () => {
     expect(reviewCalls()).toHaveLength(0);
   });
 
+});
+
+describe("发请求前先写完留着的画布改动", () => {
+  it("打开后马上点学这节：startLesson 发出前留着的高度已经写进文件", async () => {
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
+    lessonSections["math/D10"] = [];
+    const seen: Array<number | undefined> = [];
+    startLessonImpl = (request) => {
+      seen.push(docs.get("a")?.nodes.find((item) => item.id === "m1")?.height);
+      return startLessonDefault(request);
+    };
+    renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(docs.get("a")?.nodes.find((item) => item.id === "m1")?.height).toBe(240);
+    await clickStudy();
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(seen).toEqual([80]);
+    expect(docs.get("a")?.nodes.find((item) => item.id === "m1")?.height).toBe(80);
+  });
 });

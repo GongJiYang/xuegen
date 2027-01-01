@@ -110,7 +110,7 @@ function subjectEntry(folder: Folder, canvases: readonly CanvasListItem[]): Side
   const subjectId = folder.key.slice("subject:".length);
   const canvas = pickSubjectHomeCanvas(canvases, subjectId);
   const usedAt = laterTime(
-    canvas === null ? null : parseCanvasTime(canvas.updated),
+    canvas === null ? null : parseCanvasTime(canvas.worked),
     latestChatTime(folder.rows),
   );
   return {
@@ -155,7 +155,7 @@ function canvasEntry(canvas: CanvasListItem): SidebarEntry {
     canvasId: canvas.id,
     subjectId: canvas.subject,
     broken: canvas.broken === true,
-    usedAt: parseCanvasTime(canvas.updated),
+    usedAt: parseCanvasTime(canvas.worked),
     today: false,
     waiting: null,
     busy: false,
