@@ -22,7 +22,7 @@
 
 ## 规矩与守卫
 
-每条规矩配上守它的东西。被纠正一次就补一条，能用结构、类型、lint、测试守住的就不写成文字（方法见 `/correct`）。「只有文字」的规矩没有东西拦，最容易再犯。本地和 CI 跑同一套命令：`apps/desktop` 下 `npm run typecheck && npm run lint && npm test`，仓库根 `npm test && npm run lint:skills`。
+每条规矩配上守它的东西。被纠正一次就补一条，能用结构、类型、lint、测试守住的就不写成文字（方法见 `/correct`）。「只有文字」的规矩没有东西拦，最容易再犯。本地和 CI 跑同一套命令：`apps/desktop` 下 `npm run typecheck && npm run lint && npm test`，仓库根 `npm test && npm run lint:skills`；推送前跑 `apps/desktop` 下的 `npm run test:rules`。
 
 | 规矩 | 守卫 | 起因 |
 |---|---|---|
@@ -40,3 +40,4 @@
 | 点了发异步的按钮要防连点 | 只有文字（`use-course-sessions` 的 `opening` 锁是样例） | 开课连点、书房 done 连点、阅读队列连点 |
 | 技能里让 AI 直接写的库内目录，守卫和沙盒清单都要有 | `guard/skill-writes.test.ts` | 12-30 草稿目录漏了，课程草稿卡出不来 |
 | 画布插件全关时只剩基础功能；新功能要么写进基础清单，要么登记进 `shared/plugins.ts` 能关 | `skins/bear/canvas-base.test.tsx` | 12-31 用户定：关掉插件后就是一个完整能用的画布（#700） |
+| 推送前跑 `npm run test:rules` | `apps/desktop/src/test-rules.test.ts`（表里点名的桌面端守卫测试漏了会报错） | 2026-12-31 到 2027-01-01 本机漏跑，CI 挂了四次 |

@@ -7,11 +7,14 @@
  */
 
 import type { CourseLessonSessions } from "@shared/protocol.js";
+import type { SidebarLayout } from "@shared/sidebar-layout.js";
 import type { SessionsView } from "../../skins/contract.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import { compareText } from "../../../shared/text-order.js";
 import { navStrings } from "./strings.js";
 import { coursesByTag } from "./course-by-tag.js";
+import { chatKeyOf, chatKeysOfLayout } from "./chat-key.js";
+import { courseChatName, shortName, subjectFor } from "./folders-subjects.js";
 import {
   lessonContentOf,
   shortTopic,
@@ -48,11 +51,11 @@ export interface FolderRow {
   book?: boolean;
   /** #196: 学根在这个会话里等你答话。 */
   waiting?: boolean | undefined;
+  chatName?: string;
   busy: boolean;
 }
 
 export interface Folder {
-  /** "subject:<id>" | "course:<slug>" | "custom:<id>" | "past-control" | "other" */
   key: string;
   name: string;
   custom: boolean;
@@ -90,39 +93,15 @@ export interface BuildFoldersInput extends CanvasHomeInput {
   courseFiles?: Readonly<Record<string, string>>;
   courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   courseToday?: CourseTodayMap | null | undefined;
-}
-
-/** The lesson part of a course label: after its last space, or the whole label. */
-export function lessonOnly(label: string): string {
-  const cut = label.lastIndexOf(" ");
-  return cut < 0 ? label : label.slice(cut + 1);
+  chatKeys?: readonly string[] | undefined;
+  layout?: SidebarLayout | null | undefined;
 }
 
 export { shortTopic };
 export { lessonPart } from "./folder-today.js";
 export type { FolderToday };
-
-/** The part of a course label before its parenthetical edition hint. */
-function shortName(label: string): string {
-  const cut = [label.indexOf("（"), label.indexOf("(")].filter((index) => index >= 0);
-  const first = cut.length === 0 ? label.length : Math.min(...cut);
-  return label.slice(0, first).trim() || label.trim();
-}
-
-/** The subject that links this course slug, else whose title matches the course name (or is its prefix). */
-export function subjectFor(
-  slug: string,
-  name: string,
-  domains: { readonly domains: readonly { id: string; title: string; courses?: string[] }[] } | null,
-): { id: string; title: string } | null {
-  if (domains === null) return null;
-  const linked = domains.domains.find((domain) => domain.courses?.includes(slug) === true);
-  if (linked !== undefined) return linked;
-  const matches = domains.domains.filter((domain) => name === domain.title || name.startsWith(domain.title));
-  // A longer title is the more specific match when one subject is a prefix of another.
-  matches.sort((a, b) => b.title.length - a.title.length);
-  return matches[0] ?? null;
-}
+export { lessonOnly, subjectFor } from "./folders-subjects.js";
+export { chatFileOf, chatKeyOf, isChatKey } from "./chat-key.js";
 
 interface FolderDraft {
   key: string;
@@ -148,6 +127,11 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   const todayDate = input.today ?? input.groups[0]?.date ?? "";
   const courseLabels = new Map(input.courseRows.map((row) => [row.slug, row.label]));
   const sessionDetails = new Map<string, SessionDetail>();
+  function courseSubjectName(slug: string, fallbackTag: string): string {
+    const name = shortName(courseLabels.get(slug) || fallbackTag || slug);
+    return subjectFor(slug, name, domains)?.title ?? name;
+  }
+  const chatKeys = new Set([...(input.chatKeys ?? []), ...chatKeysOfLayout(input.layout)]);
 
   function draft(key: string, name: string, customFolder: boolean, subjectId: string | null): FolderDraft {
     const found = drafts.get(key);
@@ -230,6 +214,19 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       if (isCourseRow && lessonForFile !== null) {
         sessionDetails.set(row.file, { lesson: lessonForFile, topic: topicForFile });
       }
+      const chatName =
+        isCourseRow && lessonForFile !== null && row.slug !== null
+          ? courseChatName(courseSubjectName(row.slug, row.tag), lessonForFile, topicForFile)
+          : null;
+      const chatRow =
+        isCourseRow && lessonForFile !== null
+          ? { ...folderRow, lesson: lessonForFile, topic: topicForFile, ...(chatName === null ? {} : { chatName }) }
+          : folderRow;
+      const chatKey = chatKeyOf(row.file);
+      if (chatKeys.has(chatKey)) {
+        draft(chatKey, chatName ?? folderRow.title, false, null).rows.push(chatRow);
+        continue;
+      }
       const customId = claimedBy.get(row.file);
       if (customId !== undefined) {
         draft(
@@ -242,7 +239,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       }
       if (row.kind === "course" && row.slug !== null) {
         const parsed: FolderRow =
-          lessonForFile === null ? folderRow : { ...folderRow, lesson: lessonForFile, topic: topicForFile };
+          lessonForFile === null ? folderRow : chatRow;
         draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(parsed);
         continue;
       }

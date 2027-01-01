@@ -71,13 +71,13 @@ describe("Bear RecallBlock", () => {
   it("opens the course's 领域 page from the foot", () => {
     const onOpenDomain = vi.fn();
     render(<RecallBlock groups={[CTM]} onOpenTerm={vi.fn()} onOpenDomain={onOpenDomain} />);
-    fireEvent.click(screen.getByRole("button", { name: "CTM 全部概念页 → 领域" }));
+    fireEvent.click(screen.getByRole("button", { name: "CTM 全部概念页 → 知识点" }));
     expect(onOpenDomain).toHaveBeenCalledWith("programming-paradigms", "编程语言与编程范式");
   });
 
   it("概念页脚链接保持基本文字链字号，不加中号修饰", () => {
     render(<RecallBlock groups={[CTM]} onOpenTerm={vi.fn()} onOpenDomain={vi.fn()} />);
-    const foot = screen.getByRole("button", { name: "CTM 全部概念页 → 领域" });
+    const foot = screen.getByRole("button", { name: "CTM 全部概念页 → 知识点" });
     expect(foot.className).toContain("bear-link");
     expect(foot.className).not.toContain("bear-link--md");
   });
@@ -88,7 +88,7 @@ describe("Bear RecallBlock", () => {
     );
     expect(screen.getByText(panel.recallEmpty)).toBeTruthy();
     expect(container.querySelector("ul")).toBeNull();
-    expect(screen.getByRole("button", { name: "CTM 全部概念页 → 领域" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "CTM 全部概念页 → 知识点" })).toBeTruthy();
   });
 
   it("counts the pages past the cut and opens 领域 there too", () => {
@@ -108,7 +108,7 @@ describe("Bear RecallBlock", () => {
         onOpenDomain={vi.fn()}
       />,
     );
-    expect(screen.queryByRole("button", { name: "CTM 全部概念页 → 领域" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "CTM 全部概念页 → 知识点" })).toBeNull();
     expect(screen.queryByRole("button", { name: panel.recallMore(3) })).toBeNull();
     expect(screen.getByText(panel.recallMore(3))).toBeTruthy();
   });
@@ -117,7 +117,7 @@ describe("Bear RecallBlock", () => {
     render(
       <RecallBlock groups={[{ ...CTM, more: 3 }]} onOpenTerm={vi.fn()} onOpenDomain={undefined} />,
     );
-    expect(screen.queryByRole("button", { name: "CTM 全部概念页 → 领域" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "CTM 全部概念页 → 知识点" })).toBeNull();
     expect(screen.queryByRole("button", { name: panel.recallMore(3) })).toBeNull();
   });
 

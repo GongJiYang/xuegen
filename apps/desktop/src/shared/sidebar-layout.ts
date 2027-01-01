@@ -1,3 +1,14 @@
+import {
+  SIDEBAR_KNOWN_AREA,
+  SIDEBAR_KNOWN_TOP,
+  isRecord,
+  isStringArray,
+  layoutAnchorOf,
+  layoutItemKeys,
+  layoutWith,
+  normalizeSidebarLayout,
+} from "./sidebar-layout-core.js";
+
 export interface SidebarArea {
   id: string;
   name: string;
@@ -9,6 +20,7 @@ export interface SidebarLayout {
   pins: string[];
   areas: SidebarArea[];
   loose: string[];
+  hint?: "done";
   rest?: Record<string, unknown>;
 }
 
@@ -17,11 +29,29 @@ export interface SidebarLayoutEntry {
   subjectId?: string | null;
 }
 
-export interface SidebarUpdateOp {
-  op: "seed" | "insert";
-  layout: SidebarLayout;
-  remove?: string[];
+export interface SidebarImportFolder {
+  id: string;
+  name: string;
+  files: string[];
 }
+
+export type SidebarLayoutOp =
+  | { op: "createArea"; id: string; name: string }
+  | { op: "renameArea"; id: string; name: string }
+  | { op: "deleteArea"; id: string }
+  | { op: "moveArea"; id: string; before: string | null }
+  | { op: "moveItem"; key: string; area: string | null; before: string | null }
+  | { op: "pinItem"; key: string; before: string | null }
+  | { op: "unpinItem"; key: string }
+  | { op: "applySuggestion"; areas: SidebarArea[] }
+  | { op: "dismissHint" }
+  | { op: "importFolders"; folders: SidebarImportFolder[] }
+  | { op: "replace"; expect: SidebarLayout; next: SidebarLayout };
+
+export type SidebarUpdateOp =
+  | { op: "seed"; layout: SidebarLayout }
+  | { op: "insert"; layout: SidebarLayout; remove?: string[] }
+  | SidebarLayoutOp;
 
 export type SidebarRequest =
   | { kind: "sidebar.read" }
@@ -34,6 +64,7 @@ export interface SidebarReadResult {
 
 export interface SidebarUpdateResult {
   layout: SidebarLayout;
+  previous: SidebarLayout | null;
   bad: boolean;
 }
 
@@ -42,39 +73,33 @@ export interface SidebarResults {
   "sidebar.update": SidebarUpdateResult;
 }
 
-const KNOWN_TOP = ["version", "pins", "areas", "loose"];
-const KNOWN_AREA = ["id", "name", "items"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-export function normalizeSidebarLayout(layout: SidebarLayout): SidebarLayout {
-  const seen = new Set<string>();
-  const keep = (keys: readonly string[]): string[] => {
-    const out: string[] = [];
-    for (const key of keys) {
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(key);
-    }
-    return out;
-  };
-  const pins = keep(layout.pins);
-  const areas = layout.areas.map((area) => ({ ...area, items: keep(area.items) }));
-  const normalized: SidebarLayout = {
-    version: 1,
-    pins,
-    areas,
-    loose: keep(layout.loose),
-  };
-  if (layout.rest !== undefined) normalized.rest = { ...layout.rest };
-  return normalized;
-}
+export {
+  emptySidebarLayout,
+  layoutItemKeys,
+  normalizeSidebarLayout,
+  sameSidebarLayout,
+} from "./sidebar-layout-core.js";
+export {
+  applySidebarLayoutOp,
+  applySuggestion,
+  createArea,
+  deleteArea,
+  dismissHint,
+  importFolders,
+  moveArea,
+  moveItem,
+  pinItem,
+  renameArea,
+  unpinItem,
+} from "./sidebar-layout-ops.js";
+export { groupSidebar, suggestAreas } from "./sidebar-layout-groups.js";
+export type {
+  SidebarGroupEntry,
+  SidebarGroupedArea,
+  SidebarGroupedPin,
+  SidebarGroups,
+} from "./sidebar-layout-groups.js";
+export { isSidebarRequest } from "./sidebar-layout-guard.js";
 
 export function parseSidebarLayout(
   text: string,
@@ -87,6 +112,9 @@ export function parseSidebarLayout(
   }
   if (!isRecord(raw)) return { ok: false, reason: "侧栏顺序文件格式不对。" };
   if (raw.version !== 1) return { ok: false, reason: "侧栏顺序文件版本不认识。" };
+  if (raw.hint !== undefined && raw.hint !== "done") {
+    return { ok: false, reason: "侧栏顺序文件格式不对。" };
+  }
   if (!isStringArray(raw.pins) || !isStringArray(raw.loose) || !Array.isArray(raw.areas)) {
     return { ok: false, reason: "侧栏顺序文件格式不对。" };
   }
@@ -99,7 +127,7 @@ export function parseSidebarLayout(
   }
   const rest: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (!KNOWN_TOP.includes(key)) rest[key] = value;
+    if (!SIDEBAR_KNOWN_TOP.includes(key)) rest[key] = value;
   }
   const layout: SidebarLayout = {
     version: 1,
@@ -107,6 +135,7 @@ export function parseSidebarLayout(
     areas,
     loose: raw.loose,
   };
+  if (raw.hint === "done") layout.hint = "done";
   if (Object.keys(rest).length > 0) layout.rest = rest;
   return { ok: true, layout: normalizeSidebarLayout(layout) };
 }
@@ -115,7 +144,7 @@ export function serializeSidebarLayout(layout: SidebarLayout): string {
   const areas = layout.areas.map((area) => {
     const out: Record<string, unknown> = { id: area.id, name: area.name, items: [...area.items] };
     for (const [key, value] of Object.entries(area)) {
-      if (!KNOWN_AREA.includes(key)) out[key] = value;
+      if (!SIDEBAR_KNOWN_AREA.includes(key)) out[key] = value;
     }
     return out;
   });
@@ -125,26 +154,11 @@ export function serializeSidebarLayout(layout: SidebarLayout): string {
     areas,
     loose: [...layout.loose],
   };
+  if (layout.hint === "done") out.hint = "done";
   for (const [key, value] of Object.entries(layout.rest ?? {})) {
-    if (!KNOWN_TOP.includes(key)) out[key] = value;
+    if (!SIDEBAR_KNOWN_TOP.includes(key)) out[key] = value;
   }
   return `${JSON.stringify(out, null, 2)}\n`;
-}
-
-export function layoutItemKeys(layout: SidebarLayout): string[] {
-  const keys: string[] = [];
-  const seen = new Set<string>();
-  const add = (key: string): void => {
-    if (seen.has(key)) return;
-    seen.add(key);
-    keys.push(key);
-  };
-  for (const key of layout.pins) add(key);
-  for (const area of layout.areas) {
-    for (const key of area.items) add(key);
-  }
-  for (const key of layout.loose) add(key);
-  return keys;
 }
 
 export function applyLayout<T extends SidebarLayoutEntry>(entries: readonly T[], layout: SidebarLayout): T[] {
@@ -158,11 +172,7 @@ export function applyLayout<T extends SidebarLayoutEntry>(entries: readonly T[],
   const fresh: T[] = [];
   const ordered: { entry: T; index: number; rank: number }[] = [];
   entries.forEach((entry, index) => {
-    let anchor = entry.key;
-    if (!rank.has(anchor) && entry.key.startsWith("canvas:") && entry.subjectId != null) {
-      const subjectKey = `subject:${entry.subjectId}`;
-      if (!entryKeys.has(subjectKey) && rank.has(subjectKey)) anchor = subjectKey;
-    }
+    const anchor = layoutAnchorOf(entry, entryKeys, (key) => rank.has(key));
     const at = rank.get(anchor);
     if (at === undefined) {
       fresh.push(entry);
@@ -185,14 +195,11 @@ function isAssignedCourseKey(key: string, assigned: Set<string> | null): boolean
 
 function stripAssignedCourses(layout: SidebarLayout, assigned: Set<string>): SidebarLayout {
   const keep = (keys: readonly string[]): string[] => keys.filter((key) => !isAssignedCourseKey(key, assigned));
-  const next: SidebarLayout = {
-    version: 1,
+  return layoutWith(layout, {
     pins: keep(layout.pins),
     areas: layout.areas.map((area) => ({ ...area, items: keep(area.items) })),
     loose: keep(layout.loose),
-  };
-  if (layout.rest !== undefined) next.rest = { ...layout.rest };
-  return next;
+  });
 }
 
 export function seedLayout(
@@ -233,33 +240,5 @@ export function insertNew(
     added.push(entry.key);
   }
   if (added.length === 0 && !removed) return layout;
-  const next: SidebarLayout = {
-    version: 1,
-    pins: base.pins,
-    areas: base.areas,
-    loose: [...added, ...base.loose],
-  };
-  if (base.rest !== undefined) next.rest = base.rest;
-  return next;
-}
-
-function isLayoutValue(value: unknown): value is SidebarLayout {
-  if (!isRecord(value) || value.version !== 1) return false;
-  if (!isStringArray(value.pins) || !isStringArray(value.loose) || !Array.isArray(value.areas)) return false;
-  if (!value.areas.every((area) => isRecord(area) && typeof area.id === "string" && typeof area.name === "string" && isStringArray(area.items))) {
-    return false;
-  }
-  if (value.rest !== undefined && !isRecord(value.rest)) return false;
-  return Object.keys(value).every((key) => KNOWN_TOP.includes(key) || key === "rest");
-}
-
-export function isSidebarRequest(value: unknown): value is SidebarRequest {
-  if (!isRecord(value)) return false;
-  if (value.kind === "sidebar.read") return Object.keys(value).every((key) => key === "kind");
-  if (value.kind !== "sidebar.update") return false;
-  if (!Object.keys(value).every((key) => key === "kind" || key === "op" || key === "layout" || key === "remove")) {
-    return false;
-  }
-  if (value.remove !== undefined && !isStringArray(value.remove)) return false;
-  return (value.op === "seed" || value.op === "insert") && isLayoutValue(value.layout);
+  return layoutWith(base, { loose: [...added, ...base.loose] });
 }

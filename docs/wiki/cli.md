@@ -6,7 +6,7 @@ order: 120
 
 > 本页对应功能清单「库与命令行脚本（无界面）」一组；核对于 2026-12-04，代码提交 639f607。
 
-这一组是桌面上看不见的底座：终端入口、把数据根接到 Wiki 库、维护课程状态文件与看板、库的检查与改名、库的改动记录、领域数据，以及会话的角色权限、Agent 工具和数据通道。它们没有按钮，要么在终端或脚本里跑，要么由学根在会话里调用。
+这一组是桌面上看不见的底座：终端入口、把数据根接到 Wiki 库、维护课程状态文件与看板、库的检查与改名、库的改动记录、知识点数据，以及会话的角色权限、Agent 工具和数据通道。它们没有按钮，要么在终端或脚本里跑，要么由学根在会话里调用。
 
 ## `xuegen` CLI
 
@@ -67,7 +67,7 @@ order: 120
 - 数据通道 `courses.list` 会定位到 `list ... --json`（`apps/desktop/src/main/data/handler.ts:129`），条目里的 `currentWeek` 与 `weekLabel` 是同一个派生值（没有排期表的课才是手写）。
 
 **背后是谁**：[`skills/course/course-state.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-state.mjs)、共享解析 `skills/course/course-parse.mjs`；数据种类 `courses.list`、`check.run`。
-**相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[知识点](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 上课原文与讲义（lectures.mjs list）
 
@@ -81,7 +81,7 @@ order: 120
 - 输出路径都是库内相对路径（交给 `wiki.read`）；不存在的 `lectures/` 目录记空数组。
 
 **背后是谁**：`skills/course/lectures.mjs`、共享解析 `skills/course/close/rules.mjs`（`subjectOf`、`recordBlocks`）与 `skills/course/course-schedule.mjs`（`readSchedule`）；数据种类 `lectures.list`。
-**相关**：[课程会话](/course) · [领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[课程会话](/course) · [知识点](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 书房原文引用检查（book-refs.mjs）
 
@@ -176,9 +176,9 @@ order: 120
 **背后是谁**：[`skills/course/history.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/history.mjs)、[`apps/desktop/src/main/data/history.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/history.ts)；数据种类 `history.list`、`history.undo`。
 **相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
-## 领域数据（词表、领域小结、概念页列表）
+## 知识点数据（词表、领域小结、概念页列表）
 
-**在哪、怎么用**：领域问答会话左栏展示（从科目页「问这门课」打开）；脚本只读。
+**在哪、怎么用**：问这门课会话左栏展示（从科目页「问这门课」打开）；脚本只读。
 - `env -u NODE_OPTIONS node skills/domain/domain.mjs subjects <库根> --json`
 - `env -u NODE_OPTIONS node skills/domain/domain.mjs glossary <库根> <科目id> --json`
 
@@ -190,7 +190,7 @@ order: 120
 - 数据通道 `domain.subjects` / `domain.glossary` 分别转成这两条命令（`apps/desktop/src/main/data/handler.ts:138-140`）。
 
 **背后是谁**：[`skills/domain/domain.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/domain.mjs)；数据种类 `domain.subjects`、`domain.glossary`；界面 `apps/desktop/src/renderer/skins/bear/domain-panel.tsx`。
-**相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[知识点](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## map.mjs（学习地图）
 
@@ -213,7 +213,7 @@ order: 120
 - 数据通道 `map.subjects` 转成 `subjects <vault> --date <today> --json`（`apps/desktop/src/main/data/handler.ts`）。
 
 **背后是谁**：[`skills/cycle-plan/map.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/cycle-plan/map.mjs)；数据种类 `map.subjects`。
-**相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[知识点](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 文章知识架构（学习内容抽象成文章骨架）
 
@@ -229,11 +229,11 @@ order: 120
 
 ## 会话角色与写权限守卫（control / course / domain / free + 沙盒 + 审计）
 
-**在哪、怎么用**：无界面，在每次工具调用前自动跑。角色分总控（control）、课程（course，带 slug）、领域（domain，只读）、自由（free）；会话没带角色时从 transcript 的标记和 `desktop.json` 推断，认不出就是 free（`apps/desktop/src/agent/guard/session-role.ts:52-74`）。
-**会发生什么**：`tool_call` 依次判断：领域会话里除读工具和 bash 外一律拒；读工具查凭据；写工具先硬性禁区、再查可写范围与角色清单；bash 查命令文本；最后看 `course_close` / `course_plan` / `cycle_open` / `calendar_write`。放行的路径工具会把 `input.path` 改写成已检查过的绝对路径，再交给工具执行。每次判定（允许或拒绝）都写一行 JSONL 到 `<XUEGEN_HOME>/guard.log`。
+**在哪、怎么用**：无界面，在每次工具调用前自动跑。角色分总控（control）、课程（course，带 slug）、问这门课（domain，只读）、自由（free）；会话没带角色时从 transcript 的标记和 `desktop.json` 推断，认不出就是 free（`apps/desktop/src/agent/guard/session-role.ts:52-74`）。
+**会发生什么**：`tool_call` 依次判断：问这门课会话里除读工具和 bash 外一律拒；读工具查凭据；写工具先硬性禁区、再查可写范围与角色清单；bash 查命令文本；最后看 `course_close` / `course_plan` / `cycle_open` / `calendar_write`。放行的路径工具会把 `input.path` 改写成已检查过的绝对路径，再交给工具执行。每次判定（允许或拒绝）都写一行 JSONL 到 `<XUEGEN_HOME>/guard.log`。
 **规则与限制**：
 - 判定顺序在 `decide`（`apps/desktop/src/agent/guard/roles.ts:111-137`）；写规则分硬拒绝、库/工作区/临时目录、角色可写集（`roles.ts:218-243,252-316`）。
-- 未列出的工具默认放行并审计，唯独领域会话一律拒（`apps/desktop/src/agent/guard/extension.ts:189-215`）。
+- 未列出的工具默认放行并审计，唯独问这门课会话一律拒（`apps/desktop/src/agent/guard/extension.ts:189-215`）。
 - 内部检查出错、沙盒启动失败都 fail closed，拒绝这次调用（`extension.ts:222-240`；`sandboxWrap` `:130-160`）。
 - 审计日志超过 5 MB 轮转为 `guard.log.1`，写失败只打 stderr、不影响判定（`apps/desktop/src/agent/guard/audit.ts:25-41`）。
 - 与判定日志并列，每轮回答结束写一行到 `runs/<日期>.jsonl`：会话角色、技能、工具次数、token、耗时、结果，不含正文（`apps/desktop/src/agent/run-log.ts`、`run-log-file.ts`）。
@@ -247,7 +247,7 @@ order: 120
 
 ## Agent 工具（course_close / course_plan / calendar_write / cycle_open / cycle_info / shelf_info / book_pages / cards_info / anki_push / ask_user）
 
-**在哪、怎么用**：会话里由学根调用，受限角色。`course_close` 只给课程会话且只能收本课；`course_plan`、`cycle_open` 只给总控；`calendar_write` 所有角色都能用；`cycle_info`、`shelf_info`、`book_pages`、`cards_info` 只读，所有角色都能用（含领域会话）；`anki_push` 除领域会话外都能用，领域会话回「领域会话（X）只读：不同步 Anki；要同步请回总控或那门课的会话。」；`ask_user` 也只把问题交回用户、不写库，所有角色都能用（`apps/desktop/src/agent/guard/roles.ts`）。
+**在哪、怎么用**：会话里由学根调用，受限角色。`course_close` 只给课程会话且只能收本课；`course_plan`、`cycle_open` 只给总控；`calendar_write` 所有角色都能用；`cycle_info`、`shelf_info`、`book_pages`、`cards_info` 只读，所有角色都能用（含问这门课会话）；`anki_push` 除问这门课会话外都能用，问这门课会话回只读拒绝；；`ask_user` 也只把问题交回用户、不写库，所有角色都能用（`apps/desktop/src/agent/guard/roles.ts`）。
 **会发生什么**：每个工具在 agent 自己的 Node 里、沙盒外跑对应脚本，把调用映射成 argv 再回传 stdout。`course_close` 收课事务（stage → add → check → commit，另有 snapshot / after-read / archive / undo；brief 只读取开课信息，shift 只在用户明说往后推时用）；`course_plan` 建课改计划；`cycle_open` 开新周期；`calendar_write` 调 `calendar.mjs write`，原子写入、空正文删文件；`cycle_info` 调 `cycle.mjs` 的 day / week / overview / check（`sync` 按 cycle-plan 技能用 bash 跑，先 `--dry-run`，同意后再写）；`shelf_info` 调 `bookshelf.mjs` 的 today / list / week；`book_pages` 按书页 `page_offset` 换算页码后调 `pdftotext` 读 PDF（一次 ≤ 10 页）；`cards_info` 调 `flashcards.mjs stats`，报总数、待同步、各牌组；`anki_push` 调 `anki-sync.mjs push`，`dryRun` 只预演、不写 Anki；`ask_user` 把一个问题、一句为什么和 2–4 个选项带进协议（`ToolCallView.ask`），并结束这一轮等用户回答，不跑脚本。失败时脚本非零退出，但其 JSON 问题仍返回给模型。
 **规则与限制**：
 - `course_plan` / `cycle_open` 带 staging 时必须在 `<工作区>/.close` / `.cycle` 里（`roles.ts:143-175`）。

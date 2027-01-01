@@ -5,10 +5,9 @@ import userEvent from "@testing-library/user-event";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import { CANVAS_TYPES, type CanvasType } from "@shared/canvas-types.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
-import type { Folder } from "../../core/nav/folders.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { SidebarEntry } from "../../core/nav/canvas-list.js";
+import type { Folder } from "../../core/nav/folders.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -28,19 +27,6 @@ function view(): SidebarView {
   return { todayActive: false, onToday: vi.fn(), courses: [], controlWaiting: false };
 }
 
-function folder(overrides: Partial<Folder> = {}): Folder {
-  return {
-    key: "subject:discrete",
-    name: "离散数学",
-    custom: false,
-    rows: [],
-    today: null,
-    dot: "none",
-    waiting: false,
-    ...overrides,
-  };
-}
-
 function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
   return {
     id,
@@ -53,10 +39,6 @@ function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem 
     nodes: 0,
     ...over,
   };
-}
-
-function customApi(overrides: Partial<CustomFoldersApi> = {}): CustomFoldersApi {
-  return { folders: [], rename: vi.fn(), remove: vi.fn(), move: vi.fn(), ...overrides };
 }
 
 function createSubjectApi(overrides: Partial<CreateSubjectApi> = {}): CreateSubjectApi {
@@ -76,7 +58,6 @@ function renderSidebar({
   canvasId = null as string | null,
   onRenameCanvas = vi.fn(),
   createSubject = createSubjectApi(),
-  api = customApi(),
 }: {
   folders?: Folder[];
   canvases?: CanvasListItem[];
@@ -84,7 +65,6 @@ function renderSidebar({
   canvasId?: string | null;
   onRenameCanvas?: (id: string, title: string) => void;
   createSubject?: CreateSubjectApi;
-  api?: CustomFoldersApi;
 } = {}) {
   return render(
     <BearSidebar
@@ -96,7 +76,6 @@ function renderSidebar({
       onOpenTool={vi.fn() as never}
       tiles={[] as PanelTile[]}
       folders={folders}
-      customApi={api}
       createSubject={createSubject}
       onPickSession={vi.fn()}
       canvases={canvases}
@@ -109,14 +88,6 @@ function renderSidebar({
 async function openRowRename(name: string): Promise<HTMLInputElement> {
   await userEvent.click(screen.getByRole("button", { name: canvasStrings.moreActions(name) }));
   await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.rename }));
-  return screen.getByRole("textbox", { name: navStrings.nameLabel }) as HTMLInputElement;
-}
-
-async function openFolderRename(container: HTMLElement): Promise<HTMLInputElement> {
-  const target = container.querySelector<HTMLElement>('.bear-side-folder[data-key="custom:f1"]');
-  if (target === null) throw new Error("missing custom folder");
-  await userEvent.click(target.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.rename}"]`)!);
-  await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.rename }));
   return screen.getByRole("textbox", { name: navStrings.nameLabel }) as HTMLInputElement;
 }
 
@@ -152,6 +123,7 @@ function entryOf(type: CanvasType, overrides: Partial<SidebarEntry> = {}): Sideb
     busy: true,
     chats: [],
     open: "canvas",
+    isChat: false,
     ...overrides,
   };
 }
@@ -230,32 +202,6 @@ describe("改名时只换名字那一段", () => {
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe("旧名字".length);
 
-    cleanup();
-    const folderRender = renderSidebar({
-      folders: [folder({ key: "custom:f1", name: "考研", custom: true })],
-    });
-    const folderInput = await openFolderRename(folderRender.container);
-    expect(document.activeElement).toBe(folderInput);
-    expect(folderInput.selectionStart).toBe(0);
-    expect(folderInput.selectionEnd).toBe("考研".length);
-  });
-
-  it("文件夹改名箭头留在原位，名字原地换成同一个输入框，字号字重跟文件夹名，失焦保存", async () => {
-    const api = customApi();
-    const { container } = renderSidebar({
-      folders: [folder({ key: "custom:f1", name: "考研", custom: true })],
-      api,
-    });
-    const input = await openFolderRename(container);
-    const headrow = container.querySelector('.bear-side-folder[data-key="custom:f1"] .bear-side-folder-headrow');
-    expect(headrow?.querySelector(".bear-side-caret-btn svg")).not.toBeNull();
-    expect(input.closest(".bear-side-folder-head")).not.toBeNull();
-    expect(input.closest(".bear-side-folder-headrow")).toBe(headrow);
-    fireEvent.change(input, { target: { value: "新文件夹" } });
-    fireEvent.blur(input);
-    expect(api.rename).toHaveBeenCalledWith("f1", "新文件夹");
-    expect(api.rename).toHaveBeenCalledTimes(1);
-    expect(container.querySelector(".bear-side-name-input")).toBeNull();
   });
 
   it("新建书籍学习排成列表一行，有书籍学习图标底块、同一个输入框，出错在下面和名字左对齐", async () => {
@@ -303,37 +249,6 @@ describe("改名输入框的按键和失焦", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("textbox", { name: navStrings.nameLabel })).toBeNull();
     expect(onRenameCanvas).not.toHaveBeenCalled();
-  });
-
-  it("输入法选字时的回车不保存、Esc 不取消，选完以后的回车才保存（文件夹）", async () => {
-    const rename = vi.fn();
-    const api = customApi({ rename });
-    const { container } = renderSidebar({
-      folders: [folder({ key: "custom:f1", name: "考研", custom: true })],
-      api,
-    });
-    let input = await openFolderRename(container);
-    fireEvent.change(input, { target: { value: "新文件夹" } });
-    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
-    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
-    expect(rename).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox", { name: navStrings.nameLabel })).toBeTruthy();
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(rename).toHaveBeenCalledWith("f1", "新文件夹");
-
-    cleanup();
-    rename.mockClear();
-    const second = renderSidebar({
-      folders: [folder({ key: "custom:f1", name: "考研", custom: true })],
-      api,
-    });
-    input = await openFolderRename(second.container);
-    fireEvent.keyDown(input, { key: "Escape", isComposing: true });
-    fireEvent.keyDown(input, { key: "Escape", keyCode: 229 });
-    expect(screen.getByRole("textbox", { name: navStrings.nameLabel })).toBeTruthy();
-    fireEvent.keyDown(input, { key: "Escape" });
-    expect(screen.queryByRole("textbox", { name: navStrings.nameLabel })).toBeNull();
-    expect(rename).not.toHaveBeenCalled();
   });
 
   it("输入法选字时的回车不保存、Esc 不取消，选完以后的回车才保存（新建书籍学习）", async () => {
@@ -405,18 +320,6 @@ describe("改名输入框的按键和失焦", () => {
     fireEvent.blur(rowInput);
     expect(onRenameCanvas).toHaveBeenCalledWith("a", "失焦保存");
     expect(onRenameCanvas).toHaveBeenCalledTimes(1);
-    cleanup();
-
-    const api = customApi();
-    const folderRender = renderSidebar({
-      folders: [folder({ key: "custom:f1", name: "考研", custom: true })],
-      api,
-    });
-    const folderInput = await openFolderRename(folderRender.container);
-    fireEvent.change(folderInput, { target: { value: "不要" } });
-    fireEvent.keyDown(folderInput, { key: "Escape" });
-    fireEvent.blur(folderInput);
-    expect(api.rename).not.toHaveBeenCalled();
     cleanup();
 
     const createSubject = createSubjectApi();

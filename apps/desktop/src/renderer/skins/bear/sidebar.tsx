@@ -1,21 +1,22 @@
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
 import { buildCanvasList, filterCanvasList, selectedEntryKey, type SidebarEntry } from "../../core/nav/canvas-list.js";
 import { useSidebarSearch } from "../../core/nav/use-sidebar-search.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
+import type { SidebarUpdateOutcome } from "../../core/nav/use-sidebar-layout.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { CanvasType } from "@shared/canvas-types.js";
-import type { SidebarLayout } from "@shared/sidebar-layout.js";
+import type { SidebarLayout, SidebarLayoutOp } from "@shared/sidebar-layout.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { useSidebarMore } from "./sidebar-more.js";
 import { SidebarRail } from "./sidebar-rail.js";
-import { SidebarPanel, openSidebarEntry } from "./sidebar-list.js";
+import { SidebarPanel } from "./sidebar-list.js";
+import { openSidebarEntry } from "./sidebar-search-list.js";
 
 export function BearSidebar(props: {
   view: SidebarView;
@@ -26,33 +27,33 @@ export function BearSidebar(props: {
   onOpenTool(tool: ToolId): void;
   tiles: PanelTile[];
   folders: Folder[];
-  customApi: CustomFoldersApi;
   createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubject?: (id: string) => void;
   onOpenSubjectPage?: (id: string) => void;
   subjectId?: string | null;
+  subjectLayers?: Readonly<Record<string, string>> | null | undefined;
   trashCount?: number;
   canvases?: readonly CanvasListItem[];
   subjectsReady?: boolean;
   layout?: SidebarLayout | null;
+  onLayoutOp?: ((op: SidebarLayoutOp) => Promise<SidebarUpdateOutcome>) | undefined;
+  onToast?: ((message: string, undo?: () => void) => void) | undefined;
+  onClearToast?: (() => void) | undefined;
   canvasId?: string | null;
   onOpenCanvas?: (id: string) => void;
-  onCreateCanvas?: (type?: CanvasType) => void;
+  onCreateCanvas?: ((type?: CanvasType) => Promise<string | null> | void) | undefined;
   onRenameCanvas?: (id: string, title: string) => void;
   onTrashCanvas?: (id: string) => void;
   onChangeCanvasType?: (id: string, type: CanvasType) => void;
 }): ReactElement {
-  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, createSubject, onPickSession, trashCount = 0 } = props;
+  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, createSubject, onPickSession, trashCount = 0 } = props;
   const canvases = props.canvases ?? [];
-  const [creating, setCreating] = useState(false);
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const entries = buildCanvasList({ canvases, folders, subjectsReady: props.subjectsReady ?? true, layout: props.layout ?? null });
   const selectedKey = selectedEntryKey({ entries, page, canvasId: props.canvasId ?? null, subjectId: props.subjectId ?? null });
-  const customFolders = folders.filter((folder) => folder.key.startsWith("custom:"));
   const minorFolders = folders.filter((folder) => folder.key === "past-control" || folder.key === "other");
-  const shownCustom = filtering ? filterFolders(customFolders, search.query) : customFolders;
   const shownMinor = filtering ? filterFolders(minorFolders, search.query) : minorFolders;
   const filteredEntries = filtering
     ? filterCanvasList(entries, search.query, canvasStrings.untitled)
@@ -86,19 +87,21 @@ export function BearSidebar(props: {
           mainRef={mainRef}
           more={more}
           filtering={filtering}
+          allEntries={entries}
           entries={filteredEntries}
           folders={folders}
-          customFolders={shownCustom}
           minorFolders={shownMinor}
           selectedKey={selectedKey}
           page={page}
           trashCount={trashCount}
           cycle={tiles.find((item) => item.key === "cycle")}
           createSubject={createSubject}
-          customApi={customApi}
-          creating={creating}
-          onCreating={setCreating}
-          onCreateCanvas={(type) => props.onCreateCanvas?.(type)}
+          layout={props.layout ?? null}
+          subjectLayers={props.subjectLayers ?? null}
+          onLayoutOp={props.onLayoutOp}
+          onToast={props.onToast}
+          onClearToast={props.onClearToast}
+          onCreateCanvas={props.onCreateCanvas}
           onPage={onPage}
           onPickSession={onPickSession}
           onOpenCanvas={openCanvas}

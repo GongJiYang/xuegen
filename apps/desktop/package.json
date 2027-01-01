@@ -14,6 +14,7 @@
     "lint": "eslint . && node ../../scripts/lint-comments.mjs",
     "format": "prettier --write .",
     "test": "LC_ALL=en_US.UTF-8 vitest run",
+    "test:rules": "LC_ALL=en_US.UTF-8 vitest run src/test-rules.test.ts src/agent/guard src/agent/sandbox src/shared/*guard*.test.ts src/shared/plugins.test.ts src/renderer/skins/bear/canvas-base.test.tsx src/renderer/skins/bear/*css.test.ts src/renderer/ui-catalog.test.ts src/renderer/ui-catalog-page.test.ts src/renderer/core/today.guard.test.ts src/no-crammed-lines.test.ts src/lint-comments.test.ts src/renderer/skins/bear/sidebar-name-input.test.tsx",
     "smoke": "tsx src/agent/smoke.ts",
     "proof": "node e2e/proof.mjs",
     "eval": "tsx evals/run.ts",

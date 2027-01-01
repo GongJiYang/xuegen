@@ -52,7 +52,7 @@ describe("sidebar.* 数据通道", () => {
     });
     expect(first).toEqual({
       ok: true,
-      data: { layout: layout(["canvas:a", "subject:math"]), bad: false },
+      data: { layout: layout(["canvas:a", "subject:math"]), previous: null, bad: false },
     });
     expect(existsSync(sidebarFile())).toBe(true);
 
@@ -63,7 +63,7 @@ describe("sidebar.* 数据通道", () => {
     });
     expect(second).toEqual({
       ok: true,
-      data: { layout: layout(["canvas:a", "subject:math"]), bad: false },
+      data: { layout: layout(["canvas:a", "subject:math"]), previous: layout(["canvas:a", "subject:math"]), bad: false },
     });
     expect(readFileSync(sidebarFile(), "utf8")).toBe(
       `${JSON.stringify(layout(["canvas:a", "subject:math"]), null, 2)}\n`,
@@ -121,7 +121,7 @@ describe("sidebar.* 数据通道", () => {
     });
     expect(updated).toEqual({
       ok: true,
-      data: { layout: layout(["canvas:a"]), bad: true },
+      data: { layout: layout(["canvas:a"]), previous: null, bad: true },
     });
     const names = readdirSync(join(vault, "wiki", "canvases"));
     const backup = names.filter((name) => name.startsWith("sidebar.bad-") && name.endsWith(".json"));
@@ -178,3 +178,143 @@ describe("sidebar.* 数据通道", () => {
     if (!missing.ok) expect(missing.code).toBe("vault-missing");
   });
 });
+
+describe("sidebar.update 的领域、置顶和撤回操作", () => {
+  async function storedLayout(): Promise<SidebarLayout> {
+    const parsed = parseSidebarLayout(readFileSync(sidebarFile(), "utf8"));
+    if (!parsed.ok) throw new Error(parsed.reason);
+    return parsed.layout;
+  }
+
+  it("每种操作都在锁里重读最新文件再算再写", async () => {
+    await handleDataRequest({ kind: "sidebar.update", op: "seed", layout: layout(["canvas:a", "canvas:b", "canvas:c"]) });
+    const requests = [
+      { kind: "sidebar.update", op: "createArea", id: "math", name: "数学" },
+      { kind: "sidebar.update", op: "renameArea", id: "math", name: " 离散数学 " },
+      { kind: "sidebar.update", op: "moveItem", key: "canvas:a", area: "math", before: null },
+      { kind: "sidebar.update", op: "moveItem", key: "canvas:b", area: "math", before: "canvas:a" },
+      { kind: "sidebar.update", op: "pinItem", key: "canvas:a", before: null },
+      { kind: "sidebar.update", op: "unpinItem", key: "canvas:a" },
+      { kind: "sidebar.update", op: "pinItem", key: "canvas:a", before: null },
+      { kind: "sidebar.update", op: "createArea", id: "other", name: "别的" },
+      { kind: "sidebar.update", op: "moveArea", id: "other", before: "math" },
+      { kind: "sidebar.update", op: "applySuggestion", areas: [{ id: "more", name: "更多", items: ["canvas:c"] }] },
+      { kind: "sidebar.update", op: "dismissHint" },
+      { kind: "sidebar.update", op: "importFolders", folders: [{ id: "old", name: "旧", files: ["/tmp/a.jsonl"] }] },
+    ] as const;
+    for (const request of requests) {
+      const response = await handleDataRequest(request as never);
+      expect(response.ok, JSON.stringify(request)).toBe(true);
+    }
+    const stored = await storedLayout();
+    expect(stored.hint).toBe("done");
+    expect(stored.pins).toEqual(["canvas:a"]);
+    expect(stored.areas.map((area) => [area.id, area.name, area.items])).toEqual([
+      ["other", "别的", []],
+      ["math", "离散数学", ["canvas:b", "canvas:a"]],
+      ["more", "更多", ["canvas:c"]],
+      ["old", "旧", ["chat:a.jsonl"]],
+    ]);
+    expect(stored.loose).toEqual([]);
+    const deleted = await handleDataRequest({ kind: "sidebar.update", op: "deleteArea", id: "math" });
+    expect(deleted.ok).toBe(true);
+    const afterDelete = await storedLayout();
+    expect(afterDelete.areas.some((area) => area.id === "math")).toBe(false);
+    expect(afterDelete.loose).toEqual(["canvas:b", "canvas:a"]);
+  });
+
+  it("两个窗口交错操作：后写的不盖掉先写的", async () => {
+    await handleDataRequest({ kind: "sidebar.update", op: "seed", layout: layout(["canvas:x", "canvas:y"]) });
+    await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "a", name: "甲" });
+    await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "b", name: "乙" });
+    await handleDataRequest({ kind: "sidebar.update", op: "moveItem", key: "canvas:x", area: "a", before: null });
+    await handleDataRequest({ kind: "sidebar.update", op: "pinItem", key: "canvas:y", before: null });
+    const stored = await storedLayout();
+    expect(stored.areas).toEqual([
+      { id: "a", name: "甲", items: ["canvas:x"] },
+      { id: "b", name: "乙", items: [] },
+    ]);
+    expect(stored.pins).toEqual(["canvas:y"]);
+    expect(stored.loose).toEqual(["canvas:y"]);
+  });
+
+  it("replace：expect 一样才写成 next；别人改过以后不写并返回冲突原因；能撤销", async () => {
+    const initial = layout(["canvas:a"]);
+    await handleDataRequest({ kind: "sidebar.update", op: "seed", layout: initial });
+    const created = await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "a", name: "甲" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const afterCreate = (created.data as { layout: SidebarLayout }).layout;
+    await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "b", name: "乙" });
+    const beforeConflict = readFileSync(sidebarFile(), "utf8");
+    const conflict = await handleDataRequest({
+      kind: "sidebar.update",
+      op: "replace",
+      expect: afterCreate,
+      next: initial,
+    });
+    expect(conflict.ok).toBe(false);
+    if (!conflict.ok) expect(conflict.error).toBe("侧栏又有新改动，没撤回");
+    expect(readFileSync(sidebarFile(), "utf8")).toBe(beforeConflict);
+    const current = await storedLayout();
+    const undone = await handleDataRequest({
+      kind: "sidebar.update",
+      op: "replace",
+      expect: current,
+      next: initial,
+    });
+    expect(undone.ok).toBe(true);
+    expect(await storedLayout()).toEqual(initial);
+  });
+
+  it("sidebar.update 返回锁里读到的 previous（改之前的样子）", async () => {
+    const initial = layout(["canvas:a"]);
+    await handleDataRequest({ kind: "sidebar.update", op: "seed", layout: initial });
+    const created = await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "a", name: "甲" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect((created.data as { previous: SidebarLayout | null }).previous).toEqual(initial);
+  });
+
+  it("文件坏了、不存在时和 insert 一样处理", async () => {
+    const missing = await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "a", name: "甲" });
+    expect(missing.ok).toBe(true);
+    expect((await storedLayout()).areas).toEqual([{ id: "a", name: "甲", items: [] }]);
+
+    const badText = "{ not json";
+    writeFileSync(sidebarFile(), badText, "utf8");
+    const badCreate = await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "b", name: "乙" });
+    expect(badCreate).toEqual({
+      ok: true,
+      data: {
+        layout: {
+          version: 1,
+          pins: [],
+          areas: [{ id: "b", name: "乙", items: [] }],
+          loose: [],
+          hint: "done",
+        },
+        previous: null,
+        bad: true,
+      },
+    });
+    const names = readdirSync(join(vault, "wiki", "canvases"));
+    expect(names.filter((name) => name.startsWith("sidebar.bad-") && name.endsWith(".json"))).toHaveLength(1);
+
+    writeFileSync(sidebarFile(), badText, "utf8");
+    const replaced = await handleDataRequest({
+      kind: "sidebar.update",
+      op: "replace",
+      expect: initialLayout(),
+      next: initialLayout(),
+    });
+    expect(replaced.ok).toBe(true);
+    if (replaced.ok) expect((replaced.data as { bad: boolean }).bad).toBe(true);
+    expect(await storedLayout()).toEqual(initialLayout());
+  });
+
+});
+
+function initialLayout(): SidebarLayout {
+  return { version: 1, pins: [], areas: [], loose: [] };
+}

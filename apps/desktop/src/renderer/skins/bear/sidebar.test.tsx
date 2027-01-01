@@ -7,7 +7,6 @@ import { BearSidebar } from "./sidebar.js";
 import { readBearCss } from "./read-bear-css.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { Folder, FolderRow } from "../../core/nav/folders.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
@@ -85,10 +84,6 @@ function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem 
   };
 }
 
-function customApi(overrides: Partial<CustomFoldersApi> = {}): CustomFoldersApi {
-  return { folders: [], rename: vi.fn(), remove: vi.fn(), move: vi.fn(), ...overrides };
-}
-
 function createSubjectApi(overrides: Partial<CreateSubjectApi> = {}): CreateSubjectApi {
   return {
     create: vi.fn().mockResolvedValue(true),
@@ -108,7 +103,6 @@ function renderSidebar({
   tiles = [] as PanelTile[],
   folders = [] as Folder[],
   canvases = [] as CanvasListItem[],
-  api = customApi(),
   createSubject = createSubjectApi(),
   onPickSession = vi.fn(),
   onOpenSubject = vi.fn(),
@@ -130,7 +124,6 @@ function renderSidebar({
   tiles?: PanelTile[];
   folders?: Folder[];
   canvases?: CanvasListItem[];
-  api?: CustomFoldersApi;
   createSubject?: CreateSubjectApi;
   onPickSession?: (file: string) => void;
   onOpenSubject?: (id: string) => void;
@@ -154,7 +147,6 @@ function renderSidebar({
       onOpenTool={onOpenTool as never}
       tiles={tiles}
       folders={folders}
-      customApi={api}
       createSubject={createSubject}
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
@@ -264,27 +256,26 @@ describe("BearSidebar", () => {
 });
 
 describe("BearSidebar 一个列表标题和新建", () => {
-  it("画布标题只有一个，右边一个「＋」打开菜单两项带说明", async () => {
+  it("画布标题只有一个，右边一个「＋」打开菜单：两种新建带说明，分隔线后是领域", async () => {
     const { container } = renderSidebar();
     expect(container.querySelectorAll(".bear-side-head-title")).toHaveLength(1);
     expect(container.querySelector(".bear-side-head-title")?.textContent).toBe(canvasStrings.groupTitle);
     expect(screen.getAllByRole("button", { name: navStrings.create })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: navStrings.create }));
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent)).toEqual(
-      CANVAS_TYPES.map((info) => `${info.name}${info.description}`),
-    );
+    expect(items.map((item) => item.textContent)).toEqual([
+      ...CANVAS_TYPES.map((info) => `${info.name}${info.description}`),
+      `${navStrings.newArea}${navStrings.newAreaDesc}`,
+    ]);
   });
 
-  it("「＋」输入名字回车调新建科目，不多出 custom: 文件夹", async () => {
-    const api = customApi();
+  it("「＋」输入名字回车调新建科目", async () => {
     const createSubject = createSubjectApi();
-    const { container } = renderSidebar({ api, createSubject });
+    renderSidebar({ createSubject });
     const input = await openBookInput();
     await userEvent.type(input, "操作系统{Enter}");
     expect(createSubject.create).toHaveBeenCalledWith("操作系统");
     expect(screen.queryByPlaceholderText(navStrings.subjectPlaceholder)).toBeNull();
-    expect(container.querySelector('.bear-side-folder[data-key^="custom:"]')).toBeNull();
   });
 
   it("新建科目失败时输入框和名字留着，下面写原因，Esc 取消", async () => {
@@ -444,19 +435,10 @@ describe("BearSidebar 科目、课程和文件夹", () => {
     expect(screen.getByTitle("往日简报")).toBeTruthy();
   });
 
-  it("自建文件夹点名字仍是展开", async () => {
-    const onOpenSubject = vi.fn();
-    const mine = folder({ key: "custom:f1", name: "考研", custom: true, rows: [lessonRow({ file: "e1", title: "D5 集合" })] });
-    renderSidebar({ folders: [mine], onOpenSubject });
-    await userEvent.click(screen.getByTitle("考研"));
-    expect(screen.getByTitle("D5 集合")).toBeTruthy();
-    expect(onOpenSubject).not.toHaveBeenCalled();
-  });
-
-  it("自建文件夹默认只列 3 条历史，多了显示「更早 N 个」，点开后可收起", async () => {
+  it("「其他」默认只列 3 条历史，多了显示「更早 N 个」，点开后可收起", async () => {
     const rows = Array.from({ length: 5 }, (_, index) => lessonRow({ file: `e${index}`, title: `会话 ${index + 1}` }));
-    renderSidebar({ folders: [folder({ key: "custom:f1", name: "考研", custom: true, rows })] });
-    await userEvent.click(screen.getByTitle("考研"));
+    renderSidebar({ folders: [folder({ key: "other", name: navStrings.other, rows })] });
+    await userEvent.click(screen.getByTitle(navStrings.other));
     expect(screen.getByTitle("会话 3")).toBeTruthy();
     expect(screen.queryByTitle("会话 4")).toBeNull();
     expect(screen.getByText(navStrings.older(2))).toBeTruthy();
@@ -472,21 +454,20 @@ describe("BearSidebar 科目、课程和文件夹", () => {
     expect(container.textContent).not.toContain("里问");
   });
 
-  it("自建文件夹里的今天行显示「今天」、课次主题和动作词；没课时不显示「今天」", async () => {
+  it("「其他」里的今天行显示「今天」、课次主题和动作词；没课时不显示「今天」", async () => {
     const open = vi.fn();
     const { container } = renderSidebar({
       folders: [
         folder({
-          key: "custom:f1",
-          name: "考研",
-          custom: true,
+          key: "other",
+          name: navStrings.other,
           todayRows: [
             { label: "D5", full: "离散 D5", topic: "集合", busy: false, active: false, started: false, when: "today", open },
           ],
         }),
       ],
     });
-    await userEvent.click(screen.getByTitle("考研"));
+    await userEvent.click(screen.getByTitle(navStrings.other));
     const today = container.querySelector(".bear-side-today");
     expect(today?.querySelector(".bear-side-when")?.textContent).toBe(navStrings.todayRow);
     expect(today?.querySelector(".bear-side-topic.is-today")?.textContent).toBe("D5 集合");
@@ -495,16 +476,15 @@ describe("BearSidebar 科目、课程和文件夹", () => {
     const none = renderSidebar({
       folders: [
         folder({
-          key: "custom:f1",
-          name: "考研",
-          custom: true,
+          key: "other",
+          name: navStrings.other,
           todayRows: [
             { label: "", full: "离散", topic: "", busy: false, active: false, started: false, when: "today", open: vi.fn() },
           ],
         }),
       ],
     });
-    await userEvent.click(none.getByTitle("考研"));
+    await userEvent.click(none.getByTitle(navStrings.other));
     const solo = none.container.querySelector(".bear-side-today");
     expect(solo?.querySelector(".bear-side-when")).toBeNull();
     expect(solo?.querySelector(".bear-side-go-solo")).not.toBeNull();
@@ -514,16 +494,15 @@ describe("BearSidebar 科目、课程和文件夹", () => {
     const { container } = renderSidebar({
       folders: [
         folder({
-          key: "custom:f1",
-          name: "考研",
-          custom: true,
+          key: "other",
+          name: navStrings.other,
           todayRows: [
             { label: "D5", full: "离散 D5", topic: "", busy: true, active: false, started: false, when: "today", open: vi.fn() },
           ],
         }),
       ],
     });
-    await userEvent.click(screen.getByTitle("考研"));
+    await userEvent.click(screen.getByTitle(navStrings.other));
     const today = container.querySelector(".bear-side-today");
     expect(today?.textContent).toContain(navStrings.busy);
     expect(today?.querySelector(".bear-side-pulse")?.getAttribute("aria-label")).toBe(navStrings.busy);
@@ -533,47 +512,16 @@ describe("BearSidebar 科目、课程和文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          key: "custom:f1",
-          name: "考研",
-          custom: true,
+          key: "other",
+          name: navStrings.other,
           todayRows: [
             { label: "", full: "离散", topic: "", busy: false, active: false, started: true, when: "today", open: vi.fn() },
           ],
         }),
       ],
     });
-    await userEvent.click(screen.getByTitle("考研"));
+    await userEvent.click(screen.getByTitle(navStrings.other));
     expect(screen.getByText(navStrings.continueLesson)).toBeTruthy();
-  });
-
-  it("拖放会话进自建文件夹调 move(file, id)", async () => {
-    const api = customApi();
-    const mine = folder({ key: "custom:f1", name: "考研", custom: true, rows: [lessonRow({ file: "e1", title: "D5 集合", current: true })] });
-    const { container } = renderSidebar({ api, folders: [mine] });
-    const row = screen.getByTitle("D5 集合");
-    const target = container.querySelector('.bear-side-folder[data-key="custom:f1"]');
-    if (target === null) throw new Error("missing custom folder");
-    const store = new Map<string, string>();
-    const dataTransfer = {
-      setData: (key: string, value: string) => store.set(key, value),
-      getData: (key: string) => store.get(key) ?? "",
-    };
-    fireEvent.dragStart(row, { dataTransfer });
-    fireEvent.drop(target, { dataTransfer });
-    expect(api.move).toHaveBeenCalledWith("e1", "f1");
-  });
-
-  it("拖一条自建文件夹里的会话到列表项上移出自建文件夹", async () => {
-    const api = customApi();
-    const mine = folder({ key: "custom:f1", name: "考研", custom: true, rows: [lessonRow({ file: "e1", title: "D5 集合", current: true })] });
-    const subject = folder({ rows: [lessonRow({ file: "e2", title: "D4 逻辑" })] });
-    renderSidebar({ api, folders: [subject, mine] });
-    const row = screen.getByTitle("D5 集合");
-    const target = screen.getByTitle("离散数学 · 书籍学习");
-    const dataTransfer = { setData: vi.fn(), getData: () => "e1" };
-    fireEvent.dragStart(row, { dataTransfer });
-    fireEvent.drop(target, { dataTransfer });
-    expect(api.move).toHaveBeenCalledWith("e1", null);
   });
 });
 
@@ -673,7 +621,6 @@ describe("BearSidebar 滚动提示", () => {
         onOpenTool={vi.fn()}
         tiles={[]}
         folders={folders}
-        customApi={customApi()}
         createSubject={createSubjectApi()}
         onPickSession={vi.fn()}
         onOpenSubject={vi.fn()}
@@ -817,7 +764,6 @@ describe("BearSidebar 搜索行和窄栏", () => {
         onOpenTool={vi.fn() as never}
         tiles={[]}
         folders={[]}
-        customApi={customApi()}
         createSubject={createSubjectApi()}
         onPickSession={vi.fn()}
       />

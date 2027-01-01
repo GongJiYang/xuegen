@@ -6,6 +6,7 @@ import { compareText } from "../../../shared/text-order.js";
 import type { Folder, FolderRow } from "./folders.js";
 import type { NavPage } from "./use-nav-page.js";
 import { navStrings } from "./strings.js";
+import { chatKeyOf, chatKeysOfLayout, isChatKey } from "./chat-key.js";
 
 export interface SidebarEntry {
   key: string;
@@ -20,6 +21,7 @@ export interface SidebarEntry {
   busy: boolean;
   chats: FolderRow[];
   open: "canvas" | "subject" | "lesson" | "chat" | "none";
+  isChat: boolean;
 }
 
 export function sidebarCanvasItems(
@@ -101,18 +103,28 @@ function waitingFile(rows: readonly FolderRow[]): string | null {
   return best?.file ?? null;
 }
 
-function folderBusy(folder: Folder): boolean {
-  if (folder.rows.some((row) => row.busy)) return true;
+function folderBusy(folder: Folder, rows: readonly FolderRow[]): boolean {
+  if (rows.some((row) => row.busy)) return true;
   const todays = [...(folder.todayRows ?? []), ...(folder.today === null ? [] : [folder.today])];
   return todays.some((row) => row.busy);
 }
 
-function subjectEntry(folder: Folder, canvases: readonly CanvasListItem[]): SidebarEntry {
+function visibleRows(folder: Folder, claimedChats: ReadonlySet<string>): FolderRow[] {
+  if (claimedChats.size === 0) return folder.rows;
+  return folder.rows.filter((row) => !claimedChats.has(chatKeyOf(row.file)));
+}
+
+function subjectEntry(
+  folder: Folder,
+  canvases: readonly CanvasListItem[],
+  claimedChats: ReadonlySet<string>,
+): SidebarEntry {
   const subjectId = folder.key.slice("subject:".length);
   const canvas = pickSubjectHomeCanvas(canvases, subjectId);
+  const rows = visibleRows(folder, claimedChats);
   const usedAt = laterTime(
     canvas === null ? null : parseCanvasTime(canvas.worked),
-    latestChatTime(folder.rows),
+    latestChatTime(rows),
   );
   return {
     key: folder.key,
@@ -123,15 +135,17 @@ function subjectEntry(folder: Folder, canvases: readonly CanvasListItem[]): Side
     broken: canvas?.broken === true,
     usedAt,
     today: folder.dot === "today",
-    waiting: waitingFile(folder.rows),
-    busy: folderBusy(folder),
-    chats: [...folder.rows],
+    waiting: waitingFile(rows),
+    busy: folderBusy(folder, rows),
+    chats: [...rows],
     open: "subject",
+    isChat: false,
   };
 }
 
-function courseEntry(folder: Folder): SidebarEntry {
+function courseEntry(folder: Folder, claimedChats: ReadonlySet<string>): SidebarEntry {
   const hasLesson = folder.today !== null || (folder.todayRows?.length ?? 0) > 0;
+  const rows = visibleRows(folder, claimedChats);
   return {
     key: folder.key,
     type: "book",
@@ -139,12 +153,13 @@ function courseEntry(folder: Folder): SidebarEntry {
     canvasId: null,
     subjectId: null,
     broken: false,
-    usedAt: latestChatTime(folder.rows),
+    usedAt: latestChatTime(rows),
     today: folder.dot === "today",
-    waiting: waitingFile(folder.rows),
-    busy: folderBusy(folder),
-    chats: [...folder.rows],
-    open: hasLesson ? "lesson" : folder.rows.length > 0 ? "chat" : "none",
+    waiting: waitingFile(rows),
+    busy: folderBusy(folder, rows),
+    chats: [...rows],
+    open: hasLesson ? "lesson" : rows.length > 0 ? "chat" : "none",
+    isChat: false,
   };
 }
 
@@ -162,6 +177,25 @@ function canvasEntry(canvas: CanvasListItem): SidebarEntry {
     busy: false,
     chats: [],
     open: "canvas",
+    isChat: false,
+  };
+}
+
+function chatEntry(key: string, row: FolderRow): SidebarEntry {
+  return {
+    key,
+    type: row.book === true ? "book" : "note",
+    name: row.chatName ?? row.title,
+    canvasId: null,
+    subjectId: null,
+    broken: false,
+    usedAt: parseChatTime(row),
+    today: false,
+    waiting: row.waiting === true ? row.file : null,
+    busy: row.busy,
+    chats: [row],
+    open: "chat",
+    isChat: true,
   };
 }
 
@@ -191,10 +225,25 @@ export function buildCanvasList(input: {
   const subjectIds = folders
     .filter((folder) => folder.key.startsWith("subject:"))
     .map((folder) => folder.key.slice("subject:".length));
+  const claimedChats = new Set(chatKeysOfLayout(layout));
+  for (const folder of folders) {
+    if (isChatKey(folder.key)) claimedChats.add(folder.key);
+  }
+  const rowByChat = new Map<string, FolderRow>();
+  for (const folder of folders) {
+    for (const row of folder.rows) {
+      const key = chatKeyOf(row.file);
+      if (!rowByChat.has(key)) rowByChat.set(key, row);
+    }
+  }
   const entries: SidebarEntry[] = [];
   for (const folder of folders) {
-    if (folder.key.startsWith("subject:")) entries.push(subjectEntry(folder, canvases));
-    else if (folder.key.startsWith("course:") && subjectsReady) entries.push(courseEntry(folder));
+    if (folder.key.startsWith("subject:")) entries.push(subjectEntry(folder, canvases, claimedChats));
+    else if (folder.key.startsWith("course:") && subjectsReady) entries.push(courseEntry(folder, claimedChats));
+  }
+  for (const key of claimedChats) {
+    const row = rowByChat.get(key);
+    if (row !== undefined) entries.push(chatEntry(key, row));
   }
   const rest = sidebarCanvasItems(canvases, subjectsReady ? subjectIds : null);
   for (const canvas of rest) entries.push(canvasEntry(canvas));
@@ -224,22 +273,7 @@ export function selectedEntryKey(input: {
   return null;
 }
 
-export function filterCanvasList(
-  entries: readonly SidebarEntry[],
-  query: string,
-  untitled: string,
-): { entry: SidebarEntry; chats: FolderRow[] }[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return entries.map((entry) => ({ entry, chats: [] }));
-  const result: { entry: SidebarEntry; chats: FolderRow[] }[] = [];
-  for (const entry of entries) {
-    const name = entry.name === "" ? untitled : entry.name;
-    const nameMatches = name.toLowerCase().includes(needle);
-    const chats = entry.chats.filter((chat) => chat.title.toLowerCase().includes(needle));
-    if (nameMatches || chats.length > 0) result.push({ entry, chats });
-  }
-  return result;
-}
+export { filterCanvasList } from "./canvas-list-filter.js";
 
 function localDayNumber(ms: number): number {
   const date = new Date(ms);

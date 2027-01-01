@@ -32,7 +32,7 @@
 - `canvas-ask/`：画布提问（见 `canvas-ask/README.md`）；`canvas-grade/`：画布答「想一想」（见 `canvas-grade/README.md`）；`canvas-link/`：学根自己连线（见 `canvas-link/README.md`），新卡出来时单独问一次模型要不要连一条 `ai` 线，模块级排队一次只跑一个；画布关了 `link` 插件时不调模型、不写线；`canvas-find/`：画布「找资料」（见 `canvas-find/README.md`），接口与示例提供者（开发版读 `XUEGEN_FIND_SAMPLE`），不写画布、不开会话、不调模型；接 Exa 时新加 `exa.ts` 并在 `pickProvider` 按密钥选它。
 - `canvas-finish/`：画布「学完了」的后台补写（见 `canvas-finish/README.md`）；`write` / `stop` / `status` 请求，单队列同一时间只跑一个，后台课程会话用 `SessionManager.inMemory` 不写会话文件，只装守卫、外来文字标记、`course_close`（补写模式：模型不能 `undo` / `shift`、stage 自动带 `--record`、只提交本条记录、讲课原文用材料拼），不装 `book_pages`（不翻原书、不读 `raw/` 和 `clippings/`、不联网；读了外来资料那一轮 `course_close` 仍被拒）；`stop` 停会话并清自己的暂存，成败都关会话、按 `--status` 判断是否真的写好并记运行日志。
 - `canvas-course/`：把学过的概念页放到画布（见 `canvas-course/README.md`）；纯函数挑页、分组、摆位、补页，真实接线写画布文件、调 `addMaterial({ shelf })`、备份并记 `xuegen.placed`；不调模型。
-- `sidebar-store.ts`：`wiki/canvases/sidebar.json` 的读写（锁 `.sidebar.lock`、临时文件替换、不许符号链接；坏了先改名成 `sidebar.bad-<时间>.json` 再写新的；每次改前重读最新文件合并）。
+- `sidebar-store.ts`：`wiki/canvases/sidebar.json` 的读写（锁 `.sidebar.lock`、临时文件替换、不许符号链接；坏了先改名成 `sidebar.bad-<时间>.json` 再写新的；每次改前重读最新文件再算再写，`replace` 发现别人改过就不写并返回「侧栏又有新改动，没撤回」）。
 - `canvas/hydrate.ts`：`hydrateConcepts(vault, doc)` 读画布后把 concept 节点的 `text` 填成概念页正文（去 frontmatter、H1、`## Sources`、`## Related Concepts`，最多 6000 字），只在内存里，不写回文件。
 - `smoke.ts`：集成冒烟，不发模型请求。
 

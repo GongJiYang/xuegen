@@ -218,12 +218,12 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
   });
 
-  it("浮着时点文件夹箭头和搜索不收", async () => {
+  it("浮着时点领域收起和搜索不收", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await expand(container);
-    const caret = container.querySelector<HTMLButtonElement>(".bear-side-caret-btn");
-    expect(caret).not.toBeNull();
-    await userEvent.click(caret!);
+    const toggle = container.querySelector<HTMLButtonElement>(".bear-side-area-toggle");
+    expect(toggle).not.toBeNull();
+    await userEvent.click(toggle!);
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
     await userEvent.click(container.querySelector<HTMLButtonElement>(".bear-side-searchrow")!);
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
@@ -274,22 +274,6 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
   });
 
-  it("改文件夹名输入框按 Esc 只取消改名，侧栏仍开着；再按一次收回", async () => {
-    const { container } = render(<ShellWithSidebar {...props()} />);
-    await expand(container);
-    const folder = container.querySelector<HTMLElement>('.bear-side-folder[data-key="custom:f1"]')!;
-    await userEvent.click(folder.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.rename}"]`)!);
-    await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.rename }));
-    const input = folder.querySelector<HTMLInputElement>(".bear-side-name-input");
-    expect(input?.value).toBe("考研");
-    await userEvent.keyboard("{Escape}");
-    expect(folder.querySelector(".bear-side-name-input")).toBeNull();
-    expect(folder.querySelector<HTMLButtonElement>('[title="考研"]')).not.toBeNull();
-    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
-    await userEvent.keyboard("{Escape}");
-    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
-  });
-
   it("改画布名输入框按 Esc 只取消改名，侧栏仍开着；再按一次收回", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await expand(container);
@@ -316,9 +300,9 @@ describe("ShellWithSidebar 宽窗侧栏不受影响", () => {
       <ShellWithSidebar {...props({ sessions: { ...props().sessions, onPick, groups: [] } })} />,
     );
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
-    await userEvent.click(container.querySelector<HTMLButtonElement>(".bear-side-caret-btn")!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(".bear-side-area-toggle")!);
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
-    await userEvent.click(container.querySelector<HTMLButtonElement>(".bear-side-caret-btn")!);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(".bear-side-area-toggle")!);
     await userEvent.click(screen.getByRole("button", { name: canvasStrings.moreActions("离散数学") }));
     await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.previousChats(1) }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /D5 12-10 集合/ }));

@@ -133,3 +133,27 @@ export function IconChevron({ size = 16 }: IconProps): ReactElement {
     />,
   );
 }
+
+export function IconAreas({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <>
+      <path d="M12 4 4 8l8 4 8-4z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="m4 12 8 4 8-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="m4 16 8 4 8-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </>,
+  );
+}
+
+export function IconChat({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <path
+      d="M4 5.500h16v10H9l-5 4z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />,
+  );
+}

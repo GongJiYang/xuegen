@@ -3,9 +3,8 @@ import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import type { Folder } from "../../core/nav/folders.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import { useCreateSubject, type CreateSubjectApi } from "../../core/nav/use-create-subject.js";
-import { useSidebarLayout } from "../../core/nav/use-sidebar-layout.js";
+import type { SidebarLayoutState } from "../../core/nav/use-sidebar-layout.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasType } from "@shared/canvas-types.js";
 import type { ToolId } from "../contract.js";
@@ -26,7 +25,6 @@ export interface ShellSidebarWiringInput {
   onOpenTool(tool: ToolId): void;
   tiles: PanelTile[];
   folders: Folder[];
-  customApi: CustomFoldersApi;
   createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubjectPage(id: string): void;
@@ -35,7 +33,8 @@ export interface ShellSidebarWiringInput {
   canvas: ReturnType<typeof useShellCanvas>;
   domains: DomainsSink | null;
   subjectsReady: boolean;
-  ready: boolean;
+  layoutState: SidebarLayoutState;
+  subjectLayers?: Readonly<Record<string, string>> | null;
 }
 
 export interface ShellSidebarWiringResult {
@@ -73,15 +72,6 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
         subjectCanvasId);
   const highlight =
     page === "subject" ? input.subjectId : page === "canvas" ? subjectCanvasId : null;
-  const assignedCourses = input.domains?.domains.flatMap((domain) => domain.courses ?? []) ?? [];
-  const sidebarLayout = useSidebarLayout({
-    canvases: canvas.sidebar.canvases,
-    folders: input.folders,
-    subjectsReady: input.subjectsReady,
-    ready: input.ready,
-    assignedCourses,
-    onNotice: canvas.showToast,
-  });
   const props: ShellSidebarProps = {
     view: input.view,
     page,
@@ -96,7 +86,6 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
     onOpenTool: input.onOpenTool,
     tiles: input.tiles,
     folders: input.folders,
-    customApi: input.customApi,
     createSubject: input.createSubject,
     onPickSession: (file) => {
       subjectOpen.cancel();
@@ -109,7 +98,11 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
     },
     subjectId: highlight,
     subjectsReady: input.subjectsReady,
-    layout: sidebarLayout.layout,
+    layout: input.layoutState.layout,
+    subjectLayers: input.subjectLayers ?? null,
+    onLayoutOp: input.layoutState.update,
+    onToast: canvas.showToast,
+    onClearToast: canvas.clearToast,
     trashCount: input.trashCount,
     canvas: {
       ...canvas.sidebar,
@@ -119,7 +112,7 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
       },
       onCreateCanvas: (type?: CanvasType) => {
         subjectOpen.cancel();
-        canvas.sidebar.onCreateCanvas(type);
+        return canvas.sidebar.onCreateCanvas(type);
       },
     },
   };

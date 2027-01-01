@@ -16,7 +16,7 @@ export interface ShellCanvasSidebar {
   canvases: readonly CanvasListItem[];
   canvasId: string | null;
   onOpenCanvas: (id: string, fitAll?: boolean) => void;
-  onCreateCanvas: (type?: CanvasType) => void;
+  onCreateCanvas: (type?: CanvasType) => Promise<string | null>;
   onRenameCanvas: (id: string, title: string) => void;
   onTrashCanvas: (id: string) => void;
   onChangeCanvasType: (id: string, type: CanvasType) => void;
@@ -106,20 +106,22 @@ export function useShellCanvas(
     showToast,
   });
 
-  const createCanvas = useCallback((type: CanvasType = "note"): void => {
-    if (creatingRef.current) return;
+  const createCanvas = useCallback((type: CanvasType = "note"): Promise<string | null> => {
+    if (creatingRef.current) return Promise.resolve(null);
     creatingRef.current = true;
-    void create("", null, type)
+    return create("", null, type)
       .then((id) => {
         creatingRef.current = false;
-        if (id === null) return;
+        if (id === null) return null;
         writeCurrentCanvasId(id);
         setCanvasId(id);
         setFocusId(id);
         goPage("canvas");
+        return id;
       })
       .catch(() => {
         creatingRef.current = false;
+        return null;
       });
   }, [create, goPage]);
 

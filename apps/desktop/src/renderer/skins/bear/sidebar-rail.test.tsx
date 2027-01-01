@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 import { BearSidebar } from "./sidebar.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { Folder } from "../../core/nav/folders.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
@@ -25,10 +24,6 @@ function view(overrides: Partial<SidebarView> = {}): SidebarView {
 
 function folder(overrides: Partial<Folder> = {}): Folder {
   return { key: "subject:discrete", name: "离散数学", custom: false, rows: [], today: null, dot: "none", waiting: false, ...overrides };
-}
-
-function customApi(): CustomFoldersApi {
-  return { folders: [], rename: vi.fn(), remove: vi.fn(), move: vi.fn() };
 }
 
 function createSubjectApi(): CreateSubjectApi {
@@ -57,7 +52,6 @@ function renderSidebar({
       onOpenTool={onOpenTool as never}
       tiles={tiles}
       folders={folders}
-      customApi={customApi()}
       createSubject={createSubjectApi()}
       onPickSession={vi.fn()}
       onOpenSubject={onOpenSubject}
@@ -85,7 +79,6 @@ function Harness({ onOpenTool = vi.fn() }: { onOpenTool?: (tool: string) => void
       onOpenTool={onOpenTool as never}
       tiles={[]}
       folders={[]}
-      customApi={customApi()}
       createSubject={createSubjectApi()}
       onPickSession={vi.fn()}
     />

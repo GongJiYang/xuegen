@@ -1,18 +1,23 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
+  applySidebarLayoutOp,
+  emptySidebarLayout,
   normalizeSidebarLayout,
   parseSidebarLayout,
+  sameSidebarLayout,
   serializeSidebarLayout,
   type SidebarLayout,
   type SidebarReadResult,
   type SidebarUpdateOp,
   type SidebarUpdateResult,
 } from "../shared/sidebar-layout.js";
+import { layoutWith } from "../shared/sidebar-layout-core.js";
 import { assertDirSafe, assertTargetInDir, moveFile, withLock, writeAtomic } from "./canvas-fs.js";
 
 const SIDEBAR_FILE = "sidebar.json";
 const LOCK_NAME = "sidebar";
+const CONFLICT_MESSAGE = "侧栏又有新改动，没撤回";
 
 function readFailure(error: unknown, message: string): Error {
   const wrapped = new Error(message);
@@ -64,26 +69,47 @@ export function readSidebar(vault: string): SidebarReadResult {
 }
 
 function prependKeys(layout: SidebarLayout, keys: readonly string[]): SidebarLayout {
-  const next: SidebarLayout = {
-    version: 1,
-    pins: [...layout.pins],
-    areas: layout.areas.map((area) => ({ ...area, items: [...area.items] })),
-    loose: [...keys, ...layout.loose],
-  };
-  if (layout.rest !== undefined) next.rest = { ...layout.rest };
-  return next;
+  return layoutWith(layout, { loose: [...keys, ...layout.loose] });
 }
 
 function removeKeys(layout: SidebarLayout, remove: ReadonlySet<string>): SidebarLayout {
   const keep = (keys: readonly string[]): string[] => keys.filter((key) => !remove.has(key));
-  const next: SidebarLayout = {
-    version: 1,
+  return layoutWith(layout, {
     pins: keep(layout.pins),
     areas: layout.areas.map((area) => ({ ...area, items: keep(area.items) })),
     loose: keep(layout.loose),
-  };
-  if (layout.rest !== undefined) next.rest = { ...layout.rest };
-  return next;
+  });
+}
+
+function updateInsert(latest: SidebarLayout | null, op: Extract<SidebarUpdateOp, { op: "insert" }>): SidebarLayout {
+  if (latest === null) return normalizeSidebarLayout(op.layout);
+  const remove = new Set(op.remove ?? []);
+  const beforeRemove = new Set([
+    ...latest.pins,
+    ...latest.areas.flatMap((area) => area.items),
+    ...latest.loose,
+  ]);
+  const removedAny = [...remove].some((key) => beforeRemove.has(key));
+  const base = removedAny ? removeKeys(latest, remove) : latest;
+  const existing = new Set([
+    ...base.pins,
+    ...base.areas.flatMap((area) => area.items),
+    ...base.loose,
+  ]);
+  const incoming = [
+    ...op.layout.pins,
+    ...op.layout.areas.flatMap((area) => area.items),
+    ...op.layout.loose,
+  ];
+  const added: string[] = [];
+  const seen = new Set(existing);
+  for (const key of incoming) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    added.push(key);
+  }
+  if (added.length === 0 && !removedAny) return latest;
+  return normalizeSidebarLayout(prependKeys(base, added));
 }
 
 export function updateSidebar(vault: string, op: SidebarUpdateOp, now: string): SidebarUpdateResult {
@@ -104,44 +130,38 @@ export function updateSidebar(vault: string, op: SidebarUpdateOp, now: string): 
       }
     }
     if (op.op === "seed") {
-      if (latest !== null) return { layout: latest, bad: false };
+      if (latest !== null) return { layout: latest, previous: latest, bad: false };
       const next = normalizeSidebarLayout(op.layout);
       writeAtomic(dir, target, serializeSidebarLayout(next));
-      return { layout: next, bad };
+      return { layout: next, previous: null, bad };
     }
-    if (latest === null) {
-      const next = normalizeSidebarLayout(op.layout);
+    if (op.op === "insert") {
+      if (latest === null) {
+        const next = normalizeSidebarLayout(op.layout);
+        writeAtomic(dir, target, serializeSidebarLayout(next));
+        return { layout: next, previous: null, bad };
+      }
+      const next = updateInsert(latest, op);
+      if (next === latest) return { layout: latest, previous: latest, bad: false };
       writeAtomic(dir, target, serializeSidebarLayout(next));
-      return { layout: next, bad };
+      return { layout: next, previous: latest, bad: false };
     }
-    const remove = new Set(op.remove ?? []);
-    const beforeRemove = new Set([
-      ...latest.pins,
-      ...latest.areas.flatMap((area) => area.items),
-      ...latest.loose,
-    ]);
-    const removedAny = [...remove].some((key) => beforeRemove.has(key));
-    const base = removedAny ? removeKeys(latest, remove) : latest;
-    const existing = new Set([
-      ...base.pins,
-      ...base.areas.flatMap((area) => area.items),
-      ...base.loose,
-    ]);
-    const incoming = [
-      ...op.layout.pins,
-      ...op.layout.areas.flatMap((area) => area.items),
-      ...op.layout.loose,
-    ];
-    const added: string[] = [];
-    const seen = new Set(existing);
-    for (const key of incoming) {
-      if (seen.has(key)) continue;
-      seen.add(key);
-      added.push(key);
+    if (op.op === "replace") {
+      if (latest !== null) {
+        if (!sameSidebarLayout(latest, op.expect)) throw new Error(CONFLICT_MESSAGE);
+        const next = normalizeSidebarLayout(op.next);
+        if (sameSidebarLayout(next, latest)) return { layout: latest, previous: latest, bad: false };
+        writeAtomic(dir, target, serializeSidebarLayout(next));
+        return { layout: next, previous: latest, bad: false };
+      }
+      const next = normalizeSidebarLayout(op.next);
+      writeAtomic(dir, target, serializeSidebarLayout(next));
+      return { layout: next, previous: null, bad };
     }
-    if (added.length === 0 && !removedAny) return { layout: latest, bad: false };
-    const next = normalizeSidebarLayout(prependKeys(base, added));
+    const base = latest ?? emptySidebarLayout();
+    const next = normalizeSidebarLayout(applySidebarLayoutOp(base, op));
+    if (latest !== null && sameSidebarLayout(next, latest)) return { layout: latest, previous: latest, bad: false };
     writeAtomic(dir, target, serializeSidebarLayout(next));
-    return { layout: next, bad: false };
+    return { layout: next, previous: latest, bad };
   });
 }

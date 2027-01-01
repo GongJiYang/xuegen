@@ -14,6 +14,7 @@ import {
   extractMarkdownVisibleText,
   extractVisibleText,
   findBanned,
+  findAreaWord,
   lintSource,
   normalizeRules,
 } from "./lint-wording.mjs";
@@ -207,6 +208,19 @@ test("lintSource：按文件类型选提取方式，allow 生效", () => {
   assert.equal(lintSource("js", 'const a = "辅助";', rules, "skills/demo/x.mjs").length, 0);
   assert.equal(lintSource("js", 'const a = "辅助";', rules, "skills/demo/y.mjs").length, 1);
   assert.equal(lintSource("jsx", "const a = <p>辅助</p>;", rules, "a.tsx").length, 1);
+});
+
+test("「领域」守卫：界面文案文件里只允许侧栏分组的文案，旧标记兼容文件放行，注释和技能不算", () => {
+  const renderer = "apps/desktop/src/renderer/skins/bear/some-panel.tsx";
+  assert.deepEqual(findAreaWord("<p>领域</p>", renderer), [
+    { line: 1, word: "领域", say: "知识点 / 问这门课（「领域」只指侧栏分组）" },
+  ]);
+  assert.equal(lintSource("jsx", "const a = <p>领域</p>;", RULES, renderer).length, 1);
+  assert.equal(findAreaWord('const x = "领域";', "apps/desktop/src/renderer/core/nav/strings.ts").length, 0);
+  assert.equal(findAreaWord("const x = <span>领域</span>;", "apps/desktop/src/renderer/skins/bear/sidebar-areas.tsx").length, 0);
+  assert.equal(findAreaWord('const LEGACY = "领域 · ";', "apps/desktop/src/renderer/core/board/domain.ts").length, 0);
+  assert.equal(lintSource("js", "// 领域只是注释\nconst ok = 1;", RULES, renderer).length, 0);
+  assert.equal(findAreaWord('const a = "领域小结";', "skills/domain/domain.mjs").length, 0);
 });
 
 test("normalizeRules：缺字段当空数组，坏条目丢掉", () => {

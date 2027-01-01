@@ -263,6 +263,8 @@ export interface ShellProps {
   /** The view models the 今天 window and the five tool windows draw. */
   panels: ShellPanels;
 
+  subjectLayers?: Readonly<Record<string, string>> | null;
+
   /**
    * The 总控 planbook (PLANBOOK-1111, batch 3b), or null on every other session.
    *

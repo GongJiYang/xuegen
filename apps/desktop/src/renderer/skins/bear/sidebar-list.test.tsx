@@ -8,7 +8,6 @@ import type { SidebarLayout } from "@shared/sidebar-layout.js";
 import { CANVAS_TYPES } from "@shared/canvas-types.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { Folder, FolderRow } from "../../core/nav/folders.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
@@ -71,10 +70,6 @@ function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem 
   };
 }
 
-function customApi(overrides: Partial<CustomFoldersApi> = {}): CustomFoldersApi {
-  return { folders: [], rename: vi.fn(), remove: vi.fn(), move: vi.fn(), ...overrides };
-}
-
 function createSubjectApi(overrides: Partial<CreateSubjectApi> = {}): CreateSubjectApi {
   return {
     create: vi.fn().mockResolvedValue(true),
@@ -102,7 +97,6 @@ function renderSidebar({
   onTrashCanvas = vi.fn(),
   onChangeCanvasType = vi.fn(),
   createSubject = createSubjectApi(),
-  api = customApi(),
   sidebarView = view(),
   tiles = [] as PanelTile[],
   subjectsReady = true,
@@ -124,7 +118,6 @@ function renderSidebar({
   onTrashCanvas?: (id: string) => void;
   onChangeCanvasType?: (id: string, type: string) => void;
   createSubject?: CreateSubjectApi;
-  api?: CustomFoldersApi;
   sidebarView?: SidebarView;
   tiles?: PanelTile[];
   subjectsReady?: boolean;
@@ -140,7 +133,6 @@ function renderSidebar({
       onOpenTool={vi.fn() as never}
       tiles={tiles}
       folders={folders}
-      customApi={api}
       createSubject={createSubject}
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
@@ -160,7 +152,7 @@ function renderSidebar({
 }
 
 describe("侧栏一个列表", () => {
-  it("只有一个「画布」标题和一个「＋」，两种新建各走各的路", async () => {
+  it("只有一个「画布」标题和一个「＋」，两种新建各走各的路，另有领域", async () => {
     const onCreateCanvas = vi.fn();
     const createSubject = createSubjectApi();
     renderSidebar({ onCreateCanvas, createSubject });
@@ -171,6 +163,7 @@ describe("侧栏一个列表", () => {
       const item = screen.getByRole("menuitem", { name: new RegExp(info.name) });
       expect(item.textContent).toContain(info.description);
     }
+    expect(screen.getByRole("menuitem", { name: new RegExp(navStrings.newArea) }).textContent).toContain(navStrings.newAreaDesc);
     await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(CANVAS_TYPES[0]!.name) }));
     expect(onCreateCanvas).toHaveBeenCalledWith("note");
     expect(screen.queryByPlaceholderText(navStrings.subjectPlaceholder)).toBeNull();
@@ -235,7 +228,7 @@ describe("侧栏一个列表", () => {
     expect(onPickSession).toHaveBeenCalledWith("b2");
   });
 
-  it("没有画布的科目、没连上科目的课程、自建文件夹、往日总控、其他都能点开", async () => {
+  it("没有画布的科目、没连上科目的课程、往日总控、其他都能点开", async () => {
     const onOpenSubject = vi.fn();
     const onPage = vi.fn();
     const onPickSession = vi.fn();
@@ -259,7 +252,6 @@ describe("侧栏一个列表", () => {
           dot: "today",
           rows: [row("ctm1", { lesson: "D5", title: "D5 集合" })],
         }),
-        folder({ key: "custom:f1", name: "考研", custom: true, rows: [row("m1", { title: "自建里的" })] }),
         folder({ key: "past-control", name: navStrings.pastControl, rows: [row("p1", { title: "往日一条" })] }),
         folder({ key: "other", name: navStrings.other, rows: [row("o1", { title: "其他一条" })] }),
       ],
@@ -273,9 +265,6 @@ describe("侧栏一个列表", () => {
     expect(openToday).toHaveBeenCalledTimes(1);
     expect(onPage).toHaveBeenCalledWith("session");
 
-    await userEvent.click(container.querySelector(".bear-side-folder[data-key='custom:f1'] .bear-side-folder-head")!);
-    await userEvent.click(screen.getByTitle("自建里的"));
-    expect(onPickSession).toHaveBeenCalledWith("m1");
     await userEvent.click(container.querySelector(".bear-side-folder[data-key='past-control'] .bear-side-folder-head")!);
     await userEvent.click(screen.getByTitle("往日一条"));
     expect(onPickSession).toHaveBeenCalledWith("p1");
@@ -284,7 +273,7 @@ describe("侧栏一个列表", () => {
     expect(onPickSession).toHaveBeenCalledWith("o1");
   });
 
-  it("没连上科目的课程只有对话时点行开最新一条，没对话不出 ⋯", async () => {
+  it("没连上科目的课程只有对话时点行开最新一条，没对话也有置顶和移到领域的 ⋯", async () => {
     const onPage = vi.fn();
     const onPickSession = vi.fn();
     renderSidebar({
@@ -298,7 +287,10 @@ describe("侧栏一个列表", () => {
     await userEvent.click(screen.getByTitle("只有对话 · 书籍学习"));
     expect(onPage).toHaveBeenCalledWith("session");
     expect(onPickSession).toHaveBeenCalledWith("latest");
-    expect(screen.queryByRole("button", { name: canvasStrings.moreActions("什么都没有") })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.moreActions("什么都没有") }));
+    expect(await screen.findByRole("menuitem", { name: navStrings.pin })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: navStrings.moveToArea })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: navStrings.previousChats(0) })).toBeNull();
   });
 
   it("选中的行在画布、科目资料页、旧对话、总控之间来回切，aria-current 每次最多一个", async () => {
@@ -486,7 +478,6 @@ describe("侧栏一个列表", () => {
         onOpenTool={vi.fn() as never}
         tiles={[]}
         folders={folds}
-        customApi={customApi()}
         createSubject={createSubjectApi()}
         onPickSession={onPickSession}
         canvases={cans}
