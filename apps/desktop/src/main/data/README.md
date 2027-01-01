@@ -19,6 +19,7 @@
 - `materials.ts`：`canvas.addMaterial` / `material.choices` / `material.open` —— 把资料收进库、拆目录并加进画布（同画布同文件或同网址复用节点；网址走主进程抓取）、列出学房可选资料，以及打开原文（主进程 `shell.openPath`）。
 - `material-open.ts`：`material.open` —— 只许打开库内 `raw/`、`clippings/` 下的相对路径，`realpath` 校验不逃出这两个目录，再交给系统默认程序。
 - `canvases.ts`：`canvas.list` / `canvas.read` / `canvas.create` / `canvas.patch` / `canvas.trash` / `canvas.trashList` / `canvas.restore` —— 转发到 `agent/canvas-store.ts`（`wiki/canvases/<id>.canvas` 的读写、补丁合并、回收站；日期取 `todayOverride()` 同一规则）。
+- `subject-actions.ts`：`subject.create` / `subject.rename` —— 新建与科目改名共用一条排队；改名把 `skills/cycle-plan/subjects.mjs rename` 的结果原样返回，备份目录用 `<XUEGEN_HOME>/backups/subjects/<时间>-<编号>/`，脚本成功后把这一科主画布（`pickSubjectHomeCanvas`）标题用 `canvas.patch` 带 `quiet` 改成新名、原画布拷进同一备份目录并补进 `manifest.json`；画布没有或坏了不算失败，结果里的 `canvas` 带原因。撤销走 `restore`（返回的 `before`）。
 - `sidebar.ts`：`sidebar.read` / `sidebar.update`（`seed`、`insert`、领域和置顶的各种操作、`replace`）—— 转发到 `agent/sidebar-store.ts`，读写 `wiki/canvases/sidebar.json`；系统错误用画布那套大白话。
 - `session-trash.ts`：`sessions.trash` / `sessions.trashList` / `sessions.restore` —— 会话回收站：会话文件移进 `<会话目录>/.trash/`，旁边写一份 `{ trashedAt, from }` 记录；可列出、可恢复（同名时加 `-restored`），`purgeTrash` 删 30 天前的（`main/index.ts` 启动时跑一次）。`listSessions` / `listOtherSessions` 不列回收站。
 
@@ -27,6 +28,7 @@
 - cycle.day / cycle.month / cycle.overview → skills/cycle-plan/cycle.mjs（day / month / overview，只读）
 - cycle.accept / cycle.preview → skills/cycle-plan/cycle.mjs（accept / preview，只读；输出经 `cycle-next.ts` 转协议类型）
 - subjects.list → skills/cycle-plan/subjects.mjs（list，只读）
+- subject.create / subject.rename → subject-actions.ts（新建与改名；改名调 `skills/cycle-plan/subjects.mjs rename` 并处理主画布与备份）
 - course.afterDone → skills/course/course-after.mjs done 勾课程页 `## 课后读` 的一行（走计划暂存事务机，课程页只读锁；jj 提交就是记录，不再写书页）
 - terms.list → skills/course/course-terms.mjs list（只读）
 - domain.subjects → skills/domain/domain.mjs subjects（只读）：各科目概念页数、词数、有无领域小结

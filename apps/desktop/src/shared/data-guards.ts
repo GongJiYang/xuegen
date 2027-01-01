@@ -13,6 +13,7 @@ import { isKeysRequest } from "./model-sources.js";
 import { isCanvasRequest } from "./canvas-guard.js";
 import { isMaterialRequest } from "./material.js";
 import { isCourseEndRequest } from "./course-end-guard.js";
+import { isSubjectRenameRequest } from "./subject-structure.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null; }
 
@@ -41,13 +42,8 @@ function isRouteRef(value: unknown): value is string {
 }
 
 function isRouteShape(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-  if (!isRouteCount(value.cycleWeeks, 52)) return false;
-  if (!isRouteCount(value.deepPerWeek, 20)) return false;
-  const recovery = value.recovery;
-  if (recovery === null) return true;
-  if (!isRecord(recovery)) return false;
-  return isRouteCount(recovery.every, 12) && isRouteCount(recovery.weeks, 8);
+  const recovery = isRecord(value) ? value.recovery : undefined;
+  return isRecord(value) && isRouteCount(value.cycleWeeks, 52) && isRouteCount(value.deepPerWeek, 20) && (recovery === null || (isRecord(recovery) && isRouteCount(recovery.every, 12) && isRouteCount(recovery.weeks, 8)));
 }
 
 function isRouteCount(value: unknown, max: number): boolean {
@@ -253,6 +249,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "subjects.list":
       return typeof value.date === "string" && isIsoDate(value.date);
     case "subject.create": return typeof value.title === "string" && value.title.trim().length > 0 && value.title.length <= 60;
+    case "subject.rename": return isSubjectRenameRequest(value);
     case "map.route":
     case "map.subjects":
       return typeof value.today === "string" && isIsoDate(value.today);

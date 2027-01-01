@@ -41,6 +41,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
   "routine.edit",
   "shelf.card",
   "subject.create",
+  "subject.rename",
   "shelf.cards",
   "shelf.digestSeen",
   "shelf.done",

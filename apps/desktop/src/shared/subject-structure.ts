@@ -52,3 +52,61 @@ export type SubjectCreateRequest = { kind: "subject.create"; title: string };
 export interface SubjectCreateResponseMap {
   "subject.create": { ok: true; id: string; title: string; created: boolean; jj?: string };
 }
+
+export interface SubjectRenameName {
+  title: string;
+  short: string | null;
+  shorts?: Record<string, string>;
+}
+
+export interface SubjectRenameCanvas {
+  id: string | null;
+  changed: boolean;
+  backup: string | null;
+  error?: string;
+}
+
+export interface SubjectRenameResult {
+  ok: true;
+  id: string;
+  changed: boolean;
+  before: SubjectRenameName;
+  after: SubjectRenameName;
+  files: string[];
+  backup: string | null;
+  jj: string;
+  canvas: SubjectRenameCanvas;
+}
+
+export type SubjectRenameRequest = {
+  kind: "subject.rename";
+  id: string;
+  title: string;
+  restore?: SubjectRenameName;
+};
+
+export interface SubjectRenameResponseMap {
+  "subject.rename": SubjectRenameResult;
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return Object.values(value).every((item) => typeof item === "string");
+}
+
+function isRenameName(value: unknown): value is SubjectRenameName {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (!Object.keys(record).every((key) => key === "title" || key === "short" || key === "shorts")) return false;
+  if (typeof record.title !== "string" || record.title.trim().length === 0 || record.title.length > 60) return false;
+  if (!(record.short === null || typeof record.short === "string")) return false;
+  if (record.shorts !== undefined && !isStringRecord(record.shorts)) return false;
+  return true;
+}
+
+export function isSubjectRenameRequest(value: Record<string, unknown>): boolean {
+  if (typeof value.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(value.id)) return false;
+  if (typeof value.title !== "string" || value.title.trim().length === 0 || value.title.length > 60) return false;
+  if (value.restore === undefined) return true;
+  return isRenameName(value.restore);
+}

@@ -36,6 +36,7 @@ import { keysRunHosted } from "../keys/keys-run.js";
 import { canvasesRun } from "./canvases.js";
 import { sidebarRun } from "./sidebar.js";
 import { materialsRun } from "./materials.js";
+import { subjectCreateRun, subjectRenameRun } from "./subject-actions.js";
 
 /**
  * A first full Anki sync writes hundreds of notes one round-trip at a time, so it
@@ -119,6 +120,7 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
   if ("failure" in vault) return vault.failure;
 
   const today = todayOverride();
+  if (request.kind === "subject.create") return subjectCreateRun(vault.vault, request.title, today);
   const call = scriptCallFor(request, vault.vault, today);
   if (call !== null) return runScript(call.script, call.args);
 
@@ -199,6 +201,8 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
     case "course.feedback": return courseFeedbackRun(vault.vault, own);
     case "prefs.remove":
       return prefsRemoveRun(vault.vault, own.subject, own.text);
+    case "subject.rename":
+      return subjectRenameRun(vault.vault, own);
     case "wiki.read":
       return readWikiPage(vault.vault, own.path);
     default:
