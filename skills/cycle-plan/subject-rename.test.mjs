@@ -587,7 +587,7 @@ test("随机生成 200 组名字，改名再撤销逐字节一样", async () => 
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       return seed;
     };
-    const alphabet = ["甲", "乙", "丙", "丁", "A", "b", " ", "$&", "\\", ".*", "(", ")", "理论", "123"];
+    const alphabet = ["甲", "乙", "丙", "丁", "A", "b", " ", "$&", "\\", ".*", "(", ")", ", ", "理论", "123"];
     let currentTitle = "C 与系统编程";
     for (let round = 0; round < 200; round += 1) {
       const parts = [];

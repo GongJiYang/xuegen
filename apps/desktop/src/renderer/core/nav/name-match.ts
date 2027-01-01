@@ -139,7 +139,7 @@ export function subjectForCourse(
     const short = (domain.short ?? "").trim();
     return (
       title !== "" &&
-      (text === title || text.startsWith(title) || (short !== "" && (text === short || text.startsWith(short))))
+      (text === title || text.startsWith(title) || text === short)
     );
   });
   if (current.length > 0) {
@@ -150,7 +150,7 @@ export function subjectForCourse(
       const hits = (domain.former ?? []).map((old, index) => ({ old: old.trim(), index })).filter((item) => item.old !== "");
       let best: number | null = null;
       for (const item of hits) {
-        if (text !== item.old && !text.startsWith(item.old)) continue;
+        if (text !== item.old) continue;
         const distance = (domain.former?.length ?? 0) - 1 - item.index;
         if (best === null || distance < best) best = distance;
       }

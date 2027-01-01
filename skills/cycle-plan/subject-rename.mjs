@@ -857,7 +857,7 @@ export async function renameSubject(vaultArg, options) {
     if (restore.former !== undefined) subjectAfter = applyFormerRestore(subjectAfter, restore.former);
   } else {
     const state = readFormerState(subjectText);
-    const namesToAdd = [...new Set([...allOldShorts, oldTitle])].filter(Boolean);
+    const namesToAdd = [...new Set([...allOldShorts, oldTitle])].filter((name) => name && !name.includes(","));
     const currentNames = new Set([title, ...allAfterShorts].filter(Boolean));
     const kept = state.list.filter((name) => !currentNames.has(name) && !namesToAdd.includes(name));
     const pushed = namesToAdd.filter((name) => !currentNames.has(name) && !kept.includes(name));
