@@ -5372,8 +5372,11 @@
 [data-skin="bear"] .bear-read .bear-section-count { margin-left:var(--sp-2); }
 
 /* 科目文件夹（总控改版 4/7）：科目分组、自建文件夹、拖放、更多。 */
-[data-skin="bear"] .bear-side-folder-input { display:block; box-sizing:border-box; width:100%; margin:6px 0; }
-[data-skin="bear"] .bear-side-folder-error { margin:0 0 6px; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--danger); }
+[data-skin="bear"] .bear-side-name-input { box-sizing:border-box; flex:1; min-width:0; height:24px; margin:0 0 0 -7px; padding:0 6px; border:1px solid var(--accent-9); border-radius:5px; background:var(--side-row-on); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1br); font-weight:inherit; }
+[data-skin="bear"] .bear-side-name-input:focus { outline:none; }
+[data-skin="bear"] .bear-side-name-input:focus-visible { outline:none; }
+[data-skin="bear"] .bear-side-name-input::placeholder { color:var(--faint); }
+[data-skin="bear"] .bear-side-folder-error { margin:0 0 6px 42px; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--danger); }
 [data-skin="bear"] .bear-start { display:flex; flex-direction:column; gap:var(--sp-2); }
 [data-skin="bear"] .bear-today-card .bear-start + .bear-cp-block { margin-top:var(--sp-4); padding-top:var(--sp-4); border-top:1px solid var(--gray-6); }
 [data-skin="bear"] .bear-start-title { margin:0; font-size:var(--fs-4); line-height:var(--lh-4); font-weight:600; color:var(--ink); }
@@ -5450,7 +5453,12 @@
 [data-skin="bear"] .bear-side-row:focus-within .bear-side-row-more,
 [data-skin="bear"] .bear-side-row[data-menu-open="true"] .bear-side-row-more { opacity:1; }
 [data-skin="bear"] .bear-side-row-more:hover { background:var(--gray-4); color:var(--ink); }
-[data-skin="bear"] .bear-side-row-input { flex:1; min-width:0; margin:0; }
+[data-skin="bear"] .bear-side-row[data-renaming="true"],
+[data-skin="bear"] .bear-side-row[data-renaming="true"]:hover,
+[data-skin="bear"] .bear-side-row[data-renaming="true"].is-on,
+[data-skin="bear"] .bear-side-row[data-renaming="true"].is-on:hover { background:transparent; box-shadow:none; }
+[data-skin="bear"] .bear-side-row[data-renaming="true"] .bear-side-row-ago,
+[data-skin="bear"] .bear-side-row[data-renaming="true"] .bear-side-row-broken { opacity:1; }
 [data-skin="bear"] .bear-side-chat-menu { max-height:360px; overflow-y:auto; }
 [data-skin="bear"] .bear-side-chat-item { align-items:center; gap:6px; }
 [data-skin="bear"] .bear-side-search-chats { display:flex; flex-direction:column; margin-left:34px; }

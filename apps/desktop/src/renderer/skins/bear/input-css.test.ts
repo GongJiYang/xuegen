@@ -27,7 +27,6 @@ const MIGRATED = [
   "bear-keys-input",
   "bear-cc-input",
   "bear-cp-input",
-  "bear-side-folder-input",
   "bear-card-input",
   "bear-sp-askinput",
   "bear-model-select",

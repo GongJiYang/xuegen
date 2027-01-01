@@ -213,7 +213,7 @@ describe("侧栏画布列表", () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it("行高 34，图标底块 26×26 圆角 7，改名输入框不带图标", async () => {
+  it("行高 34，图标底块 26×26 圆角 7，改名时图标还在", async () => {
     const css = readBearCss();
     const decl = (selector: string, property: string): string | null => {
       const start = css.indexOf(`${selector} {`);
@@ -225,12 +225,11 @@ describe("侧栏画布列表", () => {
     expect(decl('[data-skin="bear"] .bear-side-row-icon', "width")).toBe("26px");
     expect(decl('[data-skin="bear"] .bear-side-row-icon', "height")).toBe("26px");
     expect(decl('[data-skin="bear"] .bear-side-row-icon', "border-radius")).toBe("7px");
-    expect(decl('[data-skin="bear"] .bear-side-row-input', "margin")).toBe("0");
     renderSidebar({ canvases: [item("a", { title: "旧名字", type: "book" })] });
     await openRowMenu("旧名字");
     await userEvent.click(screen.getByRole("menuitem", { name: canvasStrings.rename }));
     const input = await screen.findByDisplayValue("旧名字");
-    expect(input.closest(".bear-side-row")?.querySelector(".bear-side-row-icon")).toBeNull();
+    expect(input.closest(".bear-side-row")?.querySelector(".bear-side-row-icon")).not.toBeNull();
   });
 
   it("IconCanvas uses a 24 viewBox and 1.6 stroke", () => {

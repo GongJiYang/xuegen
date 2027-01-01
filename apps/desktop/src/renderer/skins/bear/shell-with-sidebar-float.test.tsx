@@ -191,7 +191,7 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     await expand(container);
     await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.create}"]`)!);
     await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(CANVAS_TYPES[1]!.name) }));
-    const input = container.querySelector<HTMLInputElement>(".bear-side-folder-input");
+    const input = container.querySelector<HTMLInputElement>(".bear-side-name-input");
     expect(input).not.toBeNull();
     await userEvent.type(input!, "操作系统{Enter}");
     await waitFor(() => {
@@ -264,11 +264,11 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     await expand(container);
     await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.create}"]`)!);
     await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(CANVAS_TYPES[1]!.name) }));
-    const input = container.querySelector<HTMLInputElement>(".bear-side-folder-input");
+    const input = container.querySelector<HTMLInputElement>(".bear-side-name-input");
     expect(input).not.toBeNull();
     await userEvent.type(input!, "新科");
     await userEvent.keyboard("{Escape}");
-    expect(container.querySelector(".bear-side-folder-input")).toBeNull();
+    expect(container.querySelector(".bear-side-name-input")).toBeNull();
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
     await userEvent.keyboard("{Escape}");
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
@@ -280,10 +280,10 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     const folder = container.querySelector<HTMLElement>('.bear-side-folder[data-key="custom:f1"]')!;
     await userEvent.click(folder.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.rename}"]`)!);
     await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.rename }));
-    const input = folder.querySelector<HTMLInputElement>(".bear-side-folder-input");
+    const input = folder.querySelector<HTMLInputElement>(".bear-side-name-input");
     expect(input?.value).toBe("考研");
     await userEvent.keyboard("{Escape}");
-    expect(folder.querySelector(".bear-side-folder-input")).toBeNull();
+    expect(folder.querySelector(".bear-side-name-input")).toBeNull();
     expect(folder.querySelector<HTMLButtonElement>('[title="考研"]')).not.toBeNull();
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
     await userEvent.keyboard("{Escape}");
@@ -298,10 +298,10 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
       canvas.querySelector<HTMLButtonElement>(`[aria-label="${canvasStrings.moreActions("画布一")}"]`)!,
     );
     await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.rename }));
-    const input = canvas.querySelector<HTMLInputElement>(".bear-side-row-input");
+    const input = canvas.querySelector<HTMLInputElement>(".bear-side-name-input");
     expect(input?.value).toBe("画布一");
     await userEvent.keyboard("{Escape}");
-    expect(canvas.querySelector(".bear-side-row-input")).toBeNull();
+    expect(canvas.querySelector(".bear-side-name-input")).toBeNull();
     expect(canvas.querySelector<HTMLButtonElement>('[title="画布一 · 画布笔记"]')).not.toBeNull();
     expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
     await userEvent.keyboard("{Escape}");

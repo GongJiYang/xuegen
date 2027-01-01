@@ -2,6 +2,8 @@ import { useState, type ReactElement } from "react";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { boardStrings } from "../../core/board/strings.js";
+import { IconBookOpen } from "./side-icons.js";
+import { SidebarNameInput } from "./sidebar-name-input.js";
 
 export function SidebarSubjectInput({
   createSubject,
@@ -28,37 +30,33 @@ export function SidebarSubjectInput({
   const reason = failed ? (createSubject?.error ?? boardStrings.startSubject.unknown) : null;
   return (
     <div className="bear-side-subject-input">
-      <input
-        className="bear-input bear-input--sm bear-side-folder-input"
-        placeholder={navStrings.subjectPlaceholder}
-        aria-label={navStrings.subjectPlaceholder}
-        value={draft}
-        autoFocus
-        readOnly={createSubject?.busy ?? false}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setFailed(false);
-          createSubject?.clearError();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
+      <div className="bear-side-row bear-side-subject-row" data-type="book">
+        <span className="bear-side-row-icon" aria-hidden="true">
+          <IconBookOpen size={16} />
+        </span>
+        <SidebarNameInput
+          value={draft}
+          label={navStrings.subjectPlaceholder}
+          placeholder={navStrings.subjectPlaceholder}
+          readOnly={createSubject?.busy ?? false}
+          blurMode="cancel-empty"
+          onChange={(value) => {
+            setDraft(value);
+            setFailed(false);
+            createSubject?.clearError();
+          }}
+          onCommit={() => {
+            if (draft.trim() === "" || createSubject === null || createSubject.busy) return false;
             void submit();
-          }
-          if (event.key === "Escape") {
+            return false;
+          }}
+          onCancel={() => {
             setFailed(false);
             createSubject?.clearError();
             onDone();
-          }
-        }}
-        onBlur={() => {
-          if (draft.trim() === "") {
-            setFailed(false);
-            createSubject?.clearError();
-            onDone();
-          }
-        }}
-      />
+          }}
+        />
+      </div>
       {reason !== null && (
         <p className="bear-side-folder-error" role="alert">
           {boardStrings.startSubject.failed(reason)}

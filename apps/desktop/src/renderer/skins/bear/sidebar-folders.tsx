@@ -12,6 +12,7 @@ import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconChevron } from "./side-icons.js";
+import { SidebarNameInput } from "./sidebar-name-input.js";
 import { SessionRowButton, SESSION_MIME } from "./sidebar-session-row.js";
 
 function whenLabel(today: FolderToday): string {
@@ -69,35 +70,33 @@ export function FolderView(props: {
       }}
       onDrop={onDrop}
     >
-      {renaming ? (
-        <input
-          className="bear-input bear-input--sm bear-side-folder-input"
-          value={draft}
-          autoFocus
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") saveRename();
-            if (event.key === "Escape") setRenaming(false);
-          }}
-          onBlur={() => setRenaming(false)}
-        />
-      ) : (
-        <div className="bear-side-folder-headrow">
-          <button
-            type="button"
-            className="bear-side-caret-btn"
-            aria-label="展开 / 收起"
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
+      <div className="bear-side-folder-headrow">
+        <button
+          type="button"
+          className="bear-side-caret-btn"
+          aria-label="展开 / 收起"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span
+            className="bear-side-glyph bear-side-caret"
+            data-open={open ? "true" : undefined}
+            aria-hidden="true"
           >
-            <span
-              className="bear-side-glyph bear-side-caret"
-              data-open={open ? "true" : undefined}
-              aria-hidden="true"
-            >
-              <IconChevron size={14} />
-            </span>
-          </button>
+            <IconChevron size={14} />
+          </span>
+        </button>
+        {renaming ? (
+          <div className="bear-side-item bear-side-folder-head">
+            <SidebarNameInput
+              value={draft}
+              label={navStrings.nameLabel}
+              onChange={setDraft}
+              onCommit={saveRename}
+              onCancel={() => setRenaming(false)}
+            />
+          </div>
+        ) : (
           <button
             type="button"
             className="bear-side-item bear-side-folder-head"
@@ -113,42 +112,42 @@ export function FolderView(props: {
               folder.dot === "today" && <span className="bear-side-dot" aria-label="今天有课" />
             )}
           </button>
-          {folder.custom && id !== null && (
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="bear-side-folder-more"
-                  aria-label={navStrings.rename}
+        )}
+        {folder.custom && id !== null && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="bear-side-folder-more"
+                aria-label={navStrings.rename}
+              >
+                ⋯
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuContent transition={{ duration: 0 }} exitTransition={{ duration: 0 }} className="bear-menu bear-side-row-menu" align="end" sideOffset={4}>
+                <DropdownMenuItem
+                  className="bear-menu-item bear-menu-item--sm"
+                  onSelect={() => {
+                    setDraft(folder.name);
+                    setRenaming(true);
+                  }}
                 >
-                  ⋯
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuContent transition={{ duration: 0 }} exitTransition={{ duration: 0 }} className="bear-menu bear-side-row-menu" align="end" sideOffset={4}>
-                  <DropdownMenuItem
-                    className="bear-menu-item bear-menu-item--sm"
-                    onSelect={() => {
-                      setDraft(folder.name);
-                      setRenaming(true);
-                    }}
-                  >
-                    {navStrings.rename}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="bear-menu-item bear-menu-item--sm"
-                    onSelect={() => {
-                      if (window.confirm(navStrings.removeConfirm(folder.name))) customApi.remove(id);
-                    }}
-                  >
-                    {navStrings.removeFolder}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenuPortal>
-            </DropdownMenu>
-          )}
-        </div>
-      )}
+                  {navStrings.rename}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="bear-menu-item bear-menu-item--sm"
+                  onSelect={() => {
+                    if (window.confirm(navStrings.removeConfirm(folder.name))) customApi.remove(id);
+                  }}
+                >
+                  {navStrings.removeFolder}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuPortal>
+          </DropdownMenu>
+        )}
+      </div>
       {open && (
         <div className="bear-side-folder-kids">
           {(folder.todayRows ?? (folder.today === null ? [] : [folder.today])).map((today, index) => (

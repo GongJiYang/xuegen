@@ -8,6 +8,7 @@ import { canvasStrings, canvasTypeName } from "../../core/canvas/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconBookOpen, IconCanvas } from "./side-icons.js";
 import { SidebarListMenu } from "./sidebar-list-menu.js";
+import { SidebarNameInput } from "./sidebar-name-input.js";
 
 export interface EntryActions {
   onOpen(entry: SidebarEntry): void;
@@ -62,53 +63,49 @@ export function SidebarListRow({
 }): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false);
   const displayName = entryDisplayName(entry);
-  if (renaming) {
-    return (
-      <div
-        className={"bear-side-row is-renaming" + (selected ? " is-on" : "")}
-        data-key={entry.key}
-        data-type={entry.type}
-      >
-        <input
-          className="bear-input bear-input--sm bear-side-row-input"
-          value={draft}
-          autoFocus
-          onChange={(event) => onDraftChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              onCommitRename();
-              return;
-            }
-            if (event.key === "Escape") {
-              event.preventDefault();
-              onCancelRename();
-            }
-          }}
-          onBlur={onCommitRename}
-        />
-      </div>
-    );
-  }
+  const icon = (
+    <span className="bear-side-row-icon" aria-hidden="true">
+      {entry.type === "book" ? <IconBookOpen size={16} /> : <IconCanvas size={16} />}
+    </span>
+  );
+  const name = renaming ? (
+    <SidebarNameInput
+      value={draft}
+      label={navStrings.nameLabel}
+      placeholder={canvasStrings.titlePlaceholder}
+      onChange={onDraftChange}
+      onCommit={onCommitRename}
+      onCancel={onCancelRename}
+    />
+  ) : (
+    <span className="bear-side-row-name">{displayName}</span>
+  );
   return (
     <div
       className={"bear-side-row" + (selected ? " is-on" : "")}
       data-key={entry.key}
       data-type={entry.type}
       data-menu-open={menuOpen ? "true" : undefined}
+      data-renaming={renaming ? "true" : undefined}
+      aria-current={renaming && selected ? "page" : undefined}
     >
-      <button
-        type="button"
-        className="bear-side-row-main"
-        title={entryTitle(entry, folder)}
-        aria-current={selected ? "page" : undefined}
-        onClick={() => actions.onOpen(entry)}
-      >
-        <span className="bear-side-row-icon" aria-hidden="true">
-          {entry.type === "book" ? <IconBookOpen size={16} /> : <IconCanvas size={16} />}
-        </span>
-        <span className="bear-side-row-name">{displayName}</span>
-      </button>
+      {renaming ? (
+        <div className="bear-side-row-main">
+          {icon}
+          {name}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="bear-side-row-main"
+          title={entryTitle(entry, folder)}
+          aria-current={selected ? "page" : undefined}
+          onClick={() => actions.onOpen(entry)}
+        >
+          {icon}
+          {name}
+        </button>
+      )}
       <span className="bear-side-row-tail">
         {entry.waiting !== null && (
           <button
@@ -128,19 +125,21 @@ export function SidebarListRow({
           ) : (
             <span className="bear-side-row-ago">{agoLabel(entry.usedAt, now)}</span>
           )}
-          <SidebarListMenu
-            entry={entry}
-            onOpenChange={setMenuOpen}
-            onOpenChat={actions.onOpenChat}
-            onOpenSubjectPage={actions.onOpenSubjectPage}
-            onRename={onStartRename}
-            onSwitchType={(type) => {
-              if (entry.canvasId !== null) actions.onChangeType(entry.canvasId, type);
-            }}
-            onTrash={() => {
-              if (entry.canvasId !== null) actions.onTrash(entry.canvasId);
-            }}
-          />
+          {!renaming && (
+            <SidebarListMenu
+              entry={entry}
+              onOpenChange={setMenuOpen}
+              onOpenChat={actions.onOpenChat}
+              onOpenSubjectPage={actions.onOpenSubjectPage}
+              onRename={onStartRename}
+              onSwitchType={(type) => {
+                if (entry.canvasId !== null) actions.onChangeType(entry.canvasId, type);
+              }}
+              onTrash={() => {
+                if (entry.canvasId !== null) actions.onTrash(entry.canvasId);
+              }}
+            />
+          )}
         </span>
       </span>
     </div>
