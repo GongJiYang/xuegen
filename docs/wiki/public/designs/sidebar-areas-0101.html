@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>侧栏按领域分组</title><style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-4:#e8e8e7;--hov:#e0e0dd;--gray-6:#e6e6e4;--rule:#d9d9d6;--soft:#5c5c58;--ink:#1f2124;--card:#fff;--shell:#ebebe8;--on:#fff;--accent-3:#dcedfb;--accent-9:#1aa3ff;--accent-11:#0a5c93;--danger:#b3261e;--sh:0 8px 24px rgb(0 0 0/.14);--sh1:0 1px 2px rgb(0 0 0/.12)}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-4:#2a2a29;--hov:#262625;--gray-6:#2e2e2c;--rule:#3e3e3b;--soft:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--shell:#131314;--on:#30302e;--accent-3:#12344d;--accent-11:#6cc3ff;--danger:#f2766e;--sh:0 8px 24px rgb(0 0 0/.5)}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1240px;padding:24px 20px 64px;background:var(--gray-1);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:40px 0 8px}h3{font-size:14px;margin:16px 0 4px}p{margin:0 0 12px;max-width:60em}li{margin-bottom:4px;max-width:60em}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--gray-6)}th{font-weight:600}.scroll{overflow-x:auto}.soft{color:var(--soft)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 24px;margin:12px 0}.ctl div{display:flex;align-items:center;gap:4px}.ctl span{color:var(--soft);font-size:13px;margin-right:4px}
+.ctl button,.b{height:28px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);font-size:13px}.ctl button[aria-pressed=true]{background:var(--ink);color:var(--gray-1);border-color:var(--ink)}
+.app{display:flex;height:690px;border-radius:16px;background:var(--shell);padding:8px;gap:8px;position:relative;overflow:hidden}
+.main{flex:1;min-width:0;border-radius:12px;background:var(--card);padding:16px 20px;display:flex;flex-direction:column;background-image:radial-gradient(var(--rule) 1px,transparent 1px);background-size:20px 20px}
+.top{display:flex;align-items:center;gap:8px}.top b{flex:1;font-size:16px}.bar{display:flex;gap:12px;padding:4px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--card);font-size:13px}
+.mid{margin:auto;text-align:center;background:var(--card);padding:16px 24px;border-radius:12px}.mid b{font-size:18px;display:block;margin-bottom:4px}.mid .b{margin:12px 4px 0}
+.ask{align-self:center;padding:8px 24px;border:1px solid var(--rule);border-radius:16px;background:var(--card);color:var(--soft)}
+.rail{flex:none;width:52px;display:flex;flex-direction:column;gap:4px;align-items:center;padding-top:8px}.rail button{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;position:relative}.rail button:hover{background:var(--hov)}.rail .sp{flex:1}
+.rail i{position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}
+.side{flex:none;width:248px;display:flex;flex-direction:column;min-height:0;font-size:13px;line-height:20px;padding:8px 4px 0}
+.side .find{height:30px;width:100%;border:1px solid var(--rule);border-radius:8px;background:var(--card);padding:0 10px;font:inherit;color:var(--ink);margin-bottom:8px}
+.nav{display:flex;gap:10px;align-items:center;width:100%;height:32px;padding:0 8px;border-radius:8px}.nav:hover{background:var(--hov)}.nav em{margin-left:auto;font-style:normal;color:var(--soft);font-size:12px}
+.hd{display:flex;align-items:center;padding:8px 4px 4px 8px;color:var(--soft);font-size:12px}.hd span{flex:1}.plus{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--ink)}.plus:hover{background:var(--hov)}
+.bots{margin:4px 0;padding:8px;border:1px dashed var(--soft);border-radius:8px;color:var(--soft);font-size:12px}
+.list{scrollbar-width:none;flex:1;overflow:auto;min-height:0;padding:1px 1px 8px}
+.row{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 4px 0 8px;border-radius:8px;position:relative;cursor:pointer;user-select:none}.row:hover{background:var(--hov)}.row.on{background:var(--on);box-shadow:var(--sh1)}.row.drop{outline:2px solid var(--accent-9);outline-offset:-2px}
+.row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .w{font-size:12px;color:var(--soft);flex:none;padding-right:4px}.row .m{display:none;width:24px;height:24px;border-radius:6px;text-align:center;flex:none}.row .m:hover{background:var(--gray-4)}.row:hover .m,.row:focus-within .m,.row.open .m{display:block}.row:hover .w,.row:focus-within .w,.row.open .w{display:none}
+.row .ic{flex:none;width:18px;height:24px;display:grid;place-items:center;color:var(--soft)}.row.tb .ic{color:var(--accent-11)}.row.tf .n{font-weight:600}.row .dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}
+.row .chev{transition:transform .12s}.row .chev.o{transform:rotate(90deg)}
+.kids{margin-left:16px;padding-left:4px;border-left:1px solid var(--rule)}
+.s-b .row:not(.tf){height:50px;border-radius:0;border-bottom:1px solid var(--rule)}.s-b .row.on{border-radius:8px}.s-b .row .n small{display:block;font-size:12px;line-height:16px;color:var(--soft);font-weight:400}.s-b .row:not(.tf) .w{display:none}
+.s-c .row{height:34px}.s-c .row .ic{width:26px;height:26px;border-radius:7px;background:var(--gray-4);border:1px solid var(--rule);color:var(--ink)}.s-c .row.tb .ic{background:var(--accent-3);border-color:transparent;color:var(--accent-11)}.s-c .row.tf .ic{background:none;border-color:transparent}
+.row input{flex:1;min-width:0;height:24px;font:inherit;border:1px solid var(--accent-9);border-radius:6px;padding:0 6px;background:var(--card);color:var(--ink)}
+.tile{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:600;border:1px solid var(--rule);background:var(--gray-4)}.tile.tb{background:var(--accent-3);border-color:transparent;color:var(--accent-11)}.tile.on{outline:2px solid var(--ink)}
+.menu{position:fixed;z-index:50;min-width:190px;padding:4px;border:1px solid var(--rule);border-radius:10px;background:var(--card);box-shadow:var(--sh);font-size:13px;line-height:20px}.menu button{display:flex;gap:8px;align-items:center;width:100%;padding:5px 10px;border-radius:6px}.menu button:focus,.menu button:hover{background:var(--gray-4);outline:none}.menu hr{border:0;border-top:1px solid var(--gray-6);margin:4px 0}.menu .del{color:var(--danger)}.menu small{color:var(--soft);font-size:12px;line-height:16px;display:block}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--gray-1);padding:8px 16px;border-radius:8px;font-size:13px;z-index:9}.toast button{text-decoration:underline;margin-left:12px}
+.cmp{display:flex;flex-wrap:wrap;gap:24px}.cmp figure{margin:0;width:264px}.cmp figcaption{margin-bottom:8px;min-height:88px}.cmp .box{background:var(--shell);border-radius:12px;padding:8px;height:600px;display:flex}.cmp .side{width:248px;padding:0}
+.tag{color:var(--accent-11);font-weight:600}
+
+.ar{margin-top:10px}.ah{display:flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 8px;border-radius:8px;font-weight:600;cursor:pointer;user-select:none}.ah:hover{background:var(--hov)}.ah.on{background:var(--on);box-shadow:var(--sh1)}.ah .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ah .ct{font-weight:400;font-size:12px;color:var(--soft);padding-right:4px}.ah .ac{display:none;gap:2px}.ah:hover .ac,.ah:focus-within .ac,.ah.open .ac{display:flex}.ah:hover .ct,.ah:focus-within .ct,.ah.open .ct{display:none}.ah .ac button{width:24px;height:24px;border-radius:6px;display:grid;place-items:center}.ah .ac button:hover{background:var(--gray-4)}.ah.q{font-weight:400;color:var(--soft);font-size:12px}
+.it{margin-left:10px}.row{height:34px}.row .ic{width:26px;height:26px;border-radius:7px;background:var(--gray-4);border:1px solid var(--rule);color:var(--ink)}.row.tb .ic{background:var(--accent-3);border-color:transparent;color:var(--accent-11)}
+.row .chip{flex:none;font-size:12px;line-height:18px;padding:0 6px;border-radius:5px;background:var(--gray-4);color:var(--soft);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ask2{flex:none;font-size:12px;line-height:18px;padding:0 6px;border-radius:5px;background:#fbe3d6;color:#8a3a0c}:root[data-dark] .ask2{background:#4a2413;color:#ffc2a1}
+.tm-h .row .w{visibility:hidden}.tm-h .row:hover .w{display:inline;visibility:visible}.tm-h .row:hover .m{display:block}
+.row.up::before,.row.dn::after,.ah.up::before{content:"";position:absolute;left:6px;right:6px;height:2px;background:var(--accent-9);border-radius:2px}.row.up::before,.ah.up::before{top:-1px}.row.dn::after{bottom:-1px}.ah{position:relative}.ah.into{outline:2px solid var(--accent-9);outline-offset:-2px}
+.hint{margin:8px 4px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);font-size:12px;line-height:18px}.hint button{color:var(--accent-11);font-weight:600;margin-right:12px}
+.ah .dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}
+.nin{flex:1;min-width:0;height:24px;font:inherit;border:1px solid var(--accent-9)!important;border-radius:5px;padding:0 5px;margin-left:-6px;background:var(--on);color:var(--ink);outline:none!important}
+.tile{font-size:12px}.fly{position:absolute;left:64px;width:248px;background:var(--shell);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--sh);padding:8px;z-index:8;font-size:13px}.fly b{display:block;padding:2px 8px 6px}
+.two{display:flex;flex-wrap:wrap;gap:24px}.two figure{margin:0;width:330px}.two .box{background:var(--shell);border-radius:12px;padding:8px;font-size:13px;line-height:20px}.two figcaption{margin-bottom:8px;min-height:48px}
+</style></head><body>
+<button class="b" id="dk" style="float:right">深色</button>
+<h1>侧栏按领域分组，点开不跳位置</h1>
+<p>用户 1-1 试用后说：整体样子可以，交互不喜欢，点一下时间就变「刚刚」、还排到最上面；想要像 Orca 那样，工作区换成领域。这份稿只改交互，图标、行高、窄图标栏照 <a href="one-list-1231.html">上一份</a>。</p>
+<h2>已定（用户 1-1 批准）</h2>
+<ol><li>领域就是原来说的文件夹，只有一层。科目和画布都能放进去。</li><li>顺序由用户拖，点开、学习都不改顺序。置顶自己钉。</li><li>时间一直淡淡地显示，只记真的学过或改过。</li><li>第一次先不分，给一个照知识地图分的建议，点头才动。</li><li>「领域」只指侧栏的分组，总控里原来那几处改叫「知识点」，只改字。</li></ol>
+
+<h2>一、点一下以后：现在和新的</h2>
+<p>两边点同样的一项看看。</p>
+<div class="two"><figure><figcaption><b>现在</b><br><span class="soft">时间变「刚刚」，跳到最上面</span></figcaption><div class="box" id="old"></div></figure><figure><figcaption><b>新的</b><br><span class="soft">只有选中变，位置和时间都不动</span></figcaption><div class="box" id="neu"></div></figure></div>
+<h3>为什么会变「刚刚」</h3>
+<ul><li>没建过画布的科目，第一次点开会新建一张，时间就记成那一刻。你试的时候点开的几科就是这样。</li><li>打开时补记卡片高度，点一张卡把它抬到最上层，也会改时间。</li><li>改成：这些都不算「改过」。打开画布不再写文件，高度等到下次真的改动时一起存；第一次建画布，时间写上次学这科的时间，没学过就空着。</li></ul>
+
+<h2>二、点着走</h2>
+<p>可以试：拖一项换位置或拖进别的领域；拖领域换顺序；停在领域名上，点 ⌄ 收起、点 ＋ 在里面新建、点 ⋯ 改名或删掉；右键或「⋯」置顶、移到别的领域；键盘上下走，Option 加上下换位置，F2 改名。</p>
+<div class="ctl" id="ctl"></div>
+<div class="app" id="app"></div>
+
+<h2>三、每件事怎么定</h2>
+<div class="scroll"><table><tr><th style="width:9em">事情</th><th>做法</th></tr>
+<tr><td>时间</td><td>写上次真的学过或改过：写卡、讲课、提问、答题、连线、挪卡片、放资料才算。打开、选中、改名、换用法、拖顺序都不算。甲：一直显示，淡色（已定）；乙：停上去才显示，没选，留着对照。</td></tr>
+<tr><td>新建领域</td><td>「画布」标题右边的 ＋ 里选「领域」，行内起名，回车。</td></tr>
+<tr><td>新建画布</td><td>点领域上的 ＋，就建在这个领域最上面。点顶上的 ＋，建在「未归类」最上面。</td></tr>
+<tr><td>未归类</td><td>没放进领域的都在最下面这一组。它不能改名、不能删，空了就不显示。</td></tr>
+<tr><td>删掉领域</td><td>只拆掉这一组，里面的按原来的顺序移到「未归类」，可以撤销。画布和学习记录都不动。</td></tr>
+<tr><td>置顶</td><td>钉住的只出现在最上面，旁边写着它属于哪个领域；取消置顶就回到原来的位置。</td></tr>
+<tr><td>再套一层</td><td>不套，只有一层，和 Orca 一样（已定）。多套一层就要多点一次才看得到里面，窄栏里也不好显示。上一份稿定的是最多三层，这里改掉。</td></tr>
+<tr><td>今天有课、待答</td><td>收起的领域上照样有蓝点和「待答」，点「待答」直接进那条对话。正在看的那一项在收起的领域里时，领域名那一行显示成选中。</td></tr>
+<tr><td>收起成窄栏</td><td>不再一项一个字。置顶的写前两个字，下面一个领域一块，也写前两个字（未归类写「…」）；点领域块弹出里面的列表，名字写全。两个「编」就分得清了。</td></tr>
+<tr><td>以前自己建的文件夹</td><td>变成同名的领域，里面的对话照样在。</td></tr>
+<tr><td>存在哪</td><td>领域、顺序、置顶写在库里一个小文件里，换电脑跟着走；画布文件不动。收起展开只记在本机。</td></tr></table></div>
+
+<h2>四、第一次打开时怎么分</h2>
+<p>不自动分。所有项先都在「未归类」，顺序和你现在看到的一样，以后就固定住。最上面出一行提示：知识地图里已经给科目分过层，可以照着建领域。点「看看怎么分」先给你看，点「就这样分」才动，能撤销；点「不用」就不再出现。画布笔记没有分层，留在「未归类」。</p>
+<p>上面把「看哪种」切到「第一次打开」可以试。</p>
+
+<h2>五、「领域」这个词</h2>
+<p>现在界面上「领域」有另一个意思：总控底下那一行、「全部概念页 → 领域」，指的是一科的知识点和问答。两个意思放在一起会乱。已定：「领域」只指侧栏的分组；那几处改说「知识点」，提问那里说「科目」。只改字，不改总控的样子。库里的「领域小结」标题和代码里的 <code>domain</code> 不动。#614 里「每科的领域总控」以后叫「问这门课」，在那张单里定。</p>
+
+<h2>六、分几步做</h2>
+<ol><li>打开不写文件，时间只记真的改动；顺序固定，点击不跳。</li><li>领域：新建、改名、收起、删掉、拖动、置顶，连同第一次的建议；改掉「领域」的旧说法。</li><li>窄栏改成领域块。</li><li>原来第 ④ 步剩下的：右键菜单、科目改名、科目移到回收站。</li></ol>
+<script>
+const I={n:'<rect x="3" y="5" width="7" height="6" rx="1.5"/><rect x="14" y="13" width="7" height="6" rx="1.5"/><path d="M10 8l4 8"/>',b:'<path d="M12 6.5C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20"/>',f:'<path d="M3.500 6.500a1.500 1.500 0 0 1 1.500-1.500h4.500l2 2.500H19a1.500 1.500 0 0 1 1.500 1.500v8.500A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500z"/>',c:'<path d="m10 7 5 5-5 5"/>',p:'<path d="M12 5v14M5 12h14"/>',home:'<path d="M3 10.500 12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',map:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',shelf:'<path d="M5 4h4v16H5zM9 4h4v16H9zM14 5l4-1 3 15-4 1z"/>',chk:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12.500 2.600 2.600L16 9.500"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>'};
+const ic=(k,s=16,c='')=>`<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${I[k]}</svg>`;
+
+I.pin='<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>';I.ar='<path d="M12 4 4 8l8 4 8-4z"/><path d="m4 12 8 4 8-4"/><path d="m4 16 8 4 8-4"/>';I.d='<path d="m7 10 5 5 5-5"/>';
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const IT={};[['ls','b','离散数学','14 天'],['ds','b','数据结构与算法','1 个月'],['la','n','线性代数错题','3 小时'],['pl','b','编程语言与编程范式','14 天',1],['cs','b','C 与系统编程','1 个月',0,1],['cp','b','编译原理',''],['ob','b','Observability Engineering','昨天'],['ar','n','几篇文章的异同','7 天'],['tr','n','旅行安排','2 小时'],['nx','n','下个月要做的事和一个特别长的名字','4 天'],['rd','n','读书计划','2 天'],['th','n','毕业论文大纲','昨天']].forEach(([id,t,name,w,dot,ask])=>IT[id]={id,t,name,w,dot,ask});
+const DONE=()=>({pins:['ls'],ar:[['math','数学',1,['ls','ds','la']],['prog','编程',1,['pl','cs','cp']],['obs','可观测性',1,['ob','ar']],['life','生活',0,['tr','nx']],['no','未归类',1,['rd','th']]].map(([id,name,open,items])=>({id,name,open,items}))});
+const FIRST=()=>({pins:[],hint:1,ar:[{id:'no',name:'未归类',open:1,items:['pl','tr','la','th','ob','rd','nx','ar','ls','cs','ds','cp']}]});
+let D=DONE();const S={view:'done',tm:'a',w:'open',on:'la',edit:null,isNew:0,toast:null,fly:null,pv:0};
+const OPT=[['view','看哪种',[['done','分好以后'],['first','第一次打开']]],['tm','时间',[['a','甲 一直显示（已定）'],['h','乙 停上去才显示']]],['w','侧栏',[['open','展开'],['shut','收起成窄栏']]]];
+const areaOf=id=>D.ar.find(a=>a.items.includes(id)),A=id=>D.ar.find(a=>a.id===id),snap=()=>JSON.parse(JSON.stringify([D,IT]));
+const back=s=>{D=s[0];for(const k in IT)delete IT[k];Object.assign(IT,s[1])};
+function row(id,pin){const x=IT[id];const ed=S.edit===id;return `<div class="row t${x.t}${S.on===id?' on':''}" tabindex="0" draggable="${!ed}" data-id="${id}" ${pin?'data-pin="1"':''} title="${esc(x.name)}"><span class="ic">${ic(x.t)}</span>${ed?`<input class="nin" data-e="${id}" value="${esc(x.name)}" aria-label="名字">`:`<span class="n">${esc(x.name)}</span>`}${pin?`<span class="chip">${esc(areaOf(id).name)}</span>`:''}${x.ask?`<button class="ask2" data-ask="${id}">待答</button>`:''}${x.dot?'<span class="dot" title="今天有课"></span>':''}<span class="w">${x.w}</span>${ed?'':`<button class="m" data-m="${id}" aria-label="${esc(x.name)} 的更多操作">⋯</button>`}</div>`}
+function area(a){const it=a.items.filter(i=>!D.pins.includes(i));if(a.id==='no'&&!it.length)return'';const ed=S.edit===a.id,hid=!a.open,cur=hid&&it.includes(S.on),d=hid&&it.some(i=>IT[i].dot),q=hid&&it.find(i=>IT[i].ask);
+return `<div class="ar" data-a="${a.id}"><div class="ah${a.id==='no'?' q':''}${cur?' on':''}" tabindex="0" draggable="${a.id!=='no'&&!ed}" data-h="${a.id}" aria-expanded="${!!a.open}">${a.id==='no'?'':ic('ar',16)}${ed?`<input class="nin" data-e="${a.id}" value="${esc(a.name)}" placeholder="领域名，比如 数学" aria-label="领域名">`:`<span class="n">${esc(a.name)}</span>`}${q?`<button class="ask2" data-ask="${q}">待答</button>`:''}${d?'<span class="dot" title="里面今天有课"></span>':''}${ed?'':`<span class="ct">${hid?it.length:''}</span><span class="ac"><button data-tg="${a.id}" aria-label="${hid?'展开':'收起'}">${ic(hid?'c':'d',14)}</button>${a.id==='no'?'':`<button data-am="${a.id}" aria-label="更多">⋯</button>`}<button data-add="${a.id}" aria-label="在这里新建">${ic('p',14)}</button></span>`}</div>${hid?'':`<div class="it">${it.map(i=>row(i)).join('')||'<p class="soft" style="margin:4px 8px;font-size:12px">空的，拖进来或点 ＋</p>'}</div>`}</div>`}
+const two=s=>[...s].slice(0,/^[\x20-\x7e]/.test(s)?2:2).join('');
+function main(){const x=IT[S.on];return `<div class="main">${x?`<div class="top"><b>${esc(x.name)}</b>${x.t==='b'?'<button class="b">科目资料</button>':''}</div><div class="mid"><b>${x.t==='b'?'画布打开了':'笔记打开了'}</b><span class="soft">打开不算改动，左边的位置和时间都没变</span><br><button class="b" data-real>写一张卡（真的改动）</button></div>`:'<div class="mid"><b>选一项</b></div>'}</div>`}
+function draw(){ctl.innerHTML=OPT.map(([k,l,o])=>`<div><span>${l}</span>${o.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${t}</button>`).join('')}</div>`).join('');
+const shut=S.w==='shut',nav=[['home','总控 · 0 / 4 项'],['cal','计划本'],['map','地图'],['shelf','书房 · 3 本在读'],['chk','每日必做']];
+let h=`<div class="rail">${nav.map(n=>`<button title="${n[1]}" aria-label="${n[1]}">${ic(n[0],18)}</button>`).join('')}`;
+if(shut){h+='<span style="height:8px"></span>'+D.pins.map(i=>`<button class="tile t${IT[i].t}${S.on===i?' on':''}" data-go="${i}" title="${esc(IT[i].name)}">${esc(two(IT[i].name))}</button>`).join('')+(D.pins.length?'<span style="width:24px;border-top:1px solid var(--rule);margin:4px 0"></span>':'')+D.ar.filter(a=>a.items.some(i=>!D.pins.includes(i))).map(a=>{const it=a.items.filter(i=>!D.pins.includes(i));return `<button class="tile${it.includes(S.on)?' on':''}" data-fly="${a.id}" title="${esc(a.name)}" aria-label="${esc(a.name)}，${it.length} 项">${a.id==='no'?'…':esc(two(a.name))}${it.some(i=>IT[i].dot||IT[i].ask)?'<i></i>':''}</button>`}).join('')}
+h+=`<span class="sp"></span><button title="技能与设置" aria-label="技能与设置">${ic('gear',18)}</button></div>`;
+if(!shut)h+=`<div class="side tm-${S.tm}"><input class="find" placeholder="搜索　⌘K" aria-label="搜索"><div class="hd"><span>画布</span><button class="plus" data-plus aria-label="新建">${ic('p')}</button></div><div class="list" style="scrollbar-width:none">${D.hint?`<div class="hint">${S.pv?'会建两个领域：<br><b>数学与理论基础</b>：离散数学、编程语言与编程范式、数据结构与算法<br><b>计算系统</b>：C 与系统编程<br>其余留在「未归类」。<br><button data-split>就这样分</button><button data-nosplit>不用</button>':'知识地图里给科目分过层，可以照着建领域。<br><button data-pv>看看怎么分</button><button data-nosplit>不用</button>'}</div>`:''}${D.pins.length?`<div class="ar" data-a="pin" style="margin-top:0"><div class="ah q" style="cursor:default">置顶</div>${D.pins.map(i=>row(i,1)).join('')}</div>`:''}${D.ar.map(area).join('')}</div><button class="nav soft">回收站 · 2</button></div>`;
+h+=main();const f=S.fly&&shut&&A(S.fly);if(f)h+=`<div class="fly" style="top:${S.flyY}px"><b>${esc(f.name)}</b>${f.items.filter(i=>!D.pins.includes(i)).map(i=>row(i)).join('')}</div>`;
+if(S.toast)h+=`<div class="toast" role="status">${S.toast.t}${S.toast.u?'<button data-undo>撤销</button>':''}</div>`;app.innerHTML=h;
+if(S.edit){const e=app.querySelector('.nin');if(e){e.focus({preventScroll:true});e.select()}}}
+function toast(t,u){S.toast={t,u};draw();clearTimeout(toast.h);toast.h=setTimeout(()=>{S.toast=null;if(!S.edit)draw()},6000)}
+let M=null;const shutM=()=>{M?.remove();M=null;document.querySelectorAll('.open').forEach(e=>e.classList.remove('open'))};
+function menu(x,y,items){shutM();M=document.createElement('div');M.className='menu';M.setAttribute('role','menu');for(const it of items.filter(i=>i!==null)){if(!it){M.append(document.createElement('hr'));continue}const b=document.createElement('button');b.setAttribute('role','menuitem');b.innerHTML=it[0];if(it[2])b.className=it[2];b.onclick=()=>{shutM();it[1]()};M.append(b)}document.body.append(M);const r=M.getBoundingClientRect();M.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';M.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';M.querySelector('button').focus()}
+let N=0;function add(t,aid){const u=snap(),id='z'+ ++N;IT[id]={id,t,name:t==='b'?'':'没有标题的画布',w:''};let a=A(aid);if(!a){a={id:'no',name:'未归类',open:1,items:[]};D.ar.push(a)}a.open=1;a.items.unshift(id);S.pre=[u,S.on];S.on=id;S.edit=id;S.isNew=1;draw()}
+function addArea(){const u=snap(),id='a'+ ++N;const k=D.ar.findIndex(a=>a.id==='no');D.ar.splice(k<0?D.ar.length:k,0,{id,name:'',open:1,items:[]});S.pre=[u,S.on];S.edit=id;S.isNew=1;draw()}
+const plus=(x,y,a)=>menu(x,y,[[ic('n')+'<span>画布笔记<small>空白画布，自己写</small></span>',()=>add('n',a)],[ic('b')+'<span>书籍学习<small>放一本书，学根跟着讲</small></span>',()=>add('b',a)],...(a==='no'?[0,[ic('ar')+'<span>领域<small>把同一类的放在一起</small></span>',addArea]]:[])]);
+function end(ok){const id=S.edit,e=app.querySelector('.nin');if(!id||!e)return;const v=e.value.trim(),x=IT[id]||A(id);const n=S.isNew,p=S.pre;S.edit=null;S.isNew=0;if(ok&&v)x.name=v;else if(n){back(p[0]);S.on=p[1]}draw()}
+function put(id,aid,at){const f=areaOf(id);f.items=f.items.filter(i=>i!==id);const a=A(aid);a.items.splice(at<0?a.items.length:at,0,id)}
+function ensureNo(){if(!A('no'))D.ar.push({id:'no',name:'未归类',open:1,items:[]})}
+function itemMenu(id,x,y){const x0=IT[id],pinned=D.pins.includes(id);ensureNo();menu(x,y,[...(x0.t==='b'?[['科目资料',()=>toast('打开科目资料（样子不变）')],['以前的对话 13',()=>toast('列出以前的对话')],0]:[]),[pinned?'取消置顶':'置顶',()=>{const u=snap();D.pins=pinned?D.pins.filter(i=>i!==id):[...D.pins,id];toast(pinned?'回到原来的位置了':'钉在最上面了',()=>back(u))}],['移到领域…',()=>menu(x,y,D.ar.map(a=>[(a.id==='no'?'':ic('ar'))+esc(a.name)+(areaOf(id)===a?' ✓':''),()=>{const u=snap();put(id,a.id,0);a.open=1;toast(`移到「${esc(a.name)}」了`,()=>back(u))}]))],['改名',()=>{S.edit=id;draw()}],['换成'+(x0.t==='b'?'画布笔记':'书籍学习'),()=>{const u=snap();x0.t=x0.t==='b'?'n':'b';toast('换好了，卡片都在',()=>back(u))}],0,['移到回收站',()=>{const u=snap(),o=S.on;areaOf(id).items=areaOf(id).items.filter(i=>i!==id);D.pins=D.pins.filter(i=>i!==id);if(S.on===id)S.on=null;toast('已移到回收站',()=>{back(u);S.on=o})},'del']])}
+function areaMenu(id,x,y){const k=D.ar.findIndex(a=>a.id===id),last=D.ar.filter(a=>a.id!=='no').length-1;menu(x,y,[['改名',()=>{S.edit=id;draw()}],k>0?['上移',()=>{D.ar.splice(k-1,0,D.ar.splice(k,1)[0]);draw()}]:null,k<last?['下移',()=>{D.ar.splice(k+1,0,D.ar.splice(k,1)[0]);draw()}]:null,0,['删掉领域（里面的留着）',()=>{const u=snap(),a=A(id);ensureNo();A('no').items.unshift(...a.items);A('no').open=1;D.ar=D.ar.filter(b=>b!==a);toast(`「${esc(a.name)}」删掉了，里面 ${a.items.length} 项移到未归类`,()=>back(u))},'del']])}
+document.addEventListener('pointerdown',e=>{if(M&&!M.contains(e.target))shutM()});
+document.addEventListener('click',e=>{const t=e.target.closest('button,.row,.ah');if(!t){if(S.fly&&!e.target.closest('.fly')){S.fly=null;draw()}return}if(M?.contains(t))return;const d=t.dataset,r=t.getBoundingClientRect();
+if(t.id==='dk')return void document.documentElement.toggleAttribute('data-dark');if(d.cmp)return void cmpClick(d.cmp);if(!app.contains(t)&&!ctl.contains(t))return;if(S.edit&&!t.matches('button'))return;
+if(d.k){S[d.k]=d.v;S.fly=null;if(d.k==='view'){D=d.v==='first'?FIRST():DONE();S.pv=0;S.on=d.v==='first'?'tr':'la'}draw()}
+else if('plus' in d){ensureNo();plus(r.left,r.bottom+4,'no')}else if(d.add)plus(r.left,r.bottom+4,d.add);else if(d.am){t.closest('.ah').classList.add('open');areaMenu(d.am,r.left,r.bottom+4)}else if(d.m){t.closest('.row').classList.add('open');itemMenu(d.m,r.left,r.bottom+4)}
+else if(d.ask){S.on=d.ask;toast('直接打开在等你的那条对话')}else if(d.tg||d.h){const a=A(d.tg||d.h);a.open=!a.open;draw();app.querySelector(`.ah[data-h="${a.id}"]`)?.focus()}
+else if(d.go){S.on=d.go;S.fly=null;draw()}else if(d.fly){S.fly=S.fly===d.fly?null:d.fly;S.flyY=Math.min(r.top-app.getBoundingClientRect().top,app.clientHeight-240);draw()}
+else if('real' in d){const x=IT[S.on];x.w='刚刚';toast('这次真的改了：时间变「刚刚」，位置没动')}
+else if('undo' in d){const u=S.toast.u;S.toast=null;u();draw()}else if('pv' in d){S.pv=1;draw()}else if('nosplit' in d){D.hint=0;draw()}
+else if('split' in d){const u=snap();const no=A('no');const g=(id,name,items)=>{no.items=no.items.filter(i=>!items.includes(i));return{id,name,open:1,items}};D.ar=[g('m','数学与理论基础',['pl','ls','ds']),g('s','计算系统',['cs']),no];D.hint=0;toast('分好了',()=>back(u))}
+else if(d.id){S.on=d.id;S.fly=null;draw();app.querySelector(`.row[data-id="${d.id}"]`)?.focus({preventScroll:true})}});
+document.addEventListener('contextmenu',e=>{const r=e.target.closest('#app .row'),h=e.target.closest('#app .ah[draggable=true]');if(S.edit)return;if(r){e.preventDefault();itemMenu(r.dataset.id,e.clientX,e.clientY)}else if(h){e.preventDefault();areaMenu(h.dataset.h,e.clientX,e.clientY)}});
+document.addEventListener('focusout',e=>{if(e.target.classList?.contains('nin')&&e.target.isConnected)setTimeout(()=>{if(S.edit===e.target.dataset.e&&e.target.isConnected)end(true)},0)});
+document.addEventListener('keydown',e=>{if(M){const b=[...M.querySelectorAll('button')],i=b.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();shutM()}else if(/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();b[(i+(e.key==='ArrowDown'?1:-1)+b.length)%b.length].focus()}return}
+if(e.target.classList?.contains('nin')){if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'){e.preventDefault();end(true)}else if(e.key==='Escape'){e.preventDefault();end(false)}return}
+if(e.key==='Escape'&&S.fly){S.fly=null;draw();return}const r=e.target.closest?.('#app .row,#app .ah');if(!r||e.target!==r)return;const all=[...app.querySelectorAll('.side .row,.side .ah[tabindex]')],i=all.indexOf(r),dn=e.key==='ArrowDown',id=r.dataset.id;
+if(/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();if(e.altKey&&id&&!r.dataset.pin){const a=areaOf(id),v=a.items.filter(k=>!D.pins.includes(k)),k=v.indexOf(id)+(dn?1:-1);if(v[k]){const at=a.items.indexOf(v[k]);put(id,a.id,at);draw();app.querySelector(`.row[data-id="${id}"]`).focus()}}else all[i+(dn?1:-1)]?.focus()}
+else if(r.dataset.h&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){A(r.dataset.h).open=e.key==='ArrowRight';draw();app.querySelector(`.ah[data-h="${r.dataset.h}"]`)?.focus()}else if(e.key==='Enter'){e.preventDefault();r.click()}else if(e.key==='F2'&&r.dataset.h!=='no'){e.preventDefault();S.edit=id||r.dataset.h;draw()}});
+let G=null;const clr=()=>document.querySelectorAll('.up,.dn,.into').forEach(x=>x.classList.remove('up','dn','into'));
+document.addEventListener('dragstart',e=>{const r=e.target.closest?.('#app .row,#app .ah');if(r){G=r.dataset.id?{i:r.dataset.id,p:r.dataset.pin}:{a:r.dataset.h};e.dataTransfer.setData('text/plain','x')}});
+document.addEventListener('dragover',e=>{if(!G)return;clr();const r=e.target.closest?.('#app .row:not([data-pin])'),h=e.target.closest?.('#app .ah[data-h]');if(G.i&&r){e.preventDefault();const b=r.getBoundingClientRect();r.classList.add(e.clientY<b.top+b.height/2?'up':'dn')}else if(G.i&&h){e.preventDefault();h.classList.add('into')}else if(G.a&&h){e.preventDefault();h.classList.add('up')}});
+document.addEventListener('drop',e=>{if(!G)return;const r=e.target.closest?.('#app .row:not([data-pin])'),h=e.target.closest?.('#app .ah[data-h]');const g=G,u=snap();G=null;if(!r&&!h){clr();return}e.preventDefault();if(g.i&&r&&r.dataset.id!==g.i){const dn=r.classList.contains('dn'),a=areaOf(r.dataset.id),same=a.id===areaOf(g.i).id;areaOf(g.i).items=areaOf(g.i).items.filter(i=>i!==g.i);a.items.splice(a.items.indexOf(r.dataset.id)+(dn?1:0),0,g.i);if(g.p)D.pins=D.pins.filter(i=>i!==g.i);if(!same)toast(`移到「${esc(a.name)}」了`,()=>back(u))}else if(g.i&&h){put(g.i,h.dataset.h,0);if(g.p)D.pins=D.pins.filter(i=>i!==g.i);toast(`移到「${esc(A(h.dataset.h).name)}」了`,()=>back(u))}else if(g.a&&h&&h.dataset.h!==g.a){const k=D.ar.findIndex(a=>a.id===g.a),m=D.ar.splice(k,1)[0];D.ar.splice(D.ar.findIndex(a=>a.id===h.dataset.h),0,m)}draw()});
+document.addEventListener('dragend',()=>{G=null;clr()});
+const C0=[['旅行安排','n','2 小时'],['线性代数错题','n','3 小时'],['毕业论文大纲','n','昨天'],['离散数学','b','14 天'],['数据结构与算法','b','1 个月']];let C=C0.map(x=>[...x]),con=null;
+function cmpDraw(){const r=(x,on)=>`<div class="row t${x[1]}${on?' on':''}" data-id="" style="cursor:pointer"><button data-cmp="${x[0]}" style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:100%"><span class="ic">${ic(x[1])}</span><span class="n">${x[0]}</span></button><span class="w" style="display:inline">${x[2]}</span></div>`;old.innerHTML=C.map(x=>r(x,x[0]===con)).join('');neu.innerHTML=C0.map(x=>r(x,x[0]===con)).join('')}
+function cmpClick(n){con=n;const k=C.findIndex(x=>x[0]===n),x=C.splice(k,1)[0];x[2]='刚刚';C.unshift(x);cmpDraw()}
+cmpDraw();draw();
+</script></body></html>
