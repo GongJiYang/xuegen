@@ -61,6 +61,7 @@ export const navStrings = {
   areaNameLabel: "领域名",
   areaNamePlaceholder: "领域名，比如 数学",
   areaEmpty: "空的，拖进来或点 ＋",
+  areaRailLabel: (name: string, count: number): string => `${name}，${count} 项`,
   newArea: "领域",
   newAreaDesc: "把同一类的放在一起",
   createHere: "在这里新建",

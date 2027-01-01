@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
-import { buildCanvasList, filterCanvasList, selectedEntryKey, type SidebarEntry } from "../../core/nav/canvas-list.js";
+import { buildCanvasList, filterCanvasList, selectedEntryKey } from "../../core/nav/canvas-list.js";
 import { useSidebarSearch } from "../../core/nav/use-sidebar-search.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { SidebarUpdateOutcome } from "../../core/nav/use-sidebar-layout.js";
@@ -16,7 +16,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { useSidebarMore } from "./sidebar-more.js";
 import { SidebarRail } from "./sidebar-rail.js";
 import { SidebarPanel } from "./sidebar-list.js";
-import { openSidebarEntry } from "./sidebar-search-list.js";
+import { useSidebarEntryActions } from "./use-sidebar-entry-actions.js";
 
 export function BearSidebar(props: {
   view: SidebarView;
@@ -59,12 +59,21 @@ export function BearSidebar(props: {
     ? filterCanvasList(entries, search.query, canvasStrings.untitled)
     : entries.map((entry) => ({ entry, chats: [] }));
   const { mainRef, more } = useSidebarMore(collapsed, search.query, entries, folders);
-  const folderByKey = new Map(folders.map((folder) => [folder.key, folder]));
   const openCanvas = (id: string): void => props.onOpenCanvas?.(id);
   const openSubject = (id: string): void => props.onOpenSubject?.(id);
   const openSubjectPage = (id: string): void => props.onOpenSubjectPage?.(id);
-  const openEntry = (entry: SidebarEntry): void =>
-    openSidebarEntry(entry, folderByKey.get(entry.key), { onPage, onPickSession, onOpenCanvas: openCanvas, onOpenSubject: openSubject });
+  const { closed, perform, actions } = useSidebarEntryActions({
+    folders,
+    layout: props.layout ?? null,
+    handlers: { onPage, onPickSession, onOpenCanvas: openCanvas, onOpenSubject: openSubject },
+    onOpenSubjectPage: openSubjectPage,
+    onRenameCanvas: (id, title) => props.onRenameCanvas?.(id, title),
+    onTrashCanvas: (id) => props.onTrashCanvas?.(id),
+    onChangeCanvasType: (id, type) => props.onChangeCanvasType?.(id, type),
+    onLayoutOp: props.onLayoutOp,
+    onToast: props.onToast,
+    onClearToast: props.onClearToast,
+  });
   return (
     <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
       <SidebarRail
@@ -76,8 +85,10 @@ export function BearSidebar(props: {
         onOpenTool={onOpenTool}
         tiles={tiles}
         entries={entries}
+        folders={folders}
+        layout={props.layout ?? null}
+        actions={actions}
         selectedKey={selectedKey}
-        onOpenEntry={openEntry}
         search={search}
       />
       {!collapsed && (
@@ -98,18 +109,12 @@ export function BearSidebar(props: {
           createSubject={createSubject}
           layout={props.layout ?? null}
           subjectLayers={props.subjectLayers ?? null}
-          onLayoutOp={props.onLayoutOp}
-          onToast={props.onToast}
-          onClearToast={props.onClearToast}
+          closed={closed}
+          perform={perform}
+          actions={actions}
           onCreateCanvas={props.onCreateCanvas}
           onPage={onPage}
           onPickSession={onPickSession}
-          onOpenCanvas={openCanvas}
-          onOpenSubject={openSubject}
-          onOpenSubjectPage={openSubjectPage}
-          onRenameCanvas={(id, title) => props.onRenameCanvas?.(id, title)}
-          onTrashCanvas={(id) => props.onTrashCanvas?.(id)}
-          onChangeCanvasType={(id, type) => props.onChangeCanvasType?.(id, type)}
         />
       )}
       {collapsed && (

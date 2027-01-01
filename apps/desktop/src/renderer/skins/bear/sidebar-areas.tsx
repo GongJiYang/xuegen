@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
+import { useMemo, useState, type ReactElement, type RefObject } from "react";
 import type { CanvasType } from "@shared/canvas-types.js";
 import {
   groupSidebar,
@@ -19,6 +19,7 @@ import { areaOfKey } from "./sidebar-areas-dnd.js";
 import { useMinuteNow } from "./use-minute-now.js";
 import { useSidebarAreaDrag } from "./use-sidebar-area-drag.js";
 import { useSidebarAreaKeys } from "./use-sidebar-area-keys.js";
+import { useSidebarEntryRename } from "./use-sidebar-entry-rename.js";
 
 export interface SidebarAreasProps {
   entries: readonly SidebarEntry[];
@@ -75,27 +76,10 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
   const now = useMinuteNow();
   const folderByKey = useMemo(() => new Map(folders.map((folder) => [folder.key, folder])), [folders]);
   const grouped = useMemo(() => groupSidebar(entries, layout), [entries, layout]);
-  const [renamingKey, setRenamingKey] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const rename = useSidebarEntryRename(actions.onRename);
   const [renamingAreaId, setRenamingAreaId] = useState<string | null>(null);
   const [areaDraft, setAreaDraft] = useState("");
   const [openMenu, setOpenMenu] = useState<{ id: string; kind: "more" | "add" } | null>(null);
-  const doneRef = useRef(false);
-  const startRenameEntry = (entry: SidebarEntry): void => {
-    doneRef.current = false;
-    setDraft(entry.name);
-    setRenamingKey(entry.key);
-  };
-  const commitRename = (entry: SidebarEntry): void => {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    setRenamingKey(null);
-    if (entry.canvasId !== null) actions.onRename(entry.canvasId, draft.trim());
-  };
-  const cancelRename = (): void => {
-    doneRef.current = true;
-    setRenamingKey(null);
-  };
   const startRenameArea = (id: string): void => {
     const area = layout?.areas.find((item) => item.id === id);
     if (area === undefined) return;
@@ -108,7 +92,7 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
     if (name !== "") perform([{ op: "renameArea", id, name }]);
   };
   const drag = useSidebarAreaDrag({ layout, scrollRef, perform });
-  const keys = useSidebarAreaKeys({ layout, entries, closed, perform, startRenameEntry, startRenameArea });
+  const keys = useSidebarAreaKeys({ layout, entries, closed, perform, startRenameEntry: rename.startRename, startRenameArea });
   const renderRow = (entry: SidebarEntry, pinned: boolean, areaLabel?: string): ReactElement => (
     <SidebarListRow
       key={entry.key}
@@ -116,12 +100,12 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
       folder={folderByKey.get(entry.key)}
       selected={selectedKey === entry.key}
       now={now}
-      renaming={renamingKey === entry.key}
-      draft={draft}
-      onDraftChange={setDraft}
-      onCommitRename={() => commitRename(entry)}
-      onCancelRename={cancelRename}
-      onStartRename={() => startRenameEntry(entry)}
+      renaming={rename.renamingKey === entry.key}
+      draft={rename.draft}
+      onDraftChange={rename.setDraft}
+      onCommitRename={() => rename.commitRename(entry)}
+      onCancelRename={rename.cancelRename}
+      onStartRename={() => rename.startRename(entry)}
       actions={actions}
       {...(areaLabel === undefined ? {} : { areaLabel })}
       pinned={pinned}

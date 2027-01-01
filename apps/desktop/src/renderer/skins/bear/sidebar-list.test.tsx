@@ -435,25 +435,31 @@ describe("侧栏一个列表", () => {
     expect(screen.getByTitle("代数笔记 · 画布笔记")).toBeTruthy();
   });
 
-  it("收起时六个方块，空名字和 emoji 开头的名字取对第一个字", async () => {
+  it("收起时置顶块写前两个字，空名字写「…」和 emoji 取对，点了直接打开", async () => {
     const onOpenCanvas = vi.fn();
     const canvases = [
       canvas("a", { title: "" }),
       canvas("b", { title: "😀数学" }),
       ...Array.from({ length: 5 }, (_, index) => canvas(`c${index}`, { title: `画布${index}` })),
     ];
-    const { container } = renderSidebar({ collapsed: true, canvases, onOpenCanvas });
+    const layout: SidebarLayout = {
+      version: 1,
+      pins: canvases.map((item) => `canvas:${item.id}`),
+      areas: [],
+      loose: [],
+    };
+    const { container } = renderSidebar({ collapsed: true, canvases, layout, onOpenCanvas });
     const tiles = [...container.querySelectorAll<HTMLButtonElement>(".bear-side-tile")];
-    expect(tiles).toHaveLength(6);
-    expect(tiles[0]?.textContent).toContain("没");
+    expect(tiles).toHaveLength(7);
+    expect(tiles[0]?.textContent).toBe("没有");
     expect(tiles[0]?.getAttribute("aria-label")).toBe(canvasStrings.untitled);
-    expect(tiles[1]?.textContent).toContain("😀");
+    expect(tiles[1]?.textContent).toBe("😀数");
     expect(tiles[1]?.getAttribute("aria-label")).toBe("😀数学");
     await userEvent.click(tiles[1]!);
     expect(onOpenCanvas).toHaveBeenCalledWith("b");
   });
 
-  it("顺序按文件固定：点开、改画布时间、今天有课变了都不改顺序，窄栏六个方块也按这个顺序", async () => {
+  it("顺序按文件固定：点开、改画布时间、今天有课变了都不改顺序，窄栏未归类块里也按这个顺序", async () => {
     const keys = ["c", "a", "b", "e", "d", "g", "f"];
     const layout: SidebarLayout = {
       version: 1,
@@ -499,14 +505,26 @@ describe("侧栏一个列表", () => {
 
     const narrow = render(element(canvases("2026-12-20T09:00:00.000Z"), folders("none"), true));
     const tiles = [...narrow.container.querySelectorAll<HTMLButtonElement>(".bear-side-tile")];
-    expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual(["C", "数学", "A", "B", "E", "D"]);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]?.textContent).toBe("…");
+    expect(tiles[0]?.getAttribute("aria-label")).toBe("未归类，8 项");
+    await userEvent.click(tiles[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "未归类" });
+    expect([...dialog.querySelectorAll(".bear-side-row")].map((node) => node.getAttribute("data-key"))).toEqual(expected);
   });
 
-  it("收起时方块显示今天有课的蓝点和待答点，选中带描边和 aria-current", () => {
+  it("收起时领域块显示今天有课的蓝点和待答点，选中带描边不带 aria-current", () => {
+    const layout: SidebarLayout = {
+      version: 1,
+      pins: [],
+      areas: [{ id: "math", name: "离散数学", items: ["subject:discrete"] }],
+      loose: [],
+    };
     const { container } = renderSidebar({
       collapsed: true,
       page: "subject",
       subjectId: "discrete",
+      layout,
       folders: [
         folder({
           key: "subject:discrete",
@@ -519,7 +537,8 @@ describe("侧栏一个列表", () => {
     });
     const tile = container.querySelector<HTMLButtonElement>(".bear-side-tile")!;
     expect(tile.classList.contains("is-on")).toBe(true);
-    expect(tile.getAttribute("aria-current")).toBe("page");
+    expect(tile.getAttribute("aria-current")).toBeNull();
+    expect(tile.getAttribute("aria-label")).toBe("离散数学，1 项 · 今天有课 · 待答");
     expect(tile.querySelector(".bear-side-tile-dot")).not.toBeNull();
     expect(tile.querySelector(".bear-side-tile-ask")?.getAttribute("aria-label")).toBe(askStrings.waitingDot);
   });
