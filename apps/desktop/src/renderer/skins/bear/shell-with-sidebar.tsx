@@ -125,7 +125,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     () => shellNavOf({ goPage, setSubjectId, setSubjectTab, setSubjectNonce, openKeys, onOpenBook: props.onOpenBook, onPrompt: props.onPrompt }),
     [goPage, openKeys, props.onOpenBook, props.onPrompt],
   );
-  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, createSubject, onPickSession: props.sessions.onPick, onOpenSubjectPage: (id) => nav.openSubject(id), subjectId, trashCount: trash.entries.length + canvasView.trashCount, canvas: canvasView, domains });
+  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, createSubject, onPickSession: props.sessions.onPick, onOpenSubjectPage: (id) => nav.openSubject(id), subjectId, trashCount: trash.entries.length + canvasView.trashCount, canvas: canvasView, domains, subjectsReady: props.subjectsReady ?? (domains !== null), canvasesReady: canvases.status === "ready" });
   const canvasSubjectId = sidebar.subjectCanvasId;
   const studySwitch = useMemo<StudyTabSwitch>(
     () => ({

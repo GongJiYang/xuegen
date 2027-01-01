@@ -48,6 +48,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
   "shelf.draftDrop",
   "shelf.extract",
   "shelf.mode",
+  "sidebar.update",
 ]);
 
 const CANVAS_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest["kind"]>([
@@ -60,6 +61,7 @@ const CANVAS_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest
   "canvas.startLesson",
   "canvas.trash",
   "canvas.unassignSection",
+  "sidebar.update",
 ]);
 
 export function writesVault(kind: DataRequest["kind"]): boolean {

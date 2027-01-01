@@ -8,6 +8,7 @@ import type { PanelTile } from "../../core/board/panel.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { BearSidebar } from "./sidebar.js";
 import type { ShellCanvasSidebar } from "./shell-with-sidebar-canvas.js";
+import type { SidebarLayout } from "@shared/sidebar-layout.js";
 
 export interface ShellSidebarProps {
   view: SidebarView;
@@ -27,6 +28,7 @@ export interface ShellSidebarProps {
   onOpenSubjectPage(id: string): void;
   subjectId: string | null;
   subjectsReady: boolean;
+  layout: SidebarLayout | null;
   trashCount: number;
   canvas: ShellCanvasSidebar;
 }
@@ -96,6 +98,7 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       onOpenSubjectPage={onOpenSubjectPage}
       subjectId={props.subjectId}
       subjectsReady={props.subjectsReady}
+      layout={props.layout}
       trashCount={props.trashCount}
       {...props.canvas}
       onOpenCanvas={onOpenCanvas}

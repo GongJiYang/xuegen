@@ -74,12 +74,17 @@ function checkEntryName(entry, isDir, problems) {
   }
 }
 
+function isSidebarFile(name) {
+  return name === "sidebar.json" || /^sidebar\.bad-[0-9A-Za-z._-]+\.json$/.test(name);
+}
+
 function checkCanvasEntry(entry, isDir, problems) {
   const parts = segments(entry);
   if (parts[0] !== "wiki" || parts[1] !== "canvases" || parts.length < 3) return;
   const name = basename(entry);
   if (name.startsWith(".")) return;
   if (!isDir && (name.endsWith(".tmp") || name.endsWith(".lock"))) return;
+  if (!isDir && parts.length === 3 && isSidebarFile(name)) return;
   if (parts.length > 3 || isDir) {
     problems.push(problem("name", entry, `画布目录只许 .canvas 文件：${name}`));
     return;
@@ -398,6 +403,16 @@ export async function lintCanvasFiles(vault, entries) {
     if (parts[0] !== "wiki" || parts[1] !== "canvases" || parts.length !== 3) continue;
     const name = basename(entry);
     if (name.startsWith(".") || name.endsWith(".tmp") || name.endsWith(".lock")) continue;
+    if (name === "sidebar.json") {
+      const text = await readFile(join(vault, entry), "utf8").catch(() => null);
+      if (text === null) continue;
+      try {
+        JSON.parse(text);
+      } catch {
+        problems.push(problem("canvas-json", entry, "侧栏顺序文件不是合法 JSON"));
+      }
+      continue;
+    }
     if (!name.endsWith(".canvas")) continue;
     const text = await readFile(join(vault, entry), "utf8").catch(() => null);
     if (text === null) continue;

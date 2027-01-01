@@ -366,6 +366,7 @@ export function App() {
     onToggleFocus: () => setFocusMode((value) => !value),
     onPrompt: controller.send,
     panels,
+    subjectsReady: domainSession.subjects !== null,
     planbook: control.isControl ? (
       <ControlPanel
         {...planbook.panelProps}

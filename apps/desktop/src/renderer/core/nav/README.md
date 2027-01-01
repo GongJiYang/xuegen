@@ -7,4 +7,5 @@
 - `use-nav-page.ts`：`useNavPage()` 记住侧栏当前页（会话 / 计划本 / 书房 / 每日必做 / 科目），存 localStorage；旧存档里的 `cards` 当成 `routine`。
 - `use-sidebar-collapsed.ts`：收起状态（localStorage + ⌘B + 899px 窄窗按收起显示）。
 - `escape-blockers.ts`：按 Esc 前要避开的选择器（弹框、菜单、搜索框等），侧栏和撤回提问共用。
-- `canvas-list.ts`：侧栏一个列表的数据：`buildCanvasList` 把科目文件夹、没连上科目的课程文件夹和其余画布合成一份 `SidebarEntry`（对话全带上、今天有课、等答、忙、最近使用时间，用 `worked` 不算 `updated`，空的不参与、科目只看对话），`sidebarCanvasItems` 判断哪些画布已归科目，`filterCanvasList` 按名字或对话标题搜（对上的对话一起返回），`selectedEntryKey` 选当前高亮的那一项，`agoLabel` 写「多久以前」（文案在 `strings.ts`）。纯函数，不碰 React、不读时钟；Bear 侧栏列表、菜单和窄栏方块都只读它。
+- `canvas-list.ts`：侧栏一个列表的数据：`buildCanvasList` 把科目文件夹、没连上科目的课程文件夹和其余画布合成一份 `SidebarEntry`（对话全带上、今天有课、等答、忙、最近使用时间，用 `worked` 不算 `updated`，空的不参与、科目只看对话；`subjectsReady` 为 false 时不列 `course:` 项），按 `shared/sidebar-layout.ts` 的 `applyLayout` 排顺序（没有布局时按画布建立时间新的在前、名字），`sidebarCanvasItems` 判断哪些画布已归科目，`filterCanvasList` 按名字或对话标题搜（对上的对话一起返回），`selectedEntryKey` 选当前高亮的那一项，`agoLabel` 写「多久以前」（文案在 `strings.ts`）。纯函数，不碰 React、不读时钟；Bear 侧栏列表、菜单和窄栏方块都只读它。
+- `use-sidebar-layout.ts`：`useSidebarLayout` 读 `<库>/wiki/canvases/sidebar.json`（`sidebar.read` / `sidebar.update`），监听库变化；第一次画布列表和科目都读到以后写一次 seed，之后出现新项写 insert 放最前面；坏文件提示一句「侧栏的顺序文件坏了，已另存一份，顺序重新排过」；读失败不写半份顺序，写不进去本次按内存里的顺序走不反复重试。

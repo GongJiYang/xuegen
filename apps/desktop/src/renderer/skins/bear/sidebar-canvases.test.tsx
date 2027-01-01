@@ -109,11 +109,12 @@ describe("侧栏画布列表", () => {
     expect(onCreateCanvas).toHaveBeenCalledWith("note");
   });
 
-  it("按最近改动时间倒序，全部列出，不再有「更多 N 张」", () => {
+  it("没有顺序文件时按建立时间新的在前，全部列出，不再有「更多 N 张」", () => {
     const items = Array.from({ length: 10 }, (_, index) =>
       item(`c${index + 1}`, {
         title: `画布 ${index + 1}`,
-        updated: `2026-12-${String(22 - index).padStart(2, "0")}T09:00:00.000Z`,
+        created: `2026-12-${String(22 - index).padStart(2, "0")}T09:00:00.000Z`,
+        updated: `2026-12-22T09:00:00.000Z`,
       }),
     );
     const shuffled = [items[5]!, items[0]!, ...items.slice(1, 5), ...items.slice(6)];

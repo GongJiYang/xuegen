@@ -132,6 +132,7 @@ describe("ShellWithSidebar", () => {
         {...baseProps({
           tabs: courseTabs,
           control: { mood: "idle" },
+          subjectsReady: true,
           sessions: {
             open: false,
             onOpenChange: vi.fn(),
@@ -149,6 +150,34 @@ describe("ShellWithSidebar", () => {
     });
     const row = container.querySelector('.bear-side-row[data-key="course:ctm"]');
     expect(row?.querySelector(".bear-side-pulse")?.getAttribute("aria-label")).toBe(navStrings.busy);
+  });
+
+  it("科目还没读完时不列课程的英文代号；读完以后旧对话找得到", () => {
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: true, busy: false },
+        { key: "course:ctm", label: "CTM", active: false, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    const sessions = {
+      open: false,
+      onOpenChange: vi.fn(),
+      status: "ready" as const,
+      groups: [],
+      courseFiles: { ctm: "/sessions/ctm.jsonl" },
+      onPick: vi.fn(),
+      onNew: vi.fn(),
+    };
+    const loading = render(
+      <ShellWithSidebar {...baseProps({ tabs: courseTabs, subjectsReady: false, sessions })} />,
+    );
+    expect(loading.container.querySelector('.bear-side-row[data-key="course:ctm"]')).toBeNull();
+    loading.unmount();
+    const ready = render(
+      <ShellWithSidebar {...baseProps({ tabs: courseTabs, subjectsReady: true, sessions })} />,
+    );
+    expect(ready.container.querySelector('.bear-side-row[data-key="course:ctm"]')).not.toBeNull();
   });
 
   it("课程会话时标题用传入的 sessionTitle", () => {
