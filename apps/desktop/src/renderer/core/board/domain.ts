@@ -19,6 +19,10 @@ export interface DomainSection {
 /** 11-15 以前的标记带这个前缀（现在的标记只带科目名）。 */
 const LEGACY_DOMAIN_PREFIX = "领域 · ";
 
+function legacyAskPrefix(title: string, subject: string): string {
+  return `/skill:domain 在「${title}」领域（${subject}）里回答我下面这个问题：\n\n`;
+}
+
 /**
  * The subject a transcript belongs to: the first user message the 领域 tab sent
  * carries `⟦xuegen:domain|<subject>|<title>⟧`.
@@ -87,8 +91,10 @@ export function domainAskMessage(subject: string, title: string, question: strin
 /** The user's own words out of a marked 领域 question body, or null when it is not one (old 打开 messages). */
 export function domainQuestion(body: string, subject: string | null, title: string | null): string | null {
   if (subject === null || title === null) return null;
-  const prefix = strings.domain.askPrefix(title, subject);
-  return body.startsWith(prefix) ? body.slice(prefix.length) : null;
+  const prefix = [strings.domain.askPrefix(title, subject), legacyAskPrefix(title, subject)].find((candidate) =>
+    body.startsWith(candidate),
+  );
+  return prefix === undefined ? null : body.slice(prefix.length);
 }
 
 /**

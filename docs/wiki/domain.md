@@ -2,15 +2,15 @@
 order: 60
 ---
 
-# 领域
+# 知识点
 
-> 本页对应功能清单「领域」一组；核对于 2026-12-01，代码提交 be9417b。
+> 本页对应功能清单「知识点」一组；核对于 2026-12-01，代码提交 be9417b。
 
 这一组是「忘了的词去哪儿找」。科目页「问这门课」→ 问答会话（问 · 科目名）：聊天占满中间，顶上有一行范围说明（「只答这一科」·「按库里 n 个知识点回答」），还没问过时给三个问法；点了回答里的出处链接才在左边出那一页概念页。收课存进库的概念页会在这里冒出来，最近存的还带「新」。全部从已有的 Markdown 页读出来，不改库、不改计划。
 
 ## 科目页
 
-**在哪、怎么用**：点侧栏列表里科目那一行打开这一科的画布（科目行不再有展开箭头，以前的对话收在「⋯ → 以前的对话 N」；「⋯ → 科目资料」也能直接进科目页；不再有单独的「领域」页）；原来的科目页原样保留，从画布右上角「科目资料」进（知识地图里的「打开科目页 →」仍直接进科目页）；科目资料页顶栏写「<科目名> · 科目资料」，右上角是「回到画布」（点了走点侧栏科目那一行同一条路：`useSubjectCanvas` 的 `open`，没有画布就新建），不显示上下文用量。科目页有「章节 / 知识点 / 知识结构 / 讲义 / 问这门课 / 资料」六个页签：「章节」页签每章的状态由课程排期算：有课次显示课次与日期，没有课次显示「未排课」；只有课程页「明确缺口」里写了 `- 不学：…` 的章才显示「不学：原因」（书页不再记不读）。没学的课次（今天、以前、以后都算）是一个按钮，鼠标移上去或键盘选中时后面出现「学这节 →」（在学的写「接着学 →」，走旧路的仍写「上这节 →」`subjectStrings.studyLesson`），出现时别的东西不动位置；点了走 `studyCourse(slug, 课次)`，和今日卡的「学这节 →」同一条路：有对应科目就打开这科画布开始讲；没排期写「打开画布 →」只打开画布；今天已在旧的上课里开过、还没学完的写「接着上完 →」回旧对话；没有对应科目、停用的仍走旧的上课；学完的只写文字不出按钮。科目资料标题行的按钮写「学 Dn →」，在学写「接着学 Dn →」（走旧路的仍写「接着上课 Dn →」）。学完的课次还是纯文字；停用的课不出按钮；智能体没准备好时按钮不可点。「知识点」页签列出这一科的知识点（标题 / 出处 / 哪次课），点一行在右侧读概念页；「问这门课」页签点「问这门课 →」打开这一科的领域问答会话。科目页标题行「继续 … →」右边有次要按钮「把学过的放到画布」/「打开画布」（按 `canvas.fromCoursePreview`：没有画布且有页可放时是前者，悬停说明「N 个知识点，一页一张卡」；已有画布时是后者，有新页时旁边多一条文字链「补上新学的 N 页」；一页都没有时不显示；生成中按钮写「正在放…」且不能连点，失败原因写在按钮下）。科目页「问这门课」页签直接输入；页里不再另设右上角「问这门课」按钮。总控面板底部「领域」一行（`strings.domain.stripTitle`，说明 `domainMergeStrings.stripNote`「每节课存的词都在这里；只读，不改计划」）的科目 chip「{科目} n 页 · m 个词」（`domain.chip`）仍可直接新开或回到这一科的领域会话。
+**在哪、怎么用**：点侧栏列表里科目那一行打开这一科的画布（科目行不再有展开箭头，以前的对话收在「⋯ → 以前的对话 N」；「⋯ → 科目资料」也能直接进科目页；不再有单独的问答页）；原来的科目页原样保留，从画布右上角「科目资料」进（知识地图里的「打开科目页 →」仍直接进科目页）；科目资料页顶栏写「<科目名> · 科目资料」，右上角是「回到画布」（点了走点侧栏科目那一行同一条路：`useSubjectCanvas` 的 `open`，没有画布就新建），不显示上下文用量。科目页有「章节 / 知识点 / 知识结构 / 讲义 / 问这门课 / 资料」六个页签：「章节」页签每章的状态由课程排期算：有课次显示课次与日期，没有课次显示「未排课」；只有课程页「明确缺口」里写了 `- 不学：…` 的章才显示「不学：原因」（书页不再记不读）。没学的课次（今天、以前、以后都算）是一个按钮，鼠标移上去或键盘选中时后面出现「学这节 →」（在学的写「接着学 →」，走旧路的仍写「上这节 →」`subjectStrings.studyLesson`），出现时别的东西不动位置；点了走 `studyCourse(slug, 课次)`，和今日卡的「学这节 →」同一条路：有对应科目就打开这科画布开始讲；没排期写「打开画布 →」只打开画布；今天已在旧的上课里开过、还没学完的写「接着上完 →」回旧对话；没有对应科目、停用的仍走旧的上课；学完的只写文字不出按钮。科目资料标题行的按钮写「学 Dn →」，在学写「接着学 Dn →」（走旧路的仍写「接着上课 Dn →」）。学完的课次还是纯文字；停用的课不出按钮；智能体没准备好时按钮不可点。「知识点」页签列出这一科的知识点（标题 / 出处 / 哪次课），点一行在右侧读概念页；「问这门课」页签点「问这门课 →」打开这一科的问答会话。科目页标题行「继续 … →」右边有次要按钮「把学过的放到画布」/「打开画布」（按 `canvas.fromCoursePreview`：没有画布且有页可放时是前者，悬停说明「N 个知识点，一页一张卡」；已有画布时是后者，有新页时旁边多一条文字链「补上新学的 N 页」；一页都没有时不显示；生成中按钮写「正在放…」且不能连点，失败原因写在按钮下）。科目页「问这门课」页签直接输入；页里不再另设右上角「问这门课」按钮。总控面板底部「知识点」一行（`strings.domain.stripTitle`，说明 `domainMergeStrings.stripNote`「每节课存的词都在这里；只读，不改计划」）的科目 chip「{科目} n 页 · m 个词」（`domain.chip`）仍可直接新开或回到这一科的问答会话。
 **会发生什么**：科目页「知识点」只读，搜索框占位「搜知识点」（`subjectStrings.searchConcepts`），每行列知识点标题、出处（书 + 页码，没记就「页码没记」）和哪次课；点一行在右侧读概念页，不起会话、不调模型。「问这门课 →」打开的是问答会话（问 · 科目名）：聊天占满中间，词表和「到目前为止学了什么」不再占左边；只有点了回答里的出处链接，才在左边开那一页概念页——面包屑「概念页 · {组}」（`entryCrumb`），底栏「← 回到对话」「← 上一个」「下一个 →」「在 Obsidian 打开」（`back`、`feed.readerPrev`/`readerNext`/`openInObsidian`）；概念页里的 `[[…]]` 链到本科目别的页，点了也开在左边。
 **规则与限制**：
 - 词表来自 `wiki/knowledge/concepts/<科目>/` 下全部 `.md`：每页一条 `kind:"page"`（标题去掉开头「书：」这类前缀），正文里 `**中文**（English）` 的再加 `kind:"term"`；定义取 `## Definition` 首句、超 60 字截断（`skills/domain/domain.mjs:43-86`、`skills/course/course-terms.mjs:23,85-99`）。每个 `kind:"term"` 词条也带一行定义（取自概念页里定义这个词的那一行 `**词**（English）：…`，到第一个「。」为止），给对话里的术语悬停用。
@@ -21,8 +21,8 @@ order: 60
 - 科目页「知识点」行来自 `subject.outline`（`core/subject/use-subject-outline.ts`、`outline-view.ts`）；概念页正文仍经 `wiki.read` 读取。
 - 数据只经 `subject.outline` / `domain.subjects` / `domain.glossary` / `wiki.read` 读取，界面这边不写库（`apps/desktop/src/main/data/handler.ts:137-140`）。
 
-**背后是谁**：科目页 [bear/subject-page.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-page.tsx)、知识点页签 [bear/subject-concepts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-concepts.tsx)；问答会话顶上的范围一行与问法 [bear/ask-intro.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/ask-intro.tsx)；左边那一页概念页 [bear/domain-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/domain-panel.tsx)；领域行外壳 [bear/domain-strip.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/domain-strip.tsx)；纯函数与数据 [core/board/domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain.ts)、[core/board/use-domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-domain.ts)、[core/subject/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/subject/)；左栏槽位 [core/board/domain-slot.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain-slot.tsx)；数据种类 `subject.outline`、`domain.subjects`、`domain.glossary`、`wiki.read`（[shared/data-protocol.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-protocol.ts)）；脚本 [skills/domain/domain.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/domain.mjs)。
-**相关**：[领域问答](#领域问答) · [知识结构](#知识结构) · [新词徽标与开课前回想](#新词徽标与开课前回想) · [功能清单的「领域」一组](/FEATURES#领域) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**背后是谁**：科目页 [bear/subject-page.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-page.tsx)、知识点页签 [bear/subject-concepts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-concepts.tsx)；问答会话顶上的范围一行与问法 [bear/ask-intro.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/ask-intro.tsx)；左边那一页概念页 [bear/domain-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/domain-panel.tsx)；知识点行外壳 [bear/domain-strip.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/domain-strip.tsx)；纯函数与数据 [core/board/domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain.ts)、[core/board/use-domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-domain.ts)、[core/subject/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/subject/)；左栏槽位 [core/board/domain-slot.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain-slot.tsx)；数据种类 `subject.outline`、`domain.subjects`、`domain.glossary`、`wiki.read`（[shared/data-protocol.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-protocol.ts)）；脚本 [skills/domain/domain.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/domain.mjs)。
+**相关**：[问这门课](#问这门课) · [知识结构](#知识结构) · [新词徽标与开课前回想](#新词徽标与开课前回想) · [功能清单的「知识点」一组](/FEATURES#知识点) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 知识结构
 
@@ -36,15 +36,15 @@ order: 60
 - 连线在挂载和尺寸变化时按卡片的 `getBoundingClientRect` 现算：父子之间是贝塞尔曲线，从父卡右边中点到子卡左边中点；依赖从卡上沿绕过去。量不到尺寸时不画。
 
 **背后是谁**：思维导图 [bear/structure-map.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/structure-map.tsx)、详情卡 [bear/structure-detail.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/structure-detail.tsx)、页签与工具条 [bear/subject-structure-tab.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-structure-tab.tsx)、接入 [bear/subject-page.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-page.tsx)；视图 [core/structure/mind-map.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/structure/mind-map.ts)、详情 [core/structure/detail.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/structure/detail.ts)、取数 [core/structure/use-structure.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/structure/use-structure.ts)、文案 [core/structure/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/structure/strings.ts)；样式 `skin.css` 的 `.bear-mm-*`；设计稿 [知识结构第二版](/designs)。
-**相关**：[科目页](#科目页) · [领域问答](#领域问答) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[科目页](#科目页) · [问这门课](#问这门课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
-## 领域问答
+## 问这门课
 
-**在哪、怎么用**：科目页「问这门课」页签里点「问这门课 →」打开这一科的问答会话（页签与标题「问 · {科目}」），对话占满中间，直接打字发出去；输入框占位是「问{科目}里的词或概念…」。打开这一步本身不发任何消息。新开的领域会话里，第一句会被包成「/skill:domain 在「{科目标题}」领域（{科目 id}）里回答我下面这个问题：」加原话（`domain.askPrefix`），对话里仍只显示你打的那句。
+**在哪、怎么用**：科目页「问这门课」页签里点「问这门课 →」打开这一科的问答会话（页签与标题「问 · {科目}」），对话占满中间，直接打字发出去；输入框占位是「问{科目}里的词或概念…」。打开这一步本身不发任何消息。新开的问答会话里，第一句会被包成「/skill:domain 在「{科目标题}」科目（{科目 id}）里回答我下面这个问题：」加原话（`domain.askPrefix`），对话里仍只显示你打的那句。
 **会发生什么**：这个会话是只读的 `domain` 角色。学根按 `skills/domain/SKILL.md` 的顺序找答案：先本科目知识页、科目页小结、各课学习记录；不够再按概念页 `sources:` 读原书 PDF 那几页（一次不超过 10 页）；这个词在别的科目学过也可以答，并说明出自哪一科；库里、书上都没有时先说明「…都没有 X」，再用自己的知识答，开头写「以下是学根自己的解释，不在你的库里」。每个说法带出处。答完不改库、不制卡。
 **规则与限制**：
 - 第一问的消息带 `⟦xuegen:domain|科目|标题⟧` 标记；转录时把 `/skill:domain …` 前缀和标记去掉，气泡只显示原话（`apps/desktop/src/renderer/core/board/domain.ts:72-86`、`apps/desktop/src/renderer/core/chat/message-renderer.tsx:109-113`）。
-- 同一天同一科再点「问这门课 →」或总控「领域」行的 chip 会回到今天那个领域会话，不新开；没有今天那个才新建，且打开时不发话（`apps/desktop/src/renderer/core/board/use-domain-session.ts:50-97`）。
+- 同一天同一科再点「问这门课 →」或总控「知识点」行的 chip 会回到今天那个问答会话，不新开；没有今天那个才新建，且打开时不发话（`apps/desktop/src/renderer/core/board/use-domain-session.ts:50-97`）。
 - 只有新会话的第一问套前缀，之后的消息原样发（`apps/desktop/src/renderer/core/board/use-domain-session.ts:99-103`）。
 - `domain` 角色一律拒写：`write`/`edit`、`course_close`/`course_plan`/`cycle_open` 等专用工具和清单外工具都拒；读工具与 `bash` 照常（写保护靠沙盒）（`apps/desktop/src/agent/guard/roles.ts:123-126,270-273`）。
 - 技能规矩：按科目顺序找、找到够答就停；原书最多 10 页、不整章导出；不写文件、不制卡、不出检查理解题（`skills/domain/SKILL.md:16-33`）。
@@ -64,20 +64,20 @@ order: 60
 - 联网工具给总控、问答会话和自由会话（`webAllowed`，`apps/desktop/src/agent/guard/web-tools.ts:13-15`）；课程会话和书的会话不联网，会回「课程会话（ctm）不联网：查网页、搜论文请到总控或这一科的问答里问。」（`webDeniedReason`，`:17-19`）。读到的东西只当资料。
 
 **背后是谁**：扩展阅读卡 [bear/reading-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/reading-card.tsx)、知识点行 [bear/subject-concepts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-concepts.tsx)；解析 [core/content/reading.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/reading.ts)、文案 [core/content/reading-strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/reading-strings.ts)；技能 [skills/domain/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/SKILL.md)、[skills/reading/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/SKILL.md)。
-**相关**：[领域问答](#领域问答) · [科目页](#科目页) · [书房](/shelf) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[问这门课](#问这门课) · [科目页](#科目页) · [书房](/shelf) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 新词徽标与开课前回想
 
-**在哪、怎么用**：总控「领域」行的科目 chip 上会带「新 n」（`domainMergeStrings.fresh`）；问答会话不再画词表，所以组标题旁的「新」也就不再出现。另一处是总控「今天」块右边的「开课前回想一下」（`strings.panel.recallTitle`，说明 `recallCaption`「先想，想不起来再点开」）。
-**会发生什么**：「新 n」标的是这一科最近一节课存了几页概念页，超过 7 天就不标。回想块只列还有主课要上的课（今天没上完的，加上逾期最早的那节）：按上一节（如 D3）列它存过的概念页标题，最多 8 页，标题去掉「CTM：」这类课程前缀；点标题在阅读层打开那一页。页多了显示「还有 n 页」（`recallMore`），能开领域时点它进这一科的领域问答会话；块底「{科目} 全部概念页 → 领域」（`recallDomain`）也开领域问答。都不改库。
+**在哪、怎么用**：总控「知识点」行的科目 chip 上会带「新 n」（`domainMergeStrings.fresh`）；问答会话不再画词表，所以组标题旁的「新」也就不再出现。另一处是总控「今天」块右边的「开课前回想一下」（`strings.panel.recallTitle`，说明 `recallCaption`「先想，想不起来再点开」）。
+**会发生什么**：「新 n」标的是这一科最近一节课存了几页概念页，超过 7 天就不标。回想块只列还有主课要上的课（今天没上完的，加上逾期最早的那节）：按上一节（如 D3）列它存过的概念页标题，最多 8 页，标题去掉「CTM：」这类课程前缀；点标题在阅读层打开那一页。页多了显示「还有 n 页」（`recallMore`），能打开问答时点它进这一科的问答会话；块底「{科目} 全部概念页 → 知识点」（`recallDomain`）也打开问答。都不改库。
 **规则与限制**：
 - 「新 n」用科目列表里的 `latest`（最近一组）算：日期在今天往前 7 天内（含今天）才返回页数，否则 0；`FRESH_DAYS = 7`（`apps/desktop/src/renderer/core/board/domain.ts:146-159`、`apps/desktop/src/renderer/core/board/use-control-planbook.ts:281-291`）。
 - 「新 n」只看最近那组的日期是否在 7 天内，分组本身来自 `domain.glossary`（`apps/desktop/src/renderer/core/board/domain.ts:146-159`）；组标题旁的「新」（`freshGroup`）随词表一起撤了，函数和文案还在，2/2 或下一张单再清。
 - 回想每组最多 8 页（`RECALL_MAX = 8`），超出的只计数；上一节用课次减一（`D4`→`D3`）（`apps/desktop/src/renderer/core/board/recall.ts:13,31-45,102-115`）。
 - 回想只算 `day.roles[course] === "main"` 且没做完的课；今天没有就看逾期最早的那节；没有可回想的组时整块不显示（`apps/desktop/src/renderer/core/board/recall.ts:48-90`、`apps/desktop/src/renderer/skins/bear/recall-block.tsx:22`）。
-- 回想靠 `terms.list`（即 `course-terms.mjs list`）取存过的概念页，不是领域词表；数据种类 `terms.list`（`apps/desktop/src/main/data/handler.ts:130-136`、`skills/course/course-terms.mjs`）。
+- 回想靠 `terms.list`（即 `course-terms.mjs list`）取存过的概念页，不是知识点词表；数据种类 `terms.list`（`apps/desktop/src/main/data/handler.ts:130-136`、`skills/course/course-terms.mjs`）。
 - 回想块只在「今天」块显示、窗口够宽时出现，窄面板被 CSS 隐藏（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:194-200`、`apps/desktop/src/renderer/skins/bear/recall-block.tsx:1-10`）。
-- 领域行只在科目列表读到且非空时显示；超过 4 颗 chip 收进「另外 n 个 ▾」（`apps/desktop/src/renderer/skins/bear/domain-strip.tsx:22,43-47,71-79`）。
+- 知识点行只在科目列表读到且非空时显示；超过 4 颗 chip 收进「另外 n 个 ▾」（`apps/desktop/src/renderer/skins/bear/domain-strip.tsx:22,43-47,71-79`）。
 
-**背后是谁**：领域行 [bear/domain-strip.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/domain-strip.tsx)；回想块 [bear/recall-block.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/recall-block.tsx)；纯函数 [core/board/recall.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/recall.ts)、[core/board/terms.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/terms.ts)、[core/board/domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain.ts)；装配 [core/board/use-control-planbook.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-planbook.ts)；脚本 [skills/course/course-terms.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-terms.mjs)。
-**相关**：[科目页](#科目页) · [领域问答](#领域问答) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**背后是谁**：知识点行 [bear/domain-strip.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/domain-strip.tsx)；回想块 [bear/recall-block.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/recall-block.tsx)；纯函数 [core/board/recall.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/recall.ts)、[core/board/terms.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/terms.ts)、[core/board/domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain.ts)；装配 [core/board/use-control-planbook.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-planbook.ts)；脚本 [skills/course/course-terms.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-terms.mjs)。
+**相关**：[科目页](#科目页) · [问这门课](#问这门课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

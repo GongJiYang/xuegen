@@ -18,7 +18,7 @@ order: 100
 - **排序**：顺序固定按 `<库>/wiki/canvases/sidebar.json`（`core/nav/canvas-list.ts` 的 `applyLayout`，读写见[画布 · 侧栏按领域分组](/canvas#侧栏按领域分组)），点开、学习、改画布、时间变了都不改顺序；没有顺序文件时按原来那套（今天有课的在前、最近用过的在前、名字）排一次就固定住；置顶自己钉，取消置顶回原位，各领域顺序自己拖，删除领域里面的移到未归类；往日总控和「其他」沉底（`core/nav/folders.ts`）。全部列出，不再有「更多 N 张」。
 - **接着上课时记着的文件打不开**：不会把 `courseSessions` 改成空白新会话，而是在新打开的会话里重新出开场卡并暂存开场提示词；点「开始上课」发出去之后才把新会话文件记回 `courseSessions`（`use-course-sessions.ts` 的 `switchOnly` / `use-pending-course-file.ts`）。
 - **每天一个总控会话**：今天的总控不放进列表（它就是当前页）；第二天开新的，旧的按日期进「往日总控」（`folders.ts`，另见下方「每天一个总控会话」）。
-- **领域问答进「其他」**：「问这门课」的会话不单独建文件夹，统一进「其他」（`folders.ts`）。
+- **问这门课进「其他」**：「问这门课」的会话不单独建文件夹，统一进「其他」（`folders.ts`）。
 - **搜索**：用 `filterCanvasList`，搜的时候不分组平铺，每项右边写领域名，按名字对上的留下；对话标题对上的，把那几条列在这一项下面，点了直接打开；清空后回到原样，收起的还是收起的；往日总控、其他照旧按标题搜（`filterFolders`）；都没有时写「没有找到」。不搜正文。
 - **多会话同时回答**：学根能同时答几个会话，最多 4 个（`MAX_STREAMING`，`apps/desktop/src/agent/pool.ts:8`）；切走不打断、不弹框，正在答的会话在侧栏行上亮呼吸点，收在「以前的对话 N」里的那条在菜单里也亮（`apps/desktop/src/renderer/core/chat/use-busy-sessions.ts`）。开满 4 个还发，会提示「已有 4 个会话在回答，等一个答完再发。」（`apps/desktop/src/agent/index.ts:173-181`）。
 - **页签快捷键失效**：⌃Tab / ⌘0 还绑在旧的页签视图上，但侧栏模式收到的 `tabs` 恒为 `null`，按了不会有反应（`apps/desktop/src/renderer/skins/bear/shell.tsx:170`、`apps/desktop/src/renderer/skins/bear/use-tab-shortcuts.ts:12`）。⌘1–⌘5 仍是「课程与计划」抽屉里五个工具的快捷键（`shell.tsx:152-166`）。
@@ -35,7 +35,7 @@ order: 100
 - 主列表除当前会话所在文件夹外，还会并入其他会话文件夹里当天开始的会话、认得出的课程会话（开课标记 / 今日要点）和设置里记住的课程会话文件，所以今天落盘的课一定看得到（`main/data/sessions.ts` 的 `listSessions`、`main/data/handler.ts` 的 `sessions.list`）。
 - 标题按行推断：总控是「今日简报」，课程按课次，其余取第一条消息首行、最多 30 字、超出加「…」（`apps/desktop/src/renderer/core/board/session-list.ts:174-215`、`:63-64,85-88`）。认不出时用「自由提问」兜底（`strings.chat.freeSession`）。
 - 行按开始时间倒序、按本地日分组合并（`session-list.ts:295-307`）；开始时间取自会话文件名的时间戳（`apps/desktop/src/main/data/sessions.ts:19`）。
-- 点一行经 `guardSwitch`，打开时的角色由行推断：总控→control、课程→course、领域→只读 domain、书→book、其余→free（`session-list.ts:161-171`、`apps/desktop/src/renderer/core/board/use-session-list.ts:139-151`）。
+- 点一行经 `guardSwitch`，打开时的角色由行推断：总控→control、课程→course、问答→只读 domain、书→book、其余→free（`session-list.ts:161-171`、`apps/desktop/src/renderer/core/board/use-session-list.ts:139-151`）。
 - 列表在每次打开时重新拉一次，新开的会话才看得到（`use-session-list.ts:74-90`）。
 - 「开一门课」只列没学完的课，本周期主课（`day.roles[slug] === "main"`）在前、导读（`aux`）在后，其余按标题排序（`apps/desktop/src/renderer/core/board/open-courses.ts:48-81`）。
 
@@ -105,7 +105,7 @@ order: 100
 | 书的会话 | 和自由会话一样（`writeAllowed` 的 `free` 与 `book` 同一个分支）；只按这本书回答，要点标书内页码。不能碰计划类 | `roles.ts:306-310` |
 | 课程会话 | 共享位置；再加 `wiki/subjects`（本科目页）；知识页与课程页只能经 `course_close` 收课写（「讲解偏好」只改这一节，由收课暂存校验） | `roles.ts:280-303,179-191`；`skills/course/close/rules.mjs:203` |
 | 总控会话 | 共享位置；再加 `wiki/cycles`、`wiki/subjects*`、`wiki/profile.md`；课程页只经 `course_plan`；不直接写知识页 | `roles.ts:290-299,145-177` |
-| 领域会话 | 只读，写工具一律拒 | `roles.ts:273,304-305` |
+| 问答会话 | 只读，写工具一律拒 | `roles.ts:273,304-305` |
 
 - `course_close` 只有课程会话能用（`roles.ts:179-191`），`course_plan` / `cycle_open` 只有总控能用（`roles.ts:145-177`）；日历笔记任何角色都只经 `calendar.mjs` / `calendar_write` 写，不用文件工具（`roles.ts:133-138`）。
 - `wiki/reading` 和 `wiki/knowledge` 下的 `extracts` 子目录已经不在任何规则路径里（`apps/desktop/src/agent/guard/vault-paths.ts:81-108` 的 `rulePaths` 里没有这两项），写权限清单里也不再有它们。
@@ -118,7 +118,7 @@ order: 100
 **在哪、怎么用**：打开任何一次今天以前创建的课程会话，对话栏顶部出一条通知，右侧「关闭」（`strings.chat.dismiss`）。Bear 写「这是 MM-DD 的「科目名」对话，只留着看。」（这一节已学完或认不出是哪一节）或「这是 MM-DD 的「科目名」对话，这节还没上完，可以在这里上完。」（这节还没学完），右边都是「去画布 →」（`strings.notice.staleCourseAction`）；点了打开这科画布，不开始讲课。课名用科目名；这门课没有科目时整条照旧：「这是 MM-DD 的「课程名」会话。」+「开今天的课 →」（`strings.notice.staleSession` / `staleSessionAction`）。别的皮肤保持原样。
 **会发生什么**：点「去画布 →」打开这科画布，不开始讲课；没有科目时点「开今天的课 →」就在今天的新会话里开这一节课。点「关闭」只隐藏当前这一条通知，不切会话。这条通知只读，不写库、不调模型。
 **规则与限制**：
-- 只对**课程会话**触发：会话文件名的日期早于今天，且当前是课程（`activeCourse` 或会话角色是课程；`apps/desktop/src/renderer/core/board/session-freshness.ts`、`use-session-freshness.ts`）。不再要求是这门课记住的那个会话。自由、领域、总控、书的会话不触发；没有课程不提示。
+- 只对**课程会话**触发：会话文件名的日期早于今天，且当前是课程（`activeCourse` 或会话角色是课程；`apps/desktop/src/renderer/core/board/session-freshness.ts`、`use-session-freshness.ts`）。不再要求是这门课记住的那个会话。自由、问答、总控、书的会话不触发；没有课程不提示。
 - 日期来自会话文件名里的时间戳（`session-freshness.ts`），文案里只显示到 MM-DD；学没学完由 `lessonDoneOf` 看，认不出课次也按「只留着看」。
 - 核心层在 `NoticeItem` 的 `staleCourse` 字段带上 `{ slug, day, lessonDone, subject }`，Bear 在 `bear-notices.tsx` 换文字和动作；别的皮肤用原文字和动作。
 - 它与 60% 存档点的提示由同一个 hook 决定，同一时刻只出一条通知。

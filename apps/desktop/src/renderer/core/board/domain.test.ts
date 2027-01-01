@@ -176,6 +176,10 @@ describe("countEntries", () => {
 });
 
 describe("domainAskMessage", () => {
+  it("asks in 「科目」, not the sidebar word 「领域」", () => {
+    expect(strings.domain.askPrefix("编程范式", "paradigm")).toContain("在「编程范式」科目（paradigm）里");
+  });
+
   it("carries the domain marker with the subject as slug and the plain title", () => {
     const marker = splitActionMarker(domainAskMessage("paradigm", "编程范式", "闭包是什么"));
     expect(marker.action).toBe("domain");
@@ -203,6 +207,11 @@ describe("domainAskMessage", () => {
 describe("domainQuestion", () => {
   it("reads the user's own words back out of a 领域 question body", () => {
     const body = splitActionMarker(domainAskMessage("paradigm", "编程范式", "闭包是什么")).body;
+    expect(domainQuestion(body, "paradigm", "编程范式")).toBe("闭包是什么");
+  });
+
+  it("still strips an old question written with the 领域 prefix", () => {
+    const body = "/skill:domain 在「编程范式」领域（paradigm）里回答我下面这个问题：\n\n闭包是什么";
     expect(domainQuestion(body, "paradigm", "编程范式")).toBe("闭包是什么");
   });
 

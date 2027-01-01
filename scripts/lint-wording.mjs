@@ -342,6 +342,26 @@ export function extractMarkdownVisibleText(source) {
   return out.join("");
 }
 
+const AREA_WORD = "领域";
+const AREA_WORD_SAY = "知识点 / 问这门课（「领域」只指侧栏分组）";
+const AREA_WORD_SIDEBAR_FILE = /^apps\/desktop\/src\/renderer\/(?:core\/nav\/strings\.ts|skins\/bear\/sidebar[^/]*\.tsx)$/;
+const AREA_WORD_LEGACY_FILES = new Set([
+  "apps/desktop/src/renderer/core/board/domain.ts",
+  "apps/desktop/src/renderer/core/board/session-list.ts",
+]);
+
+export function findAreaWord(text, file) {
+  const key = toPosix(String(file ?? ""));
+  if (!key.startsWith("apps/desktop/src/renderer/")) return [];
+  if (AREA_WORD_LEGACY_FILES.has(key) || AREA_WORD_SIDEBAR_FILE.test(key)) return [];
+  const hits = [];
+  const lines = String(text ?? "").split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lines[index].includes(AREA_WORD)) hits.push({ line: index + 1, word: AREA_WORD, say: AREA_WORD_SAY });
+  }
+  return hits;
+}
+
 // ---------------------------------------------------------------------------
 // 文件收集与检查
 // ---------------------------------------------------------------------------
@@ -408,10 +428,12 @@ export function visibleTextOf(kind, source) {
 /** Scan one file's source. Exported for tests. */
 export function lintSource(kind, source, rules, file) {
   const text = visibleTextOf(kind, source);
-  return findBanned(text, rules, { file }).map((hit) => ({
+  const lines = text.split(/\r?\n/);
+  const hits = [...findBanned(text, rules, { file }), ...findAreaWord(text, file)].map((hit) => ({
     ...hit,
-    text: (text.split(/\r?\n/)[hit.line - 1] ?? "").trim().slice(0, 120),
+    text: (lines[hit.line - 1] ?? "").trim().slice(0, 120),
   }));
+  return hits.sort((left, right) => left.line - right.line);
 }
 
 /** Scan the whole tree. */

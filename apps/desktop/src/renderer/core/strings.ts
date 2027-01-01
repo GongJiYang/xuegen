@@ -533,13 +533,13 @@ export const strings = {
     pageLoading: "正在读这一页…",
     askTitle: (title: string): string => `问${title}`,
     askNote: "只按这个科目的知识页和学习记录回答",
-    stripTitle: "领域",
+    stripTitle: "知识点",
     stripNote: "忘了的词去这里问；只读，不改计划",
     chip: (pages: number, terms: number): string =>
       terms > 0 ? `${pages} 页 · ${terms} 个词` : `${pages} 页`,
     moreSubjects: (count: number): string => `另外 ${count} 个`,
     askPrefix: (title: string, subject: string): string =>
-      `/skill:domain 在「${title}」领域（${subject}）里回答我下面这个问题：\n\n`,
+      `/skill:domain 在「${title}」科目（${subject}）里回答我下面这个问题：\n\n`,
   },
   planbook: {
     views: { day: "日", week: "周", month: "月" },
@@ -985,7 +985,7 @@ export const strings = {
     recallCaption: "先想，想不起来再点开",
     recallEmpty: "这节没存概念页。",
     recallMore: (count: number): string => `还有 ${count} 页`,
-    recallDomain: (name: string): string => `${name} 全部概念页 → 领域`,
+    recallDomain: (name: string): string => `${name} 全部概念页 → 知识点`,
     blockLoading: "正在读…",
     /** Empty and failure copy per block. */
     shelfEmpty: "还没有在读的书。",
