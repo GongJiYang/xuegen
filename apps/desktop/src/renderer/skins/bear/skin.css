@@ -8327,6 +8327,8 @@
 [data-skin="bear"] .bear-side-area-head:hover .bear-side-area-count,
 [data-skin="bear"] .bear-side-area-head:focus-within .bear-side-area-count,
 [data-skin="bear"] .bear-side-area-head[data-menu-open="true"] .bear-side-area-count { opacity:0; }
+[data-skin="bear"] .bear-side-area-head:has(> .bear-side-ask) .bear-side-area-actions { width:auto; }
+[data-skin="bear"] .bear-side-area-head:has(> .bear-side-ask) .bear-side-area-count { position:absolute; right:4px; }
 [data-skin="bear"] .bear-side-area-action { width:24px; height:24px; flex:none; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--r-1); color:var(--soft); background:none; }
 [data-skin="bear"] .bear-side-area-action:hover { background:var(--gray-4); color:var(--ink); }
 [data-skin="bear"] .bear-side-area-action:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
