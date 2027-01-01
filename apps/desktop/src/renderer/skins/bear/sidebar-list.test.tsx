@@ -451,7 +451,7 @@ describe("侧栏一个列表", () => {
     const { container } = renderSidebar({ collapsed: true, canvases, layout, onOpenCanvas });
     const tiles = [...container.querySelectorAll<HTMLButtonElement>(".bear-side-tile")];
     expect(tiles).toHaveLength(7);
-    expect(tiles[0]?.textContent).toBe("…");
+    expect(tiles[0]?.textContent).toBe("没有");
     expect(tiles[0]?.getAttribute("aria-label")).toBe(canvasStrings.untitled);
     expect(tiles[1]?.textContent).toBe("😀数");
     expect(tiles[1]?.getAttribute("aria-label")).toBe("😀数学");

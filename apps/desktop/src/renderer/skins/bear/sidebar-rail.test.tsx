@@ -512,7 +512,9 @@ describe("窄栏按领域显示", () => {
         "plain",
       ]),
     );
+    await new Promise((resolve) => setTimeout(resolve, 50));
     const second = screen.getByRole("dialog", { name: "编程范式入门" });
+    expect(second.contains(document.activeElement)).toBe(true);
     expect(second.querySelector('.bear-side-row[data-key="canvas:b"]')).not.toBeNull();
     expect(second.querySelector('.bear-side-row[data-key="canvas:a"]')).toBeNull();
   });

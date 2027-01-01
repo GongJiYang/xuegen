@@ -128,11 +128,16 @@ export function SidebarRailArea(props: SidebarRailAreaProps): ReactElement {
           side="right"
           align="start"
           sideOffset={8}
+          collisionPadding={8}
           exitTransition={{ duration: 0 }}
           aria-label={area.name}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             focusRowInList(listRef.current, selectedKey);
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (document.activeElement === document.body) triggerRef.current?.focus();
           }}
           onEscapeKeyDown={(event) => {
             if (rename.renamingKey !== null) {

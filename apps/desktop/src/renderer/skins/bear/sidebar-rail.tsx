@@ -45,7 +45,7 @@ function RailTile({
         aria-current={selected ? "page" : undefined}
         onClick={() => onOpen(entry)}
       >
-        {railTileText(entry.name)}
+        {railTileText(label)}
         {entry.today && <span className="bear-side-tile-dot" aria-label="今天有课" />}
         {entry.waiting !== null && (
           <span className="bear-side-tile-ask" aria-label={askStrings.waitingDot} />
