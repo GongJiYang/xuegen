@@ -61,9 +61,6 @@ function recordCanvasBackup(backupDir: string | null, canvasId: string, raw: Buf
     const checksums = typeof manifest.checksums === "object" && manifest.checksums !== null ? manifest.checksums : {};
     (checksums as Record<string, string>)[rel] = hash;
     manifest.checksums = checksums;
-    const entries = Array.isArray(manifest.entries) ? manifest.entries : [];
-    entries.push({ path: rel, sha256: hash });
-    manifest.entries = entries;
     manifest.canvas = { id: canvasId, path: rel, sha256: hash };
     writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   } catch {

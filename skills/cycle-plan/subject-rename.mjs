@@ -1,13 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { jjCommit } from "../course/close/jj.mjs";
 
 const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const BAD_TITLE_RE = /[\[\]|]/;
-const LINK_TO_SUBJECT_RE = (id) => new RegExp(`\\[\\[subjects\\/${escapeRegExp(id)}(?:\\\\?\\|([^\\]]+))?\\]\\]`, "g");
-const ANY_SUBJECT_LINK_RE = /\[\[subjects\/([^\]|\\]+)(?:\\?\|([^\]]+))?\]\]/g;
+const ANY_SUBJECT_LINK_SOURCE = String.raw`\[\[subjects\/([^\]|\\]+)(?:\\?\|([^\]]+))?\]\]`;
+const COURSE_LINK_SOURCE = String.raw`\[\[courses\/([^\]|\\]+)(?:\\?\|([^\]]+))?\]\]`;
+const CYCLE_LINK_SOURCE = String.raw`\[\[cycles\/([^\]|\\]+)(?:\\?\|([^\]]+))?\]\]`;
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -36,17 +37,34 @@ function visibleChars(text) {
   return [...text];
 }
 
-export function deriveSubjectShort(oldTitle, oldShort, newTitle, explicitShort = null) {
-  if (explicitShort !== null && explicitShort !== undefined) return normalizeTitle(explicitShort);
-  if (newTitle.includes(oldShort)) return oldShort;
-  if (oldShort === oldTitle) return newTitle;
-  const compact = newTitle.replace(/\s+/g, "");
-  if (visibleChars(compact).length <= 4) return newTitle;
-  return visibleChars(compact).slice(0, 4).join("");
+function firstDelimiterIndex(text) {
+  let best = -1;
+  for (const token of [" ", "与", "和", "及", "（", "(", "："]) {
+    const at = text.indexOf(token);
+    if (at >= 0 && (best < 0 || at < best)) best = at;
+  }
+  return best;
 }
 
-export function subjectRenameShort(oldTitle, oldShort, newTitle, explicitShort = null) {
-  return deriveSubjectShort(oldTitle, oldShort, newTitle, explicitShort);
+function shortHeadAllowed(head) {
+  const chars = visibleChars(head);
+  if (chars.length < 1) return false;
+  if (/[\u3400-\u9fff]/u.test(head)) return chars.length <= 12;
+  return head.split(/\s+/).filter(Boolean).length <= 12;
+}
+
+export function deriveSubjectShort(oldTitle, oldShort, newTitle, explicitShort = null) {
+  if (explicitShort !== null && explicitShort !== undefined) return normalizeTitle(explicitShort);
+  if (oldShort === oldTitle) return newTitle;
+  if (newTitle.includes(oldShort)) return oldShort;
+  const compact = newTitle.replace(/\s+/g, "");
+  if (visibleChars(compact).length <= 6) return newTitle;
+  const cut = firstDelimiterIndex(newTitle);
+  if (cut > 0) {
+    const head = newTitle.slice(0, cut).trim();
+    if (shortHeadAllowed(head)) return head;
+  }
+  return visibleChars(compact).slice(0, 4).join("");
 }
 
 function lineParts(text) {
@@ -55,9 +73,7 @@ function lineParts(text) {
   for (const part of parts) {
     if (part === "") continue;
     const match = /^(.*?)(\r?\n)?$/.exec(part);
-    const content = match[1] ?? part;
-    const eol = match[2] ?? "";
-    out.push({ content, eol });
+    out.push({ content: match[1] ?? part, eol: match[2] ?? "" });
   }
   return out;
 }
@@ -72,125 +88,112 @@ function mapLines(text, fn) {
   return changed ? lines.join("") : text;
 }
 
-function replaceAliasInLink(match, oldTitle, newTitle) {
-  const raw = match[0];
-  const pipeAt = raw.indexOf("|");
-  if (pipeAt < 0) return raw;
-  const escaped = raw[pipeAt - 1] === "\\";
-  const pipeIndex = pipeAt;
-  const prefix = raw.slice(0, pipeIndex + 1);
-  const aliasPart = raw.slice(pipeIndex + 1, -2);
+function setLinkAlias(whole, newAlias) {
+  const pipeAt = whole.indexOf("|");
+  if (pipeAt < 0) return `[[${whole.slice(2, -2)}|${newAlias}]]`;
+  const aliasPart = whole.slice(pipeAt + 1, -2);
   const ws = /^(\s*)(.*?)(\s*)$/s.exec(aliasPart);
-  if (!ws) return raw;
-  if (ws[2] !== oldTitle) return raw;
-  const sep = escaped ? "" : "";
-  void sep;
-  const nextAlias = `${ws[1]}${newTitle}${ws[3]}`;
-  return `${prefix}${nextAlias}]]`;
+  if (!ws) return whole;
+  return `${whole.slice(0, pipeAt + 1)}${ws[1]}${newAlias}${ws[3]}]]`;
 }
 
-function transformLinksInLine(line, id, oldTitle, newTitle, aliasFor) {
-  const linkRe = LINK_TO_SUBJECT_RE(id);
-  let changed = false;
-  const next = line.replace(linkRe, (whole, aliasRaw) => {
+function subjectLinkSourceOf(id) {
+  return String.raw`\[\[subjects\/(${escapeRegExp(id)})(?:\\?\|([^\]]+))?\]\]`;
+}
+
+function transformLinkAlias(line, source, replacer) {
+  const re = new RegExp(source, "g");
+  return line.replace(re, (whole, target, aliasRaw) => {
     if (aliasRaw === undefined) return whole;
-    if (aliasFor === null) {
-      const piped = replaceAliasInLink([whole], oldTitle, newTitle);
-      if (piped !== whole) changed = true;
-      return piped;
-    }
-    const pipeAt = whole.indexOf("|");
-    const prefix = whole.slice(0, pipeAt + 1);
-    const aliasPart = whole.slice(pipeAt + 1, -2);
-    const ws = /^(\s*)(.*?)(\s*)$/s.exec(aliasPart);
-    if (!ws) return whole;
-    const nextAlias = aliasFor(ws[2]);
-    if (nextAlias === ws[2]) return whole;
-    changed = true;
-    return `${prefix}${ws[1]}${nextAlias}${ws[3]}]]`;
+    const ws = /^(\s*)(.*?)(\s*)$/s.exec(aliasRaw);
+    const alias = ws ? ws[2] : aliasRaw.trim();
+    const nextAlias = replacer(target.trim(), alias);
+    if (nextAlias === null || nextAlias === undefined || nextAlias === alias) return whole;
+    return setLinkAlias(whole, nextAlias);
   });
-  return changed ? next : line;
 }
 
-function isNameDelimiter(char) {
-  return char === undefined || /[\s、+·：:｜|\-/，,;；\[\]（）()【】]/.test(char);
+function splitTrailingParen(trimmed) {
+  const match = /^(.*?)(\s*(?:（[^（）]*）|\([^()]*\)))?$/s.exec(trimmed);
+  return { base: (match[1] ?? trimmed).trim(), suffix: match[2] ?? "" };
 }
 
-function boundaryBefore(text, start) {
-  if (start === 0) return true;
-  let index = start - 1;
-  while (index >= 0 && /\s/.test(text[index])) index -= 1;
-  return index < 0 || isNameDelimiter(text[index]);
+function replaceItem(item, oldTitle, newTitle) {
+  const ws = /^(\s*)(.*?)(\s*)$/s.exec(item);
+  if (!ws) return item;
+  const inner = ws[2];
+  if (inner === oldTitle) return `${ws[1]}${newTitle}${ws[3]}`;
+  const { base, suffix } = splitTrailingParen(inner);
+  if (base !== oldTitle) return item;
+  return `${ws[1]}${newTitle}${suffix}${ws[3]}`;
 }
 
-function boundaryAfter(text, end) {
-  if (end >= text.length) return true;
-  let index = end;
-  while (index < text.length && /\s/.test(text[index])) index += 1;
-  return index >= text.length || isNameDelimiter(text[index]);
-}
-
-function replaceWholeName(text, oldTitle, newTitle) {
-  if (oldTitle === "" || oldTitle === newTitle || !text.includes(oldTitle)) return text;
-  let out = "";
-  let at = 0;
-  let changed = false;
-  while (at < text.length) {
-    const found = text.indexOf(oldTitle, at);
-    if (found === -1) {
-      out += text.slice(at);
-      break;
-    }
-    const end = found + oldTitle.length;
-    if (boundaryBefore(text, found) && boundaryAfter(text, end)) {
-      out += text.slice(at, found) + newTitle;
-      changed = true;
-      at = end;
-    } else {
-      out += text.slice(at, end);
-      at = end;
-    }
-  }
-  return changed ? out : text;
-}
-
-function replaceExactOutsideLinks(text, oldTitle, newTitle) {
-  const pieces = text.split(/(\[\[[^\]]*\]\])/g);
+function replaceItems(text, separator, oldTitle, newTitle) {
+  const pieces = text.split(new RegExp(`(${escapeRegExp(separator)})`));
   let changed = false;
   const next = pieces.map((piece, index) => {
     if (index % 2 === 1) return piece;
-    const replaced = replaceWholeName(piece, oldTitle, newTitle);
+    const replaced = replaceItem(piece, oldTitle, newTitle);
     if (replaced !== piece) changed = true;
     return replaced;
   });
   return changed ? next.join("") : text;
 }
 
-function transformDelimitedLine(line, oldTitle, newTitle, splitRe) {
-  const pieces = line.split(new RegExp(`(${splitRe.source})`, splitRe.flags.includes("g") ? splitRe.flags : `${splitRe.flags}g`));
+function transformTitleChunk(chunk, oldTitle, newTitle) {
+  const pieces = chunk.split(/(\+)/);
   let changed = false;
   const next = pieces.map((piece, index) => {
     if (index % 2 === 1) return piece;
-    const ws = /^(\s*)(.*?)(\s*)$/s.exec(piece);
-    if (!ws || ws[2] !== oldTitle) return piece;
-    changed = true;
-    return `${ws[1]}${newTitle}${ws[3]}`;
+    if (/^\s*C\d+\s*$/.test(piece)) return piece;
+    const replaced = replaceItem(piece, oldTitle, newTitle);
+    if (replaced !== piece) changed = true;
+    return replaced;
+  });
+  return changed ? next.join("") : chunk;
+}
+
+function transformTitleByDot(text, oldTitle, newTitle) {
+  const pieces = text.split(/( · )/);
+  let changed = false;
+  const next = pieces.map((piece, index) => {
+    if (index % 2 === 1) return piece;
+    const replaced = transformTitleChunk(piece, oldTitle, newTitle);
+    if (replaced !== piece) changed = true;
+    return replaced;
+  });
+  return changed ? next.join("") : text;
+}
+
+function transformOutsideLinks(line, transform) {
+  const pieces = line.split(/(\[\[[^\]]*\]\])/);
+  let changed = false;
+  const next = pieces.map((piece, index) => {
+    if (index % 2 === 1) return piece;
+    const replaced = transform(piece);
+    if (replaced !== piece) changed = true;
+    return replaced;
   });
   return changed ? next.join("") : line;
 }
 
-function transformHeading(line, oldTitle, newTitle) {
-  const match = /^(\s*#\s+)(.*?)(\s*)$/s.exec(line);
-  if (!match) return line;
-  const next = replaceWholeName(match[2], oldTitle, newTitle);
-  return next === match[2] ? line : `${match[1]}${next}${match[3]}`;
+function transformIndexSegments(text, oldTitle, newTitle, splitPlus) {
+  const pieces = text.split(/( · | - )/);
+  let changed = false;
+  const next = pieces.map((piece, index) => {
+    if (index % 2 === 1) return piece;
+    const replaced = splitPlus ? transformTitleChunk(piece, oldTitle, newTitle) : replaceItem(piece, oldTitle, newTitle);
+    if (replaced !== piece) changed = true;
+    return replaced;
+  });
+  return changed ? next.join("") : text;
 }
 
-function transformCellItems(cell, oldTitle, newTitle) {
-  const ws = /^(\s*)(.*?)(\s*)$/s.exec(cell);
-  if (!ws) return cell;
-  const next = replaceWholeName(ws[2], oldTitle, newTitle);
-  return next === ws[2] ? cell : `${ws[1]}${next}${ws[3]}`;
+function transformCycleHeading(line, oldTitle, newTitle) {
+  const match = /^(\s*#\s+)(.*?)(\s*)$/s.exec(line);
+  if (!match) return line;
+  const next = transformTitleByDot(match[2], oldTitle, newTitle);
+  return next === match[2] ? line : `${match[1]}${next}${match[3]}`;
 }
 
 function transformTableCells(line, indexes, transform) {
@@ -214,7 +217,16 @@ function transformTableCells(line, indexes, transform) {
   return changed ? `${prefix}${parts.join("|")}${suffix}` : line;
 }
 
-function transformSubjectPage(text, newTitle) {
+function parseTableLineCells(line) {
+  const first = line.indexOf("|");
+  const last = line.lastIndexOf("|");
+  if (first < 0 || last <= first) return null;
+  const core = line.slice(first, last + 1);
+  const parts = core.split(/(?<!\\)\|/);
+  return { prefix: line.slice(0, first), suffix: line.slice(last + 1), parts };
+}
+
+function transformSubjectPageTitle(text, newTitle) {
   let done = false;
   return mapLines(text, (line) => {
     if (done || !/^\s*#\s+/.test(line)) return line;
@@ -225,45 +237,71 @@ function transformSubjectPage(text, newTitle) {
   });
 }
 
-function transformSubjectBoardLine(line, id, oldTitle, newTitle, inCurrent) {
-  let next = transformLinksInLine(line, id, oldTitle, newTitle, null);
-  next = replaceExactOutsideLinks(next, oldTitle, newTitle);
-  if (inCurrent) next = replaceExactOutsideLinks(next, oldTitle, newTitle);
-  return next;
-}
-
-function transformSubjectBoard(text, id, oldTitle, newTitle) {
+function transformSubjectBoard(text, rel, id, oldTitle, newTitle) {
+  const isSubjectsBoard = rel === "wiki/subjects.md";
+  const subjectLinkSource = subjectLinkSourceOf(id);
+  const hasSubjectLink = (line) => new RegExp(subjectLinkSource).test(line);
+  const hasCycleLink = (line) => new RegExp(CYCLE_LINK_SOURCE).test(line);
   let inCurrent = false;
+  let tableCols = null;
   return mapLines(text, (line) => {
     if (/^\s*##\s+当前周期\s*$/.test(line)) {
       inCurrent = true;
+      tableCols = null;
       return line;
     }
     if (/^\s*##\s+/.test(line)) {
       inCurrent = false;
+      tableCols = null;
       return line;
     }
-    return transformSubjectBoardLine(line, id, oldTitle, newTitle, inCurrent);
+    if (isSubjectsBoard && /^\s*\|/.test(line)) {
+      const parsed = parseTableLineCells(line);
+      if (parsed !== null) {
+        const texts = parsed.parts.slice(1, -1).map((part) => part.trim());
+        if (texts.includes("主项")) {
+          tableCols = {
+            main: texts.indexOf("主项"),
+            aux: texts.findIndex((text) => text.startsWith("\u8f85\u52a9")),
+          };
+          return line;
+        }
+        if (texts.every((text) => text === "" || /^-+$/.test(text))) return line;
+        if (texts[0] !== undefined && /\[\[cycles\//.test(texts[0])) {
+          const cols = tableCols ?? (texts.length === 3 ? { main: 1, aux: 2 } : texts.length >= 6 ? { main: 3, aux: 4 } : null);
+          if (cols !== null) {
+            const indexes = [cols.main, cols.aux].filter((col) => col >= 0);
+            return transformTableCells(line, indexes, (cell) => replaceItems(cell, "、", oldTitle, newTitle));
+          }
+        }
+      }
+    }
+    const isCurrentCycle = isSubjectsBoard && inCurrent && /^\s*-\s*C\d+\s*·\s*/.test(line);
+    if (!hasSubjectLink(line) && !hasCycleLink(line) && !isCurrentCycle) return line;
+    let next = line;
+    if (hasSubjectLink(line)) {
+      next = transformLinkAlias(next, subjectLinkSource, (_target, alias) => (alias === oldTitle ? newTitle : null));
+    }
+    if (hasCycleLink(line)) {
+      next = transformLinkAlias(next, CYCLE_LINK_SOURCE, (_target, alias) => transformTitleByDot(alias, oldTitle, newTitle));
+    }
+    if (hasSubjectLink(line) || hasCycleLink(line)) {
+      const splitPlus = hasCycleLink(line);
+      next = transformOutsideLinks(next, (piece) => transformIndexSegments(piece, oldTitle, newTitle, splitPlus));
+    } else if (isCurrentCycle) {
+      const prefix = /^(\s*-\s*)(.*)$/s.exec(next);
+      if (prefix) {
+        const body = transformTitleByDot(prefix[2], oldTitle, newTitle);
+        if (body !== prefix[2]) next = `${prefix[1]}${body}`;
+      }
+    }
+    return next;
   });
-}
-
-function parseTableLineCells(line) {
-  const first = line.indexOf("|");
-  const last = line.lastIndexOf("|");
-  if (first < 0 || last <= first) return null;
-  const core = line.slice(first, last + 1);
-  const parts = core.split(/(?<!\\)\|/);
-  return { prefix: line.slice(0, first), suffix: line.slice(last + 1), parts };
 }
 
 function transformRoute(text, oldTitle, newTitle) {
   let section = "";
-  let h1Done = false;
   return mapLines(text, (line) => {
-    if (!h1Done && /^\s*#\s+/.test(line)) {
-      h1Done = true;
-      return transformHeading(line, oldTitle, newTitle);
-    }
     const h2 = /^\s*##\s+(.+?)\s*$/.exec(line);
     if (h2) {
       section = h2[1];
@@ -273,31 +311,18 @@ function transformRoute(text, oldTitle, newTitle) {
     if (section === "Cycles") {
       const parsed = parseTableLineCells(line);
       if (parsed === null) return line;
-      let changed = false;
-      for (const cellIndex of [3, 4]) {
-        const at = cellIndex + 1;
-        if (at <= 0 || at >= parsed.parts.length - 1) continue;
-        const next = transformCellItems(parsed.parts[at], oldTitle, newTitle);
-        if (next !== parsed.parts[at]) {
-          parsed.parts[at] = next;
-          changed = true;
-        }
-      }
-      return changed ? `${parsed.prefix}${parsed.parts.join("|")}${parsed.suffix}` : line;
+      const indexes = [3, 4].filter((cellIndex) => cellIndex + 1 > 0 && cellIndex + 1 < parsed.parts.length - 1);
+      return transformTableCells(line, indexes, (cell) => replaceItems(cell, "、", oldTitle, newTitle));
     }
     if (section === "分层") {
       const colon = line.indexOf("：");
       if (colon < 0 || !/^\s*-\s*/.test(line)) return line;
       const right = line.slice(colon + 1);
-      const next = transformCellItems(right, oldTitle, newTitle);
+      const next = replaceItems(right, "、", oldTitle, newTitle);
       return next === right ? line : `${line.slice(0, colon + 1)}${next}`;
     }
     if (section === "资料") {
-      return transformTableCells(line, [0], (cell) => {
-        const ws = /^(\s*)(.*?)(\s*)$/s.exec(cell);
-        if (!ws || ws[2] !== oldTitle) return cell;
-        return `${ws[1]}${newTitle}${ws[3]}`;
-      });
+      return transformTableCells(line, [0], (cell) => replaceItem(cell, oldTitle, newTitle));
     }
     return line;
   });
@@ -327,11 +352,10 @@ function otherTemplateShorts(text, id) {
   if (range === null) return new Set();
   const set = new Set();
   for (const line of lines.slice(range.start + 1, range.end)) {
-    for (const match of line.content.matchAll(ANY_SUBJECT_LINK_RE)) {
+    for (const match of line.content.matchAll(new RegExp(ANY_SUBJECT_LINK_SOURCE, "g"))) {
       const target = match[1].trim();
       if (target === id) continue;
-      const alias = (match[2] ?? match[1]).trim();
-      set.add(alias);
+      set.add((match[2] ?? match[1]).trim());
     }
   }
   return set;
@@ -342,7 +366,7 @@ function cycleOldShort(text, id) {
   const range = cycleTemplateRange(lines);
   if (range === null) return null;
   for (const line of lines.slice(range.start + 1, range.end)) {
-    for (const match of line.content.matchAll(ANY_SUBJECT_LINK_RE)) {
+    for (const match of line.content.matchAll(new RegExp(ANY_SUBJECT_LINK_SOURCE, "g"))) {
       if (match[1].trim() !== id) continue;
       if (match[2] === undefined) continue;
       return match[2].trim();
@@ -351,29 +375,93 @@ function cycleOldShort(text, id) {
   return null;
 }
 
-function transformCycle(text, id, oldTitle, newTitle, shortForCycle) {
+function cycleShortPair(text, id, newTitle, shortForCycle, collide = true) {
+  const oldShort = cycleOldShort(text, id);
+  if (oldShort === null) return { oldShort: null, afterShort: null };
+  const others = otherTemplateShorts(text, id);
+  let computed = shortForCycle(oldShort);
+  if (collide && others.has(computed)) computed = newTitle;
+  return { oldShort, afterShort: computed };
+}
+
+function transformCycle(text, id, oldTitle, newTitle, shortForCycle, collide = true) {
   const lines = lineParts(text);
   const range = cycleTemplateRange(lines);
-  const oldShort = cycleOldShort(text, id);
-  let afterShort = null;
-  if (oldShort !== null) {
-    const others = otherTemplateShorts(text, id);
-    let computed = shortForCycle(oldShort);
-    if (others.has(computed)) computed = newTitle;
-    afterShort = computed;
-  }
+  const pair = cycleShortPair(text, id, newTitle, shortForCycle, collide);
+  const h1At = lines.findIndex((item) => /^\s*#\s+/.test(item.content));
   const replaced = lines.map((line, index) => {
     let content = line.content;
-    if (index === lines.findIndex((item) => /^\s*#\s+/.test(item.content))) {
-      content = transformHeading(content, oldTitle, newTitle);
-    }
-    if (range !== null && index > range.start && index < range.end && afterShort !== null) {
-      content = transformLinksInLine(content, id, oldTitle, newTitle, () => afterShort);
+    if (index === h1At) content = transformCycleHeading(content, oldTitle, newTitle);
+    if (range !== null && index > range.start && index < range.end && pair.afterShort !== null) {
+      content = transformLinkAlias(content, subjectLinkSourceOf(id), () => pair.afterShort);
     }
     return `${content}${line.eol}`;
   });
-  const next = replaced.join("");
-  return { text: next, oldShort, afterShort };
+  return { text: replaced.join(""), oldShort: pair.oldShort, afterShort: pair.afterShort };
+}
+
+function transformCourseAliases(text, file, courseSlugs, mode) {
+  const lines = lineParts(text);
+  const occurrence = new Map();
+  const changedEntries = [];
+  let changed = false;
+  const out = lines.map((line) => {
+    let last = 0;
+    let rebuilt = "";
+    let touchedLine = false;
+    for (const match of line.content.matchAll(new RegExp(COURSE_LINK_SOURCE, "g"))) {
+      const whole = match[0];
+      const start = match.index ?? 0;
+      const target = match[1].trim();
+      const aliasRaw = match[2];
+      let replacement = whole;
+      if (courseSlugs.has(target)) {
+        const count = (occurrence.get(target) ?? 0) + 1;
+        occurrence.set(target, count);
+        if (aliasRaw !== undefined) {
+          const ws = /^(\s*)(.*?)(\s*)$/s.exec(aliasRaw);
+          const alias = ws ? ws[2] : aliasRaw.trim();
+          if (mode.restore) {
+            const entry = mode.entries.find((item) => item.course === target && item.occurrence === count);
+            if (entry !== undefined && alias === entry.to) {
+              replacement = setLinkAlias(whole, entry.from);
+              if (replacement !== whole) {
+                changed = true;
+                touchedLine = true;
+                changedEntries.push({ file, course: target, from: entry.to, to: entry.from, occurrence: count });
+              }
+            }
+          } else {
+            const nextAlias = mode.aliasMap.get(alias);
+            if (nextAlias !== undefined && nextAlias !== alias) {
+              replacement = setLinkAlias(whole, nextAlias);
+              changed = true;
+              touchedLine = true;
+              changedEntries.push({ file, course: target, from: alias, to: nextAlias, occurrence: count });
+            }
+          }
+        }
+      }
+      rebuilt += line.content.slice(last, start) + replacement;
+      last = start + whole.length;
+    }
+    if (!touchedLine) return line.content;
+    rebuilt += line.content.slice(last);
+    return rebuilt;
+  });
+  return {
+    text: changed ? out.map((content, index) => `${content}${lines[index].eol}`).join("") : text,
+    entries: changedEntries,
+  };
+}
+
+function courseSlugsOf(text) {
+  const slugs = new Set();
+  for (const match of text.matchAll(new RegExp(COURSE_LINK_SOURCE, "g"))) {
+    const slug = match[1].trim();
+    if (slug !== "") slugs.add(slug);
+  }
+  return slugs;
 }
 
 async function vaultReal(root) {
@@ -445,7 +533,7 @@ function routeNamesOf(text) {
         const cell = parsed.parts[at].trim();
         if (cell === "" || cell === "—") continue;
         for (const item of cell.split("、")) {
-          const name = item.trim();
+          const name = splitTrailingParen(item.trim()).base;
           if (name !== "" && name !== "—") names.push(name);
         }
       }
@@ -453,7 +541,7 @@ function routeNamesOf(text) {
       const colon = line.indexOf("：");
       if (colon < 0 || !/^\s*-\s*/.test(line)) continue;
       for (const item of line.slice(colon + 1).split("、")) {
-        const name = item.trim();
+        const name = splitTrailingParen(item.trim()).base;
         if (name !== "") names.push(name);
       }
     } else if (section === "资料") {
@@ -467,7 +555,7 @@ function routeNamesOf(text) {
   return names;
 }
 
-async function loadSubjectTitles(subjectsDir) {
+async function loadSubjectFiles(subjectsDir) {
   let names;
   try {
     names = await readdir(subjectsDir);
@@ -477,16 +565,23 @@ async function loadSubjectTitles(subjectsDir) {
   const out = [];
   for (const name of names.filter((item) => item.endsWith(".md")).sort()) {
     const file = join(subjectsDir, name);
-    const info = await lstat(file);
+    let info;
+    try {
+      info = await lstat(file);
+    } catch {
+      continue;
+    }
     if (!info.isFile() || info.isSymbolicLink()) continue;
-    const text = await readFile(file, "utf8");
-    out.push({ id: basename(name, ".md"), title: extractSubjectTitle(text, basename(name, ".md")) });
+    const buffer = await readFile(file);
+    const text = buffer.toString("utf8");
+    const id = basename(name, ".md");
+    out.push({ id, rel: `wiki/subjects/${name}`, abs: file, buffer, text, title: extractSubjectTitle(text, id) });
   }
   return out;
 }
 
-function restoreShortFor(restore, rel, cycleId, fallback) {
-  if (restore === null || restore === undefined) return fallback();
+function restoreShortValue(restore, rel, cycleId) {
+  if (restore === null || restore === undefined) return null;
   const shorts = restore.shorts;
   if (shorts !== undefined && shorts !== null) {
     const keys = [rel, `wiki/${rel}`, basename(rel), basename(rel, ".md"), cycleId].filter(Boolean);
@@ -495,7 +590,21 @@ function restoreShortFor(restore, rel, cycleId, fallback) {
     }
   }
   if (typeof restore.short === "string" && restore.short !== "") return restore.short;
-  return fallback();
+  return null;
+}
+
+function restoreAliasesOf(restore) {
+  if (restore === null || restore === undefined || !Array.isArray(restore.courseAliases)) return [];
+  return restore.courseAliases.filter(
+    (item) =>
+      item !== null &&
+      typeof item === "object" &&
+      typeof item.file === "string" &&
+      typeof item.course === "string" &&
+      typeof item.from === "string" &&
+      typeof item.to === "string" &&
+      typeof item.occurrence === "number",
+  );
 }
 
 export async function renameSubject(vaultArg, options) {
@@ -521,14 +630,13 @@ export async function renameSubject(vaultArg, options) {
   const subjectFile = join(vaultAbs, subjectRel);
   if (!(await checkFileTarget(rootReal, subjectFile, `科目页 ${subjectRel}`))) throw new Error(`找不到这一科：${id}`);
 
-  const allTitles = await loadSubjectTitles(subjectsDir);
-  const currentTitles = allTitles.filter((item) => item.id === id);
-  if (currentTitles.length === 0) throw new Error(`找不到这一科：${id}`);
+  const allSubjects = await loadSubjectFiles(subjectsDir);
+  if (!allSubjects.some((item) => item.id === id)) throw new Error(`找不到这一科：${id}`);
   const subjectBefore = await readFile(subjectFile);
   const subjectText = subjectBefore.toString("utf8");
   const oldTitle = extractSubjectTitle(subjectText, id);
 
-  for (const item of allTitles) {
+  for (const item of allSubjects) {
     if (item.id === id) continue;
     if (titleKey(item.title) === titleKey(title)) throw new Error(`已经有一个科目叫「${title}」了`);
   }
@@ -537,9 +645,12 @@ export async function renameSubject(vaultArg, options) {
     { rel: "wiki/subjects.md", label: "科目表" },
     { rel: "wiki/index.md", label: "索引页" },
   ];
+  const boardFiles = new Map();
   for (const item of optionalFiles) {
     const abs = join(vaultAbs, item.rel);
     await checkFileTarget(rootReal, abs, item.label);
+    const before = await readIfExists(abs);
+    if (before !== null) boardFiles.set(item.rel, { abs, before, text: before.toString("utf8") });
   }
   const cyclesDir = join(vaultAbs, "wiki", "cycles");
   const hasCycles = await checkDir(rootReal, cyclesDir, "周期目录");
@@ -549,76 +660,108 @@ export async function renameSubject(vaultArg, options) {
     for (const name of names) {
       const abs = join(cyclesDir, name);
       await checkFileTarget(rootReal, abs, `周期页 ${name}`);
-      cycleFiles.push({ name, rel: `wiki/cycles/${name}`, abs });
+      const before = await readIfExists(abs);
+      if (before === null) continue;
+      const text = before.toString("utf8");
+      cycleFiles.push({ name, rel: `wiki/cycles/${name}`, abs, before, text });
     }
   }
   const routeFile = cycleFiles.find((item) => item.name === "route.md") ?? null;
-  const routeText = routeFile === null ? null : (await readFile(routeFile.abs)).toString("utf8");
-  if (routeText !== null) {
-    const builtKeys = new Set(allTitles.map((item) => titleKey(item.title)));
+  if (routeFile !== null) {
+    const builtKeys = new Set(allSubjects.map((item) => titleKey(item.title)));
     builtKeys.add(titleKey(oldTitle));
-    for (const name of routeNamesOf(routeText)) {
+    for (const name of routeNamesOf(routeFile.text)) {
       const key = titleKey(name);
       if (builtKeys.has(key)) continue;
       if (key === titleKey(title)) throw new Error(`路线里有一科叫「${name}」，还没建页，换个名字`);
     }
   }
 
+  const cycleMetas = cycleFiles.map((file) => {
+    if (file.name === "route.md") return { ...file, route: true };
+    const cycleId = parseCycleId(file.text);
+    const restoredShort = restoreShortValue(restore, file.rel, cycleId);
+    const shortForCycle = (fallbackOldShort) =>
+      restoredShort ?? shortOption ?? deriveSubjectShort(oldTitle, fallbackOldShort, title);
+    const collide = restoredShort === null;
+    const sameTitleNoShort =
+      oldTitle === title && shortOption === null && restoredShort === null && (restore === null || restore.shorts === undefined);
+    const oldCycleShort = cycleOldShort(file.text, id);
+    const pair = sameTitleNoShort
+      ? { oldShort: oldCycleShort, afterShort: oldCycleShort }
+      : cycleShortPair(file.text, id, title, shortForCycle, collide);
+    return { ...file, route: false, cycleId, shortForCycle, collide, sameTitleNoShort, pair };
+  });
+
+  const aliasMap = new Map();
+  for (const meta of cycleMetas) {
+    if (meta.route || meta.pair.oldShort === null || meta.pair.afterShort === null) continue;
+    if (!aliasMap.has(meta.pair.oldShort)) aliasMap.set(meta.pair.oldShort, meta.pair.afterShort);
+  }
+  aliasMap.set(oldTitle, title);
+  const courseSlugs = courseSlugsOf(subjectText);
+  const restoreAliases = restoreAliasesOf(restore);
+  const isRestore = restore !== null && restore !== undefined;
+  const pendingAliases = [];
+  const applyCourseAliases = (text, rel) => {
+    if (isRestore) {
+      const entries = restoreAliases.filter((item) => item.file === rel);
+      if (entries.length === 0) return text;
+      const result = transformCourseAliases(text, rel, courseSlugs, { restore: true, entries });
+      pendingAliases.push(...result.entries);
+      return result.text;
+    }
+    if (courseSlugs.size === 0) return text;
+    const result = transformCourseAliases(text, rel, courseSlugs, { aliasMap });
+    pendingAliases.push(...result.entries);
+    return result.text;
+  };
+
   const updates = [];
-  const updatesByRel = new Map();
   const addUpdate = (rel, abs, beforeBuffer, afterText) => {
     const afterBuffer = Buffer.from(afterText, "utf8");
     if (afterBuffer.equals(beforeBuffer)) return;
-    const entry = { rel, abs, beforeBuffer, afterBuffer, beforeText: beforeBuffer.toString("utf8") };
-    updates.push(entry);
-    updatesByRel.set(rel, entry);
+    updates.push({ rel, abs, beforeBuffer, afterBuffer });
   };
 
-  addUpdate(subjectRel, subjectFile, subjectBefore, transformSubjectPage(subjectText, title));
+  let subjectAfter = transformSubjectPageTitle(subjectText, title);
+  subjectAfter = applyCourseAliases(subjectAfter, subjectRel);
+  addUpdate(subjectRel, subjectFile, subjectBefore, subjectAfter);
+
+  for (const name of ["wiki/subjects.md", "wiki/index.md"]) {
+    const item = boardFiles.get(name);
+    if (item === undefined) continue;
+    addUpdate(name, item.abs, item.before, transformSubjectBoard(item.text, name, id, oldTitle, title));
+  }
+
+  for (const item of allSubjects) {
+    if (item.id === id) continue;
+    const after = applyCourseAliases(item.text, item.rel);
+    addUpdate(item.rel, item.abs, item.buffer, after);
+  }
 
   const subjectShortBefore = [];
   const subjectShortAfter = [];
   const cycleShortBefore = {};
   const cycleShortAfter = {};
-  for (const name of ["wiki/subjects.md", "wiki/index.md"]) {
-    const abs = join(vaultAbs, name);
-    const before = await readIfExists(abs);
-    if (before === null) continue;
-    const after = transformSubjectBoard(before.toString("utf8"), id, oldTitle, title);
-    addUpdate(name, abs, before, after);
-  }
-
-  for (const file of cycleFiles) {
-    const before = await readIfExists(file.abs);
-    if (before === null) continue;
-    const beforeText = before.toString("utf8");
-    if (file.name === "route.md") {
-      addUpdate(file.rel, file.abs, before, transformRoute(beforeText, oldTitle, title));
-      continue;
+  for (const meta of cycleMetas) {
+    let after = meta.text;
+    if (meta.route) {
+      after = transformRoute(after, oldTitle, title);
+    } else {
+      const result = meta.sameTitleNoShort
+        ? { text: meta.text, oldShort: meta.pair.oldShort, afterShort: meta.pair.afterShort }
+        : transformCycle(meta.text, id, oldTitle, title, meta.shortForCycle, meta.collide);
+      after = result.text;
+      if (result.oldShort !== null) {
+        subjectShortBefore.push(result.oldShort);
+        subjectShortAfter.push(result.afterShort);
+        cycleShortBefore[meta.rel] = result.oldShort;
+        cycleShortAfter[meta.rel] = result.afterShort;
+      }
     }
-    const cycleId = parseCycleId(beforeText);
-    const oldShort = cycleOldShort(beforeText, id);
-    const shortForCycle = (fallbackOldShort) =>
-      restoreShortFor(
-        restore,
-        file.rel,
-        cycleId,
-        () =>
-          shortOption ??
-          deriveSubjectShort(oldTitle, fallbackOldShort, title),
-      );
-    const sameTitleNoShort = oldTitle === title && shortOption === null && (restore === null || restore.shorts === undefined);
-    const oldCycleShort = cycleOldShort(beforeText, id);
-    const result = sameTitleNoShort
-      ? { text: beforeText, oldShort: oldCycleShort, afterShort: oldCycleShort }
-      : transformCycle(beforeText, id, oldTitle, title, shortForCycle);
-    addUpdate(file.rel, file.abs, before, result.text);
-    if (result.oldShort !== null) {
-      subjectShortBefore.push(result.oldShort);
-      subjectShortAfter.push(result.afterShort);
-      cycleShortBefore[file.rel] = result.oldShort;
-      cycleShortAfter[file.rel] = result.afterShort;
-    }
+    after = applyCourseAliases(after, meta.rel);
+    addUpdate(meta.rel, meta.abs, meta.before, after);
   }
 
   const uniqueShort = (values) => {
@@ -635,6 +778,7 @@ export async function renameSubject(vaultArg, options) {
     before.shorts = { ...cycleShortBefore };
     after.shorts = { ...cycleShortAfter };
   }
+  if (pendingAliases.length > 0) before.courseAliases = pendingAliases;
 
   if (updates.length === 0) {
     return { ok: true, id, changed: false, before, after, files: [], backup: null, jj: "skipped" };
@@ -662,7 +806,6 @@ export async function renameSubject(vaultArg, options) {
       version: 1,
       kind: "subject-rename",
       time: new Date().toISOString(),
-      at: new Date().toISOString(),
       id,
       oldTitle,
       newTitle: title,
@@ -672,7 +815,6 @@ export async function renameSubject(vaultArg, options) {
       after,
       files: updates.map((item) => item.rel),
       checksums: Object.fromEntries(updates.map((item) => [item.rel, sha256Of(item.beforeBuffer)])),
-      entries: updates.map((item) => ({ path: item.rel, sha256: sha256Of(item.beforeBuffer) })),
     };
     await writeFile(join(backupArg, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   }
@@ -695,12 +837,7 @@ export async function renameSubject(vaultArg, options) {
       const tmp = join(dirname(item.abs), `.${basename(item.abs)}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
       try {
         await writeFile(tmp, item.afterBuffer);
-        try {
-          const { chmod } = await import("node:fs/promises");
-          await chmod(tmp, beforeStat.mode & 0o777);
-        } catch {
-          void 0;
-        }
+        await chmod(tmp, beforeStat.mode & 0o777);
         await rename(tmp, item.abs);
       } catch (error) {
         try {

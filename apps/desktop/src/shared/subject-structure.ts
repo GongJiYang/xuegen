@@ -53,10 +53,19 @@ export interface SubjectCreateResponseMap {
   "subject.create": { ok: true; id: string; title: string; created: boolean; jj?: string };
 }
 
+export interface CourseAliasChange {
+  file: string;
+  course: string;
+  from: string;
+  to: string;
+  occurrence: number;
+}
+
 export interface SubjectRenameName {
   title: string;
   short: string | null;
   shorts?: Record<string, string>;
+  courseAliases?: CourseAliasChange[];
 }
 
 export interface SubjectRenameCanvas {
@@ -94,13 +103,35 @@ function isStringRecord(value: unknown): value is Record<string, string> {
   return Object.values(value).every((item) => typeof item === "string");
 }
 
+function isCourseAliasChange(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    Object.keys(record).every((key) => ["file", "course", "from", "to", "occurrence"].includes(key)) &&
+    typeof record.file === "string" &&
+    typeof record.course === "string" &&
+    typeof record.from === "string" &&
+    typeof record.to === "string" &&
+    typeof record.occurrence === "number" &&
+    Number.isInteger(record.occurrence) &&
+    record.occurrence >= 1
+  );
+}
+
 function isRenameName(value: unknown): value is SubjectRenameName {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
-  if (!Object.keys(record).every((key) => key === "title" || key === "short" || key === "shorts")) return false;
+  if (
+    !Object.keys(record).every((key) =>
+      ["title", "short", "shorts", "courseAliases"].includes(key),
+    )
+  ) {
+    return false;
+  }
   if (typeof record.title !== "string" || record.title.trim().length === 0 || record.title.length > 60) return false;
   if (!(record.short === null || typeof record.short === "string")) return false;
   if (record.shorts !== undefined && !isStringRecord(record.shorts)) return false;
+  if (record.courseAliases !== undefined && (!Array.isArray(record.courseAliases) || !record.courseAliases.every(isCourseAliasChange))) return false;
   return true;
 }
 

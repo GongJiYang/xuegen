@@ -267,13 +267,19 @@ async function jsonCli(script, args) {
   return JSON.parse((await run("node", [script, ...args, "--json"])).stdout);
 }
 
-test("deriveSubjectShort 规则表：包含旧短名不动、旧短名等于旧名用新名、新名不超 4 字用新名、其余去空白取前 4 个", () => {
+test("deriveSubjectShort 规则表：显式优先、包含旧短名不动、旧名换新名、去空白不超过 6 字、第一个分隔前 1-12 字、否则前 4 字", () => {
+  assert.equal(deriveSubjectShort("旧", "旧短", "新名", "指定"), "指定");
   assert.equal(deriveSubjectShort("离散数学", "离散", "离散数学进阶", null), "离散");
   assert.equal(deriveSubjectShort("离散数学", "离散数学", "线性代数与几何", null), "线性代数与几何");
   assert.equal(deriveSubjectShort("离散数学", "离散", "集合", null), "集合");
-  assert.equal(deriveSubjectShort("离散数学", "离散", "抽象代数入门", null), "抽象代数");
-  assert.equal(deriveSubjectShort("C 与系统编程", "C系", "C 与系统编程进阶", null), "C与系统");
-  assert.equal(deriveSubjectShort("旧", "旧", "指定的短名", "指定"), "指定");
+  assert.equal(deriveSubjectShort("离散数学", "离散", "抽象代数入门", null), "抽象代数入门");
+  assert.equal(deriveSubjectShort("证明", "证明", "证明与组合", null), "证明与组合");
+  assert.equal(deriveSubjectShort("程序设计", "设计", "编程语言与编程范式", null), "编程语言");
+  assert.equal(deriveSubjectShort("English", "旧短", "Observability Engineering", null), "Observability");
+  assert.equal(deriveSubjectShort("C 与系统编程", "C系", "C 与系统编程进阶", null), "C");
+  assert.equal(deriveSubjectShort("旧", "旧短", "操作系统（第二版）", null), "操作系统");
+  assert.equal(deriveSubjectShort("旧", "旧短", "数据库系统：原理与实现", null), "数据库系统");
+  assert.equal(deriveSubjectShort("旧", "旧短", "一二三四五六七八九十甲乙丙与某", null), "一二三四");
 });
 
 test("改名：只改该改的文件与行，周期、短名、路线、分层、资料、索引都对，日志和正文不改", async () => {
@@ -338,8 +344,11 @@ test("改名：只改该改的文件与行，周期、短名、路线、分层�
     assert.equal(manifest.oldShort, "系统");
     assert.equal(manifest.newShort, "系统");
     assert.equal(manifest.files.length, result.files.length);
-    assert.equal(manifest.entries.length, result.files.length);
-    assert.ok(manifest.entries.every((item) => /^[0-9a-f]{64}$/.test(item.sha256)));
+    assert.equal(Object.keys(manifest.checksums).length, result.files.length);
+    assert.ok(Object.values(manifest.checksums).every((value) => /^[0-9a-f]{64}$/.test(value)));
+    assert.equal(manifest.entries, undefined);
+    assert.equal(manifest.at, undefined);
+    assert.equal(typeof manifest.time, "string");
     assert.ok((await readFile(join(backup, "wiki/subjects/systems.md"))).equals(before.get("wiki/subjects/systems.md")));
 
     const day = await jsonCli(CYCLE, ["day", vault, "--date", "2026-11-02", "--json"]);
@@ -564,7 +573,13 @@ test("随机生成 200 组名字，改名再撤销逐字节一样", async () => 
   const vault = await makeVault();
   const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-random-"));
   try {
-    const before = await snapshot(vault);
+    const indexFile = join(vault, "wiki/index.md");
+    const boardFile = join(vault, "wiki/subjects.md");
+    const routeFile = join(vault, "wiki/cycles/route.md");
+    const baseIndex = await readFile(indexFile, "utf8");
+    const baseBoard = await readFile(boardFile, "utf8");
+    const baseRoute = await readFile(routeFile, "utf8");
+    let before = await snapshot(vault);
     let seed = 20270101;
     const next = () => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -580,6 +595,10 @@ test("随机生成 200 组名字，改名再撤销逐字节一样", async () => 
       if (title === "" || title.length > 60) title = `名字${round}`;
       if (/[、+\[\]|]/.test(title)) title = `名字${round}`;
       if (title === "离散数学" || title === "计算理论" || title === "算法") title += `${round}`;
+      await writeFile(indexFile, `${baseIndex}\n- [[knowledge/concepts/x]] - ${title} · 说明\n`);
+      await writeFile(boardFile, `${baseBoard}\n- 别的行：${title}\n`);
+      await writeFile(routeFile, baseRoute.replace("## Cycles", `- Z 层：${title}附科\n\n## Cycles`));
+      before = await snapshot(vault);
       const result = await renameSubject(vault, { id: "systems", title, backup: join(backupRoot, `r${round}-a`) });
       assert.equal(result.ok, true, `round ${round}`);
       currentTitle = title;
@@ -594,7 +613,194 @@ test("随机生成 200 组名字，改名再撤销逐字节一样", async () => 
         if (key.startsWith("wiki/canvases/")) continue;
         assert.ok(before.get(key).equals(now.get(key)), `round ${round} differs: ${key}`);
       }
+      await writeFile(indexFile, baseIndex);
+      await writeFile(boardFile, baseBoard);
+      await writeFile(routeFile, baseRoute);
     }
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+    await rm(backupRoot, { recursive: true, force: true });
+  }
+});
+
+test("撤销只动这一科的行、周期标题和周期表，知识页和课程行不误伤", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subject-rename-lines-"));
+  const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-lines-bak-"));
+  try {
+    const put = async (rel, text) => {
+      const file = join(vault, rel);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, text);
+    };
+    await put("wiki/subjects/a.md", "---\nroute: 路线外\nrelated: []\n---\n\n# 甲科\n\n## Courses\n- [[courses/foo|甲科]]\n");
+    await put(
+      "wiki/index.md",
+      "# 索引\n\n- [[subjects/a]] - 甲科\n- [[knowledge/concepts/x]] - 乙名 · 说明\n- [[courses/foo]] - 某某（甲科）\n- [[cycles/c1|c1]] - C1 · 甲科 + 别的\n",
+    );
+    await put(
+      "wiki/subjects.md",
+      "# 科目\n\n## 当前周期\n- [[cycles/c1]] - C1 · 甲科 + 别的\n- 乙名 · 说明\n\n| 周期 | 主项 | 辅助 |\n|---|---|---|\n| [[cycles/c1\\|C1]] | 甲科、别的 | 甲科（辅助） |\n\n- [[courses/foo]] - 某某（甲科）\n",
+    );
+    const before = await snapshot(vault);
+    const result = await renameCli(vault, ["--id", "a", "--title", "乙名", "--backup", join(backupRoot, "1")]);
+    assert.equal(result.changed, true);
+    const index = await readFile(join(vault, "wiki/index.md"), "utf8");
+    assert.match(index, /- \[\[subjects\/a\]\] - 乙名\n/);
+    assert.match(index, /- \[\[knowledge\/concepts\/x\]\] - 乙名 · 说明\n/);
+    assert.match(index, /- \[\[courses\/foo\]\] - 某某（甲科）\n/);
+    assert.match(index, /- \[\[cycles\/c1\|c1\]\] - C1 · 乙名 \+ 别的\n/);
+    const board = await readFile(join(vault, "wiki/subjects.md"), "utf8");
+    assert.match(board, /- \[\[cycles\/c1\]\] - C1 · 乙名 \+ 别的\n/);
+    assert.match(board, /- 乙名 · 说明\n/);
+    assert.match(board, /\| \[\[cycles\/c1\\\|C1\]\] \| 乙名、别的 \| 乙名（辅助） \|/);
+    assert.match(board, /- \[\[courses\/foo\]\] - 某某（甲科）\n/);
+    await renameCli(vault, [
+      "--id", "a",
+      "--title", "甲科",
+      "--backup", join(backupRoot, "2"),
+      "--restore", JSON.stringify(result.before),
+    ]);
+    sameSnapshot(before, await snapshot(vault));
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+    await rm(backupRoot, { recursive: true, force: true });
+  }
+});
+
+test("名字比对先切开再整项相等：C、C/C++、C-语言、C（主项）只改 C，表格和标题都按项切", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subject-rename-split-"));
+  const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-split-bak-"));
+  try {
+    const put = async (rel, text) => {
+      const file = join(vault, rel);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, text);
+    };
+    await put("wiki/subjects/c.md", "---\nroute: 路线外\nrelated: []\n---\n\n# C\n");
+    await put(
+      "wiki/cycles/route.md",
+      "---\nroute: 路线\nstart: 2026-11-02\nend: 2026-12-27\nbuffer_weeks: 0\n---\n\n# 路线\n\n## 分层\n- A 层：C、C/C++、C-语言、C（主项）\n\n## Cycles\n\n| 周期 | 开始 | 结束 | 主项 | 辅助 | 状态 |\n|---|---|---|---|---|---|\n| C1 | 2026-11-02 | 2026-12-27 | C、C/C++ | C-语言 | 进行中 |\n",
+    );
+    await put("wiki/index.md", "# 索引\n\n- [[subjects/c]] - C · C/C++ · C-语言 · C（说明）\n");
+    await put(
+      "wiki/cycles/c1.md",
+      "---\ncycle: C1\nstart: 2026-11-02\nend: 2026-12-27\n---\n\n# C1 · C + C/C++\n\n## Weekly Template\n\n| 星期 | 类型 | 主项 | 辅助 |\n|---|---|---|---|\n| 周一 | 深度 | [[subjects/c\\|C]] | — |\n| 周二 | 深度 | [[subjects/c\\|C]] | — |\n| 周三 | 深度 | [[subjects/c\\|C]] | — |\n| 周四 | 深度 | [[subjects/c\\|C]] | — |\n| 周五 | 整合 | — | — |\n| 周六 | 低强度 | — | — |\n| 周日 | 休息 | — | — |\n",
+    );
+    const before = await snapshot(vault);
+    const result = await renameCli(vault, ["--id", "c", "--title", "C改", "--backup", join(backupRoot, "1")]);
+    assert.equal(result.changed, true);
+    const route = await readFile(join(vault, "wiki/cycles/route.md"), "utf8");
+    assert.match(route, /- A 层：C改、C\/C\+\+、C-语言、C改（主项）/);
+    assert.match(route, /\| C1 \| 2026-11-02 \| 2026-12-27 \| C改、C\/C\+\+ \| C-语言 \|/);
+    const cycle = await readFile(join(vault, "wiki/cycles/c1.md"), "utf8");
+    assert.match(cycle, /^# C1 · C改 \+ C\/C\+\+$/m);
+    const index = await readFile(join(vault, "wiki/index.md"), "utf8");
+    assert.match(index, /- \[\[subjects\/c\]\] - C改 · C\/C\+\+ · C-语言 · C改（说明）\n/);
+    await renameCli(vault, [
+      "--id", "c",
+      "--title", "C",
+      "--backup", join(backupRoot, "2"),
+      "--restore", JSON.stringify(result.before),
+    ]);
+    sameSnapshot(before, await snapshot(vault));
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+    await rm(backupRoot, { recursive: true, force: true });
+  }
+});
+
+test("课程别名等于旧短名或旧名跟着改，课程自己的名字不动；day / month / overview 的课次名一起变；撤销逐字节一样", async () => {
+  const vault = await makeVault();
+  const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-courses-"));
+  try {
+    const append = async (rel, text) => {
+      const file = join(vault, rel);
+      await writeFile(file, `${await readFile(file, "utf8")}${text}`);
+    };
+    const systemsPage = join(vault, "wiki/subjects/systems.md");
+    const systemsText = await readFile(systemsPage, "utf8");
+    await writeFile(
+      systemsPage,
+      systemsText.replace("## 领域小结", "- [[courses/plan|系统]]\n- [[courses/title|C 与系统编程]]\n- [[courses/self|系统课短名]]\n\n## 领域小结"),
+    );
+    await append("wiki/subjects/discrete.md", "\n相关：[[courses/sys|系统]] 和 [[courses/sys|系统课短名]]\n");
+    await append("wiki/cycles/c1.md", "\n## Notes\n- 链课程：[[courses/sys|系统]] · [[courses/sys|系统课短名]]\n");
+    await writeFile(join(vault, "wiki/courses/plan.md"), courseText("计划课", [{ content: "计划一" }, { content: "计划二" }], parseDays("mon,wed", SUN)));
+    await writeFile(join(vault, "wiki/courses/title.md"), courseText("标题课", [{ content: "标题一" }], parseDays("mon", SUN)));
+    await writeFile(join(vault, "wiki/courses/self.md"), courseText("自己名课", [{ content: "自己一" }], parseDays("wed", SUN)));
+    const before = await snapshot(vault);
+    const result = await renameCli(vault, ["--id", "systems", "--title", "计算机体系架构与结构", "--backup", join(backupRoot, "1")]);
+    assert.equal(result.after.short, "计算机体系架构");
+    assert.ok(result.before.courseAliases.some((item) => item.file === "wiki/subjects/systems.md" && item.course === "plan"));
+    const page = await readFile(join(vault, "wiki/subjects/systems.md"), "utf8");
+    assert.match(page, /\[\[courses\/plan\|计算机体系架构\]\]/);
+    assert.match(page, /\[\[courses\/title\|计算机体系架构与结构\]\]/);
+    assert.match(page, /\[\[courses\/self\|系统课短名\]\]/);
+    assert.match(page, /\[\[courses\/sys\|系统课短名\]\]/);
+    const other = await readFile(join(vault, "wiki/subjects/discrete.md"), "utf8");
+    assert.match(other, /\[\[courses\/sys\|计算机体系架构\]\] 和 \[\[courses\/sys\|系统课短名\]\]/);
+    const cycle = await readFile(join(vault, "wiki/cycles/c1.md"), "utf8");
+    assert.match(cycle, /\[\[courses\/sys\|计算机体系架构\]\] · \[\[courses\/sys\|系统课短名\]\]/);
+    const day = await jsonCli(CYCLE, ["day", vault, "--date", "2026-11-02", "--json"]);
+    assert.equal(day.names.plan, "计算机体系架构");
+    assert.equal(day.names.title, "计算机体系架构与结构");
+    assert.equal(day.names.self, "系统课短名");
+    const month = await jsonCli(CYCLE, ["month", vault, "2026-11", "--json"]);
+    assert.equal(month.names.plan, "计算机体系架构");
+    assert.equal(month.names.title, "计算机体系架构与结构");
+    assert.equal(month.names.self, "系统课短名");
+    const overview = await jsonCli(CYCLE, ["overview", vault, "--date", "2026-11-02", "--json"]);
+    assert.equal(overview.courses.find((course) => course.slug === "plan").name, "计算机体系架构");
+    assert.equal(overview.courses.find((course) => course.slug === "title").name, "计算机体系架构与结构");
+    assert.equal(overview.courses.find((course) => course.slug === "self").name, "系统课短名");
+    assert.equal(overview.courses.find((course) => course.slug === "sys").name, "系统课短名");
+    await renameCli(vault, [
+      "--id", "systems",
+      "--title", result.before.title,
+      "--backup", join(backupRoot, "2"),
+      "--restore", JSON.stringify(result.before),
+    ]);
+    sameSnapshot(before, await snapshot(vault));
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+    await rm(backupRoot, { recursive: true, force: true });
+  }
+});
+
+test("撤销只还原改过的课程别名：新短名和同页另一条本来就一样的别名不能误伤", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "subject-rename-alias-undo-"));
+  const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-alias-undo-bak-"));
+  try {
+    const put = async (rel, text) => {
+      const file = join(vault, rel);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, text);
+    };
+    await put(
+      "wiki/subjects/old.md",
+      "---\nroute: 路线外\nrelated: []\n---\n\n# 旧科\n\n## Materials\n- [[courses/a|旧短]]\n- [[courses/b|新名]]\n- [[courses/c|自己的名字]]\n",
+    );
+    await put(
+      "wiki/cycles/c1.md",
+      "---\ncycle: C1\nstart: 2026-11-02\nend: 2026-12-27\n---\n\n# C1 · 旧短\n\n## Weekly Template\n\n| 星期 | 类型 | 主项 | 辅助 |\n|---|---|---|---|\n| 周一 | 深度 | [[subjects/old\\|旧短]] | — |\n| 周二 | 深度 | [[subjects/old\\|旧短]] | — |\n| 周三 | 深度 | [[subjects/old\\|旧短]] | — |\n| 周四 | 深度 | [[subjects/old\\|旧短]] | — |\n| 周五 | 整合 | — | — |\n| 周六 | 低强度 | — | — |\n| 周日 | 休息 | — | — |\n",
+    );
+    const before = await snapshot(vault);
+    const result = await renameCli(vault, ["--id", "old", "--title", "新名", "--backup", join(backupRoot, "1")]);
+    assert.equal(result.after.short, "新名");
+    const page = await readFile(join(vault, "wiki/subjects/old.md"), "utf8");
+    assert.match(page, /\[\[courses\/a\|新名\]\]/);
+    assert.match(page, /\[\[courses\/b\|新名\]\]/);
+    assert.match(page, /\[\[courses\/c\|自己的名字\]\]/);
+    const aliases = result.before.courseAliases;
+    assert.ok(aliases.some((item) => item.file === "wiki/subjects/old.md" && item.course === "a"));
+    assert.ok(!aliases.some((item) => item.course === "b"));
+    await renameCli(vault, [
+      "--id", "old",
+      "--title", "旧科",
+      "--backup", join(backupRoot, "2"),
+      "--restore", JSON.stringify(result.before),
+    ]);
+    sameSnapshot(before, await snapshot(vault));
   } finally {
     await rm(vault, { recursive: true, force: true });
     await rm(backupRoot, { recursive: true, force: true });

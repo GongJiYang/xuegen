@@ -93,6 +93,18 @@ describe("subject.rename 数据请求", () => {
     expect(isDataRequest({ kind: "subject.rename", id: "math", title: "新名字" })).toBe(true);
     expect(isDataRequest({ kind: "subject.rename", id: "math", title: "新名字", restore: { title: "旧", short: "旧短" } })).toBe(true);
     expect(isDataRequest({ kind: "subject.rename", id: "math", title: "新名字", restore: { title: "旧", short: null, shorts: { c1: "短" } } })).toBe(true);
+    expect(
+      isDataRequest({
+        kind: "subject.rename",
+        id: "math",
+        title: "新名字",
+        restore: {
+          title: "旧",
+          short: "旧短",
+          courseAliases: [{ file: "wiki/subjects/math.md", course: "a", from: "旧短", to: "新短", occurrence: 1 }],
+        },
+      }),
+    ).toBe(true);
     for (const bad of [
       { kind: "subject.rename" },
       { kind: "subject.rename", id: "Bad_Id", title: "新" },
@@ -102,6 +114,18 @@ describe("subject.rename 数据请求", () => {
       { kind: "subject.rename", id: "math", title: "新", restore: { title: "", short: null } },
       { kind: "subject.rename", id: "math", title: "新", restore: { title: "旧", short: 1 } },
       { kind: "subject.rename", id: "math", title: "新", restore: { title: "旧", short: null, extra: 1 } },
+      {
+        kind: "subject.rename",
+        id: "math",
+        title: "新",
+        restore: { title: "旧", short: null, courseAliases: [{ file: "f", course: "c", from: "a", to: "b", occurrence: 0 }] },
+      },
+      {
+        kind: "subject.rename",
+        id: "math",
+        title: "新",
+        restore: { title: "旧", short: null, courseAliases: [{ file: "f", course: "c", from: "a", to: "b", occurrence: 1, extra: 1 }] },
+      },
     ]) {
       expect(isDataRequest(bad), JSON.stringify(bad)).toBe(false);
     }

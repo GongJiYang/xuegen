@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { isValidDate } from "../course/course-schedule.mjs";
 import { cycleWeeks, findCycle, parseCycle, weekOf } from "./cycle.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
-import { deriveSubjectShort, renameSubject, subjectRenameShort } from "./subject-rename.mjs";
+import { deriveSubjectShort, renameSubject } from "./subject-rename.mjs";
 
-export { deriveSubjectShort, renameSubject, subjectRenameShort };
+export { deriveSubjectShort, renameSubject };
 
 const MARKS = { "●": "now", "!": "warn", "✓": "done", "○": "plan", "◌": "none" };
 
