@@ -9,7 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CycleLesson, SessionMeta } from "@shared/data-protocol.js";
+import type { CycleLesson, SessionMeta, SubjectInfo } from "@shared/data-protocol.js";
 import type { DesktopSettings } from "@shared/protocol.js";
 import type { SessionsView } from "../../skins/contract.js";
 import type { ChatController } from "../chat/useChat.js";
@@ -52,6 +52,7 @@ export function useSessionList(
   onOpenCourse: (slug: string, lesson?: string) => void,
   /** `course.today`：今天这节 / 下一节（#492）；null 时照旧看周期日。 */
   courseToday: CourseTodayMap | null = null,
+  subjectList: readonly SubjectInfo[] | null = null,
 ): SessionListController {
   const [open, setOpen] = useState(false);
   const [metas, setMetas] = useState<MetasState>({ status: "loading" });
@@ -150,6 +151,17 @@ export function useSessionList(
       // The cycle's short names win; a course never in the cycle keeps its title.
       courseNames: { ...titles, ...(month?.names ?? {}) },
       lessons: olderLessons === null ? (month?.lessons ?? {}) : mergeLessons(olderLessons, month?.lessons ?? {}),
+      subjectNames: month?.subjects ?? {},
+      ...(subjectList === null
+        ? {}
+        : {
+            subjects: subjectList.map((subject) => ({
+              id: subject.slug,
+              title: subject.title,
+              courses: subject.courses,
+              former: subject.former ?? [],
+            })),
+          }),
     };
   }, [
     file,
@@ -162,6 +174,7 @@ export function useSessionList(
     settings.bookShorts,
     liveBookShorts,
     olderLessons,
+    subjectList,
   ]);
 
   const groups = useMemo(() => {
@@ -222,6 +235,8 @@ export function useSessionList(
       onPick,
       controlFiles: ctx.controlFiles,
       courseFiles: ctx.courseSessions,
+      courseNames: ctx.courseNames,
+      subjectNames: ctx.subjectNames,
       courseLessonSessions: settings.courseLessonSessions,
       onNew: () => {
         onNew();

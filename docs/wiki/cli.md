@@ -181,8 +181,8 @@ order: 120
 **在哪、怎么用**：命令行手跑；界面里的「改名」走数据通道 `subject.rename`（下一张界面单接）。
 - `env -u NODE_OPTIONS node skills/cycle-plan/subjects.mjs rename <库根> --id <科目编号> --title <新名> [--short <短名>] --backup <备份目录> [--restore <改前名字 JSON>] [--json]`
 
-**会发生什么**：科目编号、文件名和 `wiki/subjects/<id>` 永远不变，只改名字。脚本先全部读进内存算好，再把要改的文件原样拷进备份目录并写 `manifest.json`（时间、编号、新旧名、新旧短名、文件清单和改前 sha256），然后逐个临时文件替换；写之前重读文件，发现被别人改过就停下；写到一半失败会把已经写的全部放回原样。返回 `{ ok, id, changed, before: { title, short }, after: { title, short }, files, backup, jj }`（多个周期短名不同时 `before` / `after` 另带 `shorts` 各周期对照，`short` 为 `null` 表示没有周期用到它；改了课程别名时 `before.courseAliases` 记下每处 `{ file, course, from, to, occurrence }`，撤销只按这份记录还原，不会把别的课程本来就一样的别名改掉）。改的地方：
-- `wiki/subjects/<id>.md` 第一个 H1。
+**会发生什么**：科目编号、文件名和 `wiki/subjects/<id>` 永远不变，只改名字。脚本先全部读进内存算好，再把要改的文件原样拷进备份目录并写 `manifest.json`（时间、编号、新旧名、新旧短名、文件清单和改前 sha256），然后逐个临时文件替换；写之前重读文件，发现被别人改过就停下；写到一半失败会把已经写的全部放回原样。返回 `{ ok, id, changed, before: { title, short }, after: { title, short }, files, backup, jj }`（多个周期短名不同时 `before` / `after` 另带 `shorts` 各周期对照，`short` 为 `null` 表示没有周期用到它；改了课程别名时 `before.courseAliases` 记下每处 `{ file, course, from, to, occurrence }`，撤销只按这份记录还原，不会把别的课程本来就一样的别名改掉；科目页 frontmatter 的 `former` 记旧短名和旧名并按这次改动记在 `before.former`，撤销只去掉这次加的，没有 frontmatter 时临时建的也会撤掉）。改的地方：
+- `wiki/subjects/<id>.md` 第一个 H1，以及 frontmatter 里的 `former: [旧短名, 旧名]`（没有 frontmatter 就建，去重、最新放最后，改回以前用过的名字时把那个名字去掉；只有改名脚本写这一项，别的脚本和模型不动它）。
 - 这一科科目页里链到课程的别名（`→ [[courses/x|短名]]`、`## Courses` 等）：等于旧短名的换成新短名，等于旧名的换成新名，课程自己的名字不动；别的科目页、周期页里链到这些课程的别名也按同一规则改。课程页自己的标题不改。
 - `wiki/subjects.md`、`wiki/index.md` 只动三种行：链到这一科（`[[subjects/<id>…]]`）的行（等于旧名的链接别名、按「 · 」「 - 」切开的整项名字；课程行和知识页行不动）；链到 `[[cycles/…]]` 的周期标题（按「 · 」「 - 」和「+」切）；`subjects.md` 里以周期链接开头的表格行的主项 / 辅助格。
 - `wiki/cycles/*.md`（含 `route.md`）：周期页 H1（去掉 `C1 · ` 后按「+」切）、周模板里 `[[subjects/<id>|短名]]` 的短名、`route.md` 的 `## Cycles` 主项 / 辅助两列、`## 分层` 和 `## 资料` 第一列。表格格子和分层按「、」切，周期标题按「+」切；每一项允许末尾带一段「（…）」，括号前相等才算，不做全文替换；`## Log`、课程页、概念页、上课记录和 `_generated` 不改。

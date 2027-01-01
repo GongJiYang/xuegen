@@ -100,6 +100,7 @@ export function parseSubject(text, slug) {
     layer: field("layer"),
     route: field("route"),
     related: parseList(field("related")),
+    former: parseList(field("former")),
     courses: [...new Set(courses)],
     materials,
     defaultStyle: parseDefaultStyle(text),

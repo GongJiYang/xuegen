@@ -432,3 +432,20 @@ test("create：# 和引号都允许，页面、索引和 domain 读回来一字�
     await rm(vault, { recursive: true, force: true });
   }
 });
+
+test("parseSubject / listSubjects 读 frontmatter 的 former", async () => {
+  const page = DISCRETE.replace("related: [algorithms]", "related: [algorithms]\nformer: [离散, 离散数学]");
+  assert.deepEqual(parseSubject(page, "discrete-math").former, ["离散", "离散数学"]);
+  assert.deepEqual(parseSubject(DISCRETE, "discrete-math").former, []);
+  const vault = await mkdtemp(join(tmpdir(), "subjects-former-"));
+  try {
+    await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+    await mkdir(join(vault, "wiki", "subjects"), { recursive: true });
+    await writeFile(join(vault, "wiki", "cycles", "c1.md"), CYCLE);
+    await writeFile(join(vault, "wiki", "subjects", "discrete-math.md"), page);
+    const list = await listSubjects(vault, "2026-11-13");
+    assert.deepEqual(list.subjects.find((subject) => subject.slug === "discrete-math")?.former, ["离散", "离散数学"]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

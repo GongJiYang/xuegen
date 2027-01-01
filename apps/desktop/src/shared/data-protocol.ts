@@ -483,7 +483,7 @@ export interface SubjectInfo {
   route: string;
   /** True when the route makes it a main subject of the current cycle. */
   main: boolean;
-  courses: string[];
+  courses: string[]; former?: string[];
   materials: SubjectMaterial[];
   /** 「## 讲解偏好」里的默认风格，没写为 null。 */
   defaultStyle: "plain" | "detailed" | "deep" | null;

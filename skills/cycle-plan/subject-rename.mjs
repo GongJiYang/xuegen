@@ -580,6 +580,131 @@ async function loadSubjectFiles(subjectsDir) {
   return out;
 }
 
+
+function splitLinesWithEol(text) {
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] !== "\n") continue;
+    const raw = text.slice(start, i);
+    const hasCr = raw.endsWith("\r");
+    out.push({ content: hasCr ? raw.slice(0, -1) : raw, eol: hasCr ? "\r\n" : "\n" });
+    start = i + 1;
+  }
+  if (start < text.length) out.push({ content: text.slice(start), eol: "" });
+  return out;
+}
+
+function joinLinesWithEol(lines) {
+  return lines.map((line) => `${line.content}${line.eol}`).join("");
+}
+
+function parseInlineList(raw) {
+  return raw.replace(/^\[|\]$/g, "").split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+function readFormerState(text) {
+  const lines = splitLinesWithEol(text);
+  if (lines.length === 0 || lines[0].content.trim() !== "---") {
+    return { lines, hadFrontmatter: false, closeIndex: -1, formerIndex: -1, line: null, list: [] };
+  }
+  let closeIndex = -1;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].content.trim() === "---") {
+      closeIndex = i;
+      break;
+    }
+  }
+  if (closeIndex === -1) {
+    return { lines, hadFrontmatter: false, closeIndex: -1, formerIndex: -1, line: null, list: [] };
+  }
+  let formerIndex = -1;
+  let line = null;
+  let list = [];
+  for (let i = 1; i < closeIndex; i += 1) {
+    const match = /^\s*former:\s*(.*)$/.exec(lines[i].content);
+    if (match === null) continue;
+    formerIndex = i;
+    line = lines[i].content;
+    list = parseInlineList(match[1].trim());
+    break;
+  }
+  return { lines, hadFrontmatter: true, closeIndex, formerIndex, line, list };
+}
+
+function applyFormerRename(text, next) {
+  const state = readFormerState(text);
+  const lineText = `former: [${next.join(", ")}]`;
+  if (!state.hadFrontmatter) {
+    if (next.length === 0) return { text, meta: null };
+    return {
+      text: `---\n${lineText}\n---\n\n${text}`,
+      meta: { hadFrontmatter: false, line: null, prior: state.list },
+    };
+  }
+  if (state.formerIndex >= 0) {
+    state.lines[state.formerIndex].content = lineText;
+    return {
+      text: joinLinesWithEol(state.lines),
+      meta: { hadFrontmatter: true, line: state.line, prior: state.list },
+    };
+  }
+  if (next.length === 0) return { text, meta: null };
+  const eol = state.lines[0].eol || "\n";
+  state.lines.splice(state.closeIndex, 0, { content: lineText, eol });
+  return {
+    text: joinLinesWithEol(state.lines),
+    meta: { hadFrontmatter: true, line: null, prior: state.list },
+  };
+}
+
+function applyFormerRestore(text, former) {
+  if (former === null || former === undefined || typeof former !== "object") return text;
+  const state = readFormerState(text);
+  const added = Array.isArray(former.added) ? former.added : [];
+  const prior = Array.isArray(former.prior) ? former.prior : [];
+  const removed = Array.isArray(former.removed) ? former.removed : [];
+  const addedSet = new Set(added);
+  const base = state.list.filter((name) => !addedSet.has(name));
+  const baseSet = new Set(base);
+  const restored = [];
+  for (let i = 0; i < prior.length; i += 1) {
+    const name = prior[i];
+    const dropped = removed.some((item) => item.name === name && item.index === i);
+    if (baseSet.has(name) || dropped) {
+      if (!restored.includes(name)) restored.push(name);
+    }
+  }
+  for (const name of base) {
+    if (!restored.includes(name)) restored.push(name);
+  }
+  const next = restored;
+  if (!state.hadFrontmatter) return text;
+  const originalLine = typeof former.line === "string" ? former.line : null;
+  const sameAsPrior = originalLine !== null && next.length === prior.length && next.every((name, index) => name === prior[index]);
+  const lineText = sameAsPrior ? originalLine : `former: [${next.join(", ")}]`;
+  if (state.formerIndex >= 0) {
+    if (next.length === 0) {
+      state.lines.splice(state.formerIndex, 1);
+      const remainingFrontmatter = state.lines.slice(1, state.closeIndex - 1).every((line) => line.content.trim() === "");
+      if (!former.hadFrontmatter && remainingFrontmatter) {
+        const afterClose = state.closeIndex;
+        state.lines.splice(0, afterClose + 1);
+        if (state.lines.length > 0 && state.lines[0].content.trim() === "" && state.lines[0].eol !== "") {
+          state.lines.shift();
+        }
+      }
+      return joinLinesWithEol(state.lines);
+    }
+    state.lines[state.formerIndex].content = lineText;
+    return joinLinesWithEol(state.lines);
+  }
+  if (next.length === 0) return text;
+  const eol = state.lines[0].eol || "\n";
+  state.lines.splice(state.closeIndex, 0, { content: lineText, eol });
+  return joinLinesWithEol(state.lines);
+}
+
 function restoreShortValue(restore, rel, cycleId) {
   if (restore === null || restore === undefined) return null;
   const shorts = restore.shorts;
@@ -724,7 +849,27 @@ export async function renameSubject(vaultArg, options) {
     updates.push({ rel, abs, beforeBuffer, afterBuffer });
   };
 
+  const allOldShorts = cycleMetas.filter((meta) => !meta.route && meta.pair.oldShort !== null).map((meta) => meta.pair.oldShort);
+  const allAfterShorts = cycleMetas.filter((meta) => !meta.route && meta.pair.afterShort !== null).map((meta) => meta.pair.afterShort);
   let subjectAfter = transformSubjectPageTitle(subjectText, title);
+  let formerBefore = null;
+  if (isRestore) {
+    if (restore.former !== undefined) subjectAfter = applyFormerRestore(subjectAfter, restore.former);
+  } else {
+    const state = readFormerState(subjectText);
+    const namesToAdd = [...new Set([...allOldShorts, oldTitle])].filter(Boolean);
+    const currentNames = new Set([title, ...allAfterShorts].filter(Boolean));
+    const kept = state.list.filter((name) => !currentNames.has(name) && !namesToAdd.includes(name));
+    const pushed = namesToAdd.filter((name) => !currentNames.has(name) && !kept.includes(name));
+    const next = [...new Set([...kept, ...pushed])];
+    const removed = [];
+    for (const [index, name] of state.list.entries()) {
+      if (next.includes(name) === false || pushed.includes(name)) removed.push({ name, index });
+    }
+    const applied = applyFormerRename(subjectAfter, next);
+    subjectAfter = applied.text;
+    formerBefore = applied.meta === null ? null : { ...applied.meta, added: pushed, removed };
+  }
   subjectAfter = applyCourseAliases(subjectAfter, subjectRel);
   addUpdate(subjectRel, subjectFile, subjectBefore, subjectAfter);
 
@@ -779,6 +924,7 @@ export async function renameSubject(vaultArg, options) {
     after.shorts = { ...cycleShortAfter };
   }
   if (pendingAliases.length > 0) before.courseAliases = pendingAliases;
+  if (formerBefore !== null) before.former = formerBefore;
 
   if (updates.length === 0) {
     return { ok: true, id, changed: false, before, after, files: [], backup: null, jj: "skipped" };

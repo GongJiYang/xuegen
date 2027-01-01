@@ -13,6 +13,7 @@ export interface SessionSubjectRow {
   id: string;
   title: string;
   courses?: string[];
+  former?: readonly string[];
 }
 
 export interface SessionSubjectsInput {
@@ -61,6 +62,25 @@ export function subjectNames(input: SubjectNamesInput): Record<string, string[]>
     found.add(trimmed);
     names.set(subject, found);
   };
+  const current = new Set<string>();
+  for (const domain of input.domains ?? []) {
+    current.add(domain.title.trim());
+    for (const course of domain.courses ?? []) current.add((input.courseTitles[course] ?? course).trim());
+  }
+  for (const book of input.books ?? []) {
+    current.add(book.title.trim());
+    current.add(book.short.trim());
+  }
+  const formerOwners = new Map<string, Set<string>>();
+  for (const domain of input.domains ?? []) {
+    for (const former of domain.former ?? []) {
+      const name = former.trim();
+      if (name === "") continue;
+      const owners = formerOwners.get(name) ?? new Set<string>();
+      owners.add(domain.id);
+      formerOwners.set(name, owners);
+    }
+  }
   for (const domain of input.domains ?? []) {
     add(domain.id, domain.title);
     for (const course of domain.courses ?? []) add(domain.id, input.courseTitles[course] ?? course);
@@ -69,6 +89,14 @@ export function subjectNames(input: SubjectNamesInput): Record<string, string[]>
     if (book.subject === undefined || book.subject === null) continue;
     add(book.subject, book.title);
     add(book.subject, book.short);
+  }
+  for (const domain of input.domains ?? []) {
+    for (const former of domain.former ?? []) {
+      const name = former.trim();
+      if (name === "" || current.has(name)) continue;
+      if (formerOwners.get(name)?.size !== 1) continue;
+      add(domain.id, name);
+    }
   }
   return Object.fromEntries([...names].map(([subject, set]) => [subject, [...set]]));
 }

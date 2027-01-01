@@ -12,14 +12,38 @@ function validLesson(token: string | undefined): string | null {
   return token;
 }
 
+type CourseNameInput = string | readonly string[] | null | undefined;
+
+function courseNameList(courseTitle: CourseNameInput): string[] {
+  if (courseTitle === null || courseTitle === undefined) return [];
+  if (typeof courseTitle === "string") {
+    const name = courseTitle.trim();
+    return name === "" ? [] : [name];
+  }
+  const names = courseTitle.map((name) => name.trim()).filter((name) => name !== "");
+  return [...new Set(names)].sort((a, b) => b.length - a.length);
+}
+
+function stripCoursePrefix(text: string, courseTitle: CourseNameInput): string {
+  for (const name of courseNameList(courseTitle)) {
+    if (!text.startsWith(name)) continue;
+    if (text === name) return "";
+    const rest = text.slice(name.length);
+    if (!/^\s/.test(rest)) continue;
+    const candidate = rest.trimStart();
+    const first = candidate.split(/\s+/, 1)[0];
+    if (first !== undefined && ID_TOKEN.test(first) && !DATE_LIKE.test(first)) return candidate;
+  }
+  return text;
+}
+
 export function lessonIdFromTitle(
   title: string | null | undefined,
-  courseTitle: string | null | undefined = null,
+  courseTitle: CourseNameInput = null,
 ): string | null {
   let text = (title ?? "").trim();
   if (text === "") return null;
-  const course = (courseTitle ?? "").trim();
-  if (course !== "") text = text.split(course).join(" ").trim();
+  text = stripCoursePrefix(text, courseTitle).trim();
   if (text === "") return null;
   const tokens = text.split(/\s+/).filter(Boolean);
   const first = tokens[0];
@@ -32,12 +56,11 @@ export function lessonIdFromTitle(
 
 export function splitLessonTitle(
   title: string | null | undefined,
-  courseTitle: string | null | undefined = null,
+  courseTitle: CourseNameInput = null,
 ): { id: string; content: string } | null {
   let text = (title ?? "").trim();
   if (text === "") return null;
-  const course = (courseTitle ?? "").trim();
-  if (course !== "") text = text.split(course).join(" ").trim();
+  text = stripCoursePrefix(text, courseTitle).trim();
   if (text === "") return null;
   const id = lessonIdFromTitle(text);
   if (id === null) return null;

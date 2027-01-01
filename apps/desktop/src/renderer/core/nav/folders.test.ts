@@ -1627,3 +1627,81 @@ describe("buildFolders：chat: 键先认领", () => {
     expect(viaChatKeys.find((folder) => folder.key === "chat:ctm1")?.rows.map((row) => row.file)).toEqual(["ctm1"]);
   });
 });
+
+
+describe("buildFolders：科目改名后旧对话和主题（#678）", () => {
+  const renamedDomains = {
+    domains: [{ id: "discrete", title: "证明", courses: ["epp"], former: ["离散", "离散数学"] }],
+    open: vi.fn(),
+  };
+  it("只带旧短名的旧对话仍归这一科，课次和主题改名前后一样", () => {
+    const oldRows = [
+      { file: "o1", time: "09:00", kind: "course" as const, slug: null, tag: "离散", title: "D1 集合", count: 1, question: null, current: false },
+      { file: "o2", time: "08:00", kind: "course" as const, slug: null, tag: "离散", title: "D2 逻辑", count: 1, question: null, current: false },
+    ];
+    const before = buildFolders({
+      groups: [{ date: "2026-11-17", label: "今天", rows: oldRows.map((row) => ({ ...row })) }],
+      courses: [],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: { domains: [{ id: "discrete", title: "离散数学", courses: ["epp"], former: [] }], open: vi.fn() },
+      custom: [],
+      courseNames: { epp: "离散" },
+      subjectNames: { discrete: "离散数学" },
+    });
+    const after = buildFolders({
+      groups: [{ date: "2026-11-17", label: "今天", rows: oldRows.map((row) => ({ ...row })) }],
+      courses: [],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: renamedDomains,
+      custom: [],
+      courseNames: { epp: "证明" },
+      subjectNames: { discrete: "证明" },
+    });
+    const beforeFolder = before.find((folder) => folder.key === "subject:discrete");
+    const afterFolder = after.find((folder) => folder.key === "subject:discrete");
+    expect(beforeFolder?.rows.map((row) => [row.file, row.lesson, row.topic])).toEqual([
+      ["o1", "D1", "集合"],
+      ["o2", "D2", "逻辑"],
+    ]);
+    expect(afterFolder?.rows.map((row) => [row.file, row.lesson, row.topic])).toEqual(beforeFolder?.rows.map((row) => [row.file, row.lesson, row.topic]));
+    expect(after.find((folder) => folder.key === "other")).toBeUndefined();
+  });
+  it("短名是常用词时只去掉开头课名，主题不删字", () => {
+    const rows = [
+      { file: "t1", time: "09:00", kind: "course" as const, slug: "epp", tag: "证明", title: "证明 D5 分情况证明、反证与逆否", count: 1, question: null, current: false },
+      { file: "t2", time: "08:00", kind: "course" as const, slug: "epp", tag: "证明", title: "证明 D6 直接证明、反例、证明写作", count: 1, question: null, current: false },
+    ];
+    const folders = buildFolders({
+      groups: [{ date: "2026-11-17", label: "今天", rows }],
+      courses: [],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: renamedDomains,
+      custom: [],
+      courseNames: { epp: "证明" },
+      subjectNames: { discrete: "证明" },
+    });
+    const folder = folders.find((item) => item.key === "subject:discrete");
+    expect(folder?.rows.map((row) => [row.lesson, row.topic])).toEqual([
+      ["D5", "分情况证明、反证与逆否"],
+      ["D6", "直接证明、反例、证明写作"],
+    ]);
+  });
+  it("别的科目后来改叫旧名时，旧对话归那个科目", () => {
+    const folders = buildFolders({
+      groups: [{ date: "2026-11-17", label: "今天", rows: [
+        { file: "o1", time: "09:00", kind: "course" as const, slug: null, tag: "离散", title: "D1 集合", count: 1, question: null, current: false },
+      ] }],
+      courses: [],
+      courseRows: [{ slug: "a", label: "离散数学" }, { slug: "b", label: "离散" }],
+      domains: { domains: [
+        { id: "old", title: "证明", courses: ["a"], former: ["离散", "离散数学"] },
+        { id: "new", title: "离散", courses: ["b"], former: [] },
+      ], open: vi.fn() },
+      custom: [],
+      courseNames: { a: "证明", b: "离散" },
+      subjectNames: { old: "证明", new: "离散" },
+    });
+    expect(folders.find((folder) => folder.key === "subject:new")?.rows.map((row) => row.file)).toEqual(["o1"]);
+    expect(folders.find((folder) => folder.key === "other")).toBeUndefined();
+  });
+});

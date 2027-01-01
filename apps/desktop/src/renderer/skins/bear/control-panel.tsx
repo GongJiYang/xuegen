@@ -112,7 +112,7 @@ export function ControlPanel(props: ControlPanelProps) {
   const domainSignature =
     domains === undefined || domains === null
       ? null
-      : domains.map((domain) => `${domain.id}\u0001${domain.title}\u0001${(domain.courses ?? []).join(",")}`).join("\u0002");
+      : domains.map((domain) => `${domain.id}\u0001${domain.title}\u0001${(domain.courses ?? []).join(",")}\u0001${(domain.former ?? []).join(",")}`).join("\u0002");
   const bookSubjects = useMemo(() => {
     const map: Record<string, string | null> = {};
     for (const row of props.shelf ?? []) {
@@ -130,7 +130,7 @@ export function ControlPanel(props: ControlPanelProps) {
     if (domainsSink === null || domains === undefined || domains === null || props.onOpenDomain === undefined) return;
     if (sentDomainSignature.current === sinkSignature) return;
     sentDomainSignature.current = sinkSignature;
-    const list = domains.map((domain) => ({ id: domain.id, title: domain.title, courses: domain.courses ?? [] }));
+    const list = domains.map((domain) => ({ id: domain.id, title: domain.title, courses: domain.courses ?? [], former: domain.former ?? [] }));
     domainsSink({
       domains: list,
       bookSubjects,

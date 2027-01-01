@@ -252,3 +252,25 @@ describe("subject.rename 数据请求", () => {
     if (renamed.ok) expect((renamed.data as SubjectRenameResult).after.title).toBe("又改一次");
   });
 });
+
+
+describe("subject.rename 写入 former（#678）", () => {
+  it("改名记下旧短名和旧名，撤销后科目页逐字节一样", async () => {
+    const original = readFileSync(join(vault, "wiki/subjects/math.md"), "utf8");
+    const response = await handleDataRequest({ kind: "subject.rename", id: "math", title: "丙学科" });
+    expect(response.ok).toBe(true);
+    if (!response.ok) return;
+    const data = response.data as SubjectRenameResult;
+    const renamed = readFileSync(join(vault, "wiki/subjects/math.md"), "utf8");
+    expect(renamed).toContain("former: [甲學, 甲学科]");
+    expect(data.before.former).toBeDefined();
+    const undo = await handleDataRequest({
+      kind: "subject.rename",
+      id: "math",
+      title: data.before.title,
+      restore: JSON.parse(JSON.stringify(data.before)) as typeof data.before,
+    });
+    expect(undo.ok).toBe(true);
+    expect(readFileSync(join(vault, "wiki/subjects/math.md"), "utf8")).toBe(original);
+  });
+});

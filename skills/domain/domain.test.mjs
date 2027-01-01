@@ -175,6 +175,7 @@ test("subjects：pages 降序、同数按 id 升序；跳过 . 开头文件", ()
       hasSummary: false,
       latest: null,
       courses: [],
+      former: [],
     });
     assert.equal(rows[2].hasSummary, false); // 空小结算没有
     assert.equal(rows[2].latest, null); // 没有存库记录 → 无最近一节课
@@ -555,4 +556,16 @@ test("subjects：文件名不合科目 id 的不列（点进去只会报「科�
       rows.map((row) => row.id),
       ["programming-paradigms", "a-empty", "b-blank"],
     );
+  }));
+
+test("subjects：科目页 frontmatter 的 former 一起带出来，没有就是 []", () =>
+  withVault(async (vault) => {
+    await writeFile(
+      join(vault, "wiki", "subjects", "former.md"),
+      "---\nformer: [离散, 离散数学]\n---\n\n# 证明\n",
+      "utf8",
+    );
+    const rows = await run(["subjects", vault, "--json"]);
+    assert.deepEqual(rows.find((row) => row.id === "former").former, ["离散", "离散数学"]);
+    assert.deepEqual(rows.find((row) => row.id === "a-empty").former, []);
   }));

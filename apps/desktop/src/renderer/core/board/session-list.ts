@@ -18,6 +18,7 @@ import { domainQuestion } from "./domain.js";
 import { localDayOf } from "./session-freshness.js";
 import { lessonIdOfSession } from "./lesson-sessions.js";
 import { lessonIdFromPreface, lessonIdFromTitle } from "./session-lesson.js";
+import { courseByTextName, type NamedSubjectRow } from "../nav/name-match.js";
 
 /** One session row as the list shows it. */
 export interface SessionRow {
@@ -63,6 +64,8 @@ export interface SessionListContext {
   courseNames: Record<string, string>;
   /** cycle month 的 lessons（可空对象）. */
   lessons: Record<string, CycleLesson[]>;
+  subjectNames?: Readonly<Record<string, string>> | undefined;
+  subjects?: readonly NamedSubjectRow[] | null | undefined;
 }
 
 /** A row title is at most this long, with 「…」 past it. */
@@ -122,11 +125,6 @@ function pinParts(pin: string): { head: string; id: string } {
   }
   const [first = ""] = pin.split(/\s/, 1);
   return { head: first, id: pin.slice(first.length).trim() || pin };
-}
-
-/** The pin's course short name (「离散 D2」→「离散」). */
-function pinHead(pin: string): string {
-  return pinParts(pin).head;
 }
 
 function lessonIdToken(text: string | undefined): string | null {
@@ -293,6 +291,15 @@ function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
         : slug !== null || meta.pin !== null
           ? "course"
           : "free";
+  const pin = meta.pin === null ? null : pinParts(meta.pin);
+  const resolvedSlug =
+    slug === null && kind === "course" && pin !== null && (ctx.subjects !== undefined || ctx.subjectNames !== undefined)
+      ? courseByTextName(pin.head, {
+          courseNames: ctx.courseNames,
+          subjectNames: ctx.subjectNames,
+          subjects: ctx.subjects,
+        })
+      : slug;
   const tag =
     kind === "control"
       ? strings.sessions.control
@@ -302,18 +309,18 @@ function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
           ? bookStrings.tag
           : kind === "free"
             ? strings.sessions.free
-            : slug !== null
-              ? (ctx.courseNames[slug] ?? slug)
-              : meta.pin !== null
-                ? pinHead(meta.pin)
+            : resolvedSlug !== null
+              ? (ctx.courseNames[resolvedSlug] ?? (pin !== null ? pin.head : resolvedSlug))
+              : pin !== null
+                ? pin.head
                 : "";
   return {
     file: meta.file,
     time: localTimeOf(meta.startedAt, ctx.tzOffsetMinutes),
     kind,
-    slug,
+    slug: resolvedSlug,
     tag,
-    title: rowTitle(meta, kind, slug, marker.body, preface, date, ctx, marker.action, marker.courseTitle),
+    title: rowTitle(meta, kind, resolvedSlug, marker.body, preface, date, ctx, marker.action, marker.courseTitle),
     // A 领域 row's own words: what the learner asked first. Sessions opened before
     // 11-15 only carried 「打开」, and `domainQuestion` answers null for them.
     question:

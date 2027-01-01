@@ -61,11 +61,24 @@ export interface CourseAliasChange {
   occurrence: number;
 }
 
+export interface SubjectRenameFormerRemoved {
+  name: string;
+  index: number;
+}
+
+export interface SubjectRenameFormer {
+  hadFrontmatter: boolean;
+  line: string | null;
+  added: string[];
+  removed: SubjectRenameFormerRemoved[];
+}
+
 export interface SubjectRenameName {
   title: string;
   short: string | null;
   shorts?: Record<string, string>;
   courseAliases?: CourseAliasChange[];
+  former?: SubjectRenameFormer;
 }
 
 export interface SubjectRenameCanvas {
@@ -118,12 +131,38 @@ function isCourseAliasChange(value: unknown): boolean {
   );
 }
 
+function isFormerRemoved(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    Object.keys(record).every((key) => ["name", "index"].includes(key)) &&
+    typeof record.name === "string" &&
+    typeof record.index === "number" &&
+    Number.isInteger(record.index) &&
+    record.index >= 0
+  );
+}
+
+function isRenameFormer(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    Object.keys(record).every((key) => ["hadFrontmatter", "line", "added", "removed"].includes(key)) &&
+    typeof record.hadFrontmatter === "boolean" &&
+    (record.line === null || typeof record.line === "string") &&
+    Array.isArray(record.added) &&
+    record.added.every((item) => typeof item === "string") &&
+    Array.isArray(record.removed) &&
+    record.removed.every(isFormerRemoved)
+  );
+}
+
 function isRenameName(value: unknown): value is SubjectRenameName {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
   if (
     !Object.keys(record).every((key) =>
-      ["title", "short", "shorts", "courseAliases"].includes(key),
+      ["title", "short", "shorts", "courseAliases", "former"].includes(key),
     )
   ) {
     return false;
@@ -132,6 +171,7 @@ function isRenameName(value: unknown): value is SubjectRenameName {
   if (!(record.short === null || typeof record.short === "string")) return false;
   if (record.shorts !== undefined && !isStringRecord(record.shorts)) return false;
   if (record.courseAliases !== undefined && (!Array.isArray(record.courseAliases) || !record.courseAliases.every(isCourseAliasChange))) return false;
+  if (record.former !== undefined && !isRenameFormer(record.former)) return false;
   return true;
 }
 

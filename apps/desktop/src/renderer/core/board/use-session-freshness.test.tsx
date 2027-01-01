@@ -86,7 +86,7 @@ function Harness({
   onContinueFresh?: (slug: string, text: string) => void;
   isControl?: boolean;
   courseToday?: CourseTodayMap | null;
-  domains?: readonly { id: string; title: string; courses?: string[] }[] | null;
+  domains?: readonly { id: string; title: string; courses?: string[]; former?: string[] }[] | null;
   sessionLesson?: string | null;
 }) {
   const freshness = useSessionFreshness(
@@ -379,5 +379,23 @@ describe("useSessionFreshness — refresh note", () => {
     expect(controller.setRefreshNote).toHaveBeenLastCalledWith(null);
     // The 总控 session records its own mark; no course list is needed.
     expect(client.data).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("useSessionFreshness — 科目改名后旧课程名仍认到连着的科目（#678）", () => {
+  it("课程页名还是旧名，科目页 former 记着它，提示里的科目写新名", () => {
+    const file = stampFor(YESTERDAY);
+    const domains = [{ id: "discrete-math", title: "证明", courses: [], former: ["离散数学"] }];
+    render(
+      <Harness
+        controller={fakeController()}
+        courses={readyCourses([{ ...course, title: "离散数学" }])}
+        activeCourse="ctm"
+        openSessionFile={file}
+        domains={domains}
+      />,
+    );
+    expect(captured?.notice?.staleCourse?.subject).toBe("证明");
   });
 });

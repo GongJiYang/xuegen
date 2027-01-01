@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { deriveSubjectShort, renameSubject } from "./subjects.mjs";
+import { deriveSubjectShort, parseSubject, renameSubject } from "./subjects.mjs";
 import { parseDays, parseRest, planSchedule, renderTable } from "../course/course-schedule.mjs";
 
 const run = promisify(execFile);
@@ -15,6 +15,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SUBJECTS = join(HERE, "subjects.mjs");
 const MAP = join(HERE, "map.mjs");
 const CYCLE = join(HERE, "cycle.mjs");
+const OPEN = join(HERE, "cycle-open.mjs");
+const LINT = join(HERE, "..", "wiki-save", "vault-lint.mjs");
 const SUN = parseRest("sun");
 
 const C1 = `---
@@ -804,5 +806,90 @@ test("撤销只还原改过的课程别名：新短名和同页另一条本来�
   } finally {
     await rm(vault, { recursive: true, force: true });
     await rm(backupRoot, { recursive: true, force: true });
+  }
+});
+test("former：改名把旧短名和旧名按顺序记进去，改两次累积，改回以前的名字就从 former 去掉", async () => {
+  const vault = await makeVault();
+  const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-former-"));
+  try {
+    const pageOf = async () => parseSubject(await readFile(join(vault, "wiki/subjects/discrete.md"), "utf8"), "discrete");
+    const first = await renameCli(vault, ["--id", "discrete", "--title", "证明", "--short", "证明", "--backup", join(backupRoot, "1")]);
+    assert.deepEqual((await pageOf()).former, ["离散", "离散数学"]);
+    assert.ok(first.before.former);
+    await renameCli(vault, ["--id", "discrete", "--title", "几何", "--short", "几何", "--backup", join(backupRoot, "2")]);
+    assert.deepEqual((await pageOf()).former, ["离散", "离散数学", "证明"]);
+    await renameCli(vault, ["--id", "discrete", "--title", "离散数学", "--short", "离散", "--backup", join(backupRoot, "3")]);
+    assert.deepEqual((await pageOf()).former, ["证明", "几何"]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+    await rm(backupRoot, { recursive: true, force: true });
+  }
+});
+
+test("former：撤销只去掉这次加的，改完马上撤销逐字节一样（无 frontmatter / 有 frontmatter / 已有 former）", async () => {
+  const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-former-undo-"));
+  const cases = [
+    { name: "no-frontmatter", page: "# 离散数学\n\n## Courses\n- [[courses/discrete|离散课短名]]\n" },
+    {
+      name: "frontmatter",
+      page: "---\nlayer: A 数学与计算\nroute: C1 主项\nrelated: []\n---\n\n# 离散数学\n\n## Courses\n- [[courses/discrete|离散课短名]]\n",
+    },
+    {
+      name: "has-former",
+      page: "---\nlayer: A 数学与计算\nroute: C1 主项\nrelated: []\nformer: [老短, 老名]\n---\n\n# 离散数学\n\n## Courses\n- [[courses/discrete|离散课短名]]\n",
+    },
+  ];
+  try {
+    for (const [index, item] of cases.entries()) {
+      const vault = await makeVault();
+      try {
+        await writeFile(join(vault, "wiki/subjects/discrete.md"), item.page);
+        const before = await snapshot(vault);
+        const renamed = await renameCli(vault, [
+          "--id", "discrete", "--title", "证明", "--short", "证明", "--backup", join(backupRoot, index + "-a"),
+        ]);
+        const after = parseSubject(await readFile(join(vault, "wiki/subjects/discrete.md"), "utf8"), "discrete");
+        assert.ok(after.former.includes("离散"));
+        assert.ok(after.former.includes("离散数学"));
+        if (item.name === "has-former") {
+          assert.ok(after.former.includes("老短"));
+          assert.ok(after.former.includes("老名"));
+        }
+        await renameCli(vault, [
+          "--id", "discrete", "--title", renamed.before.title, "--backup", join(backupRoot, index + "-b"),
+          "--restore", JSON.stringify(renamed.before),
+        ]);
+        sameSnapshot(before, await snapshot(vault));
+      } finally {
+        await rm(vault, { recursive: true, force: true });
+      }
+    }
+  } finally {
+    await rm(backupRoot, { recursive: true, force: true });
+  }
+});
+
+test("former：map / cycle / cycle-open / vault-lint 都认 former，不报错", async () => {
+  const vault = await makeVault();
+  const backupRoot = await mkdtemp(join(tmpdir(), "subject-rename-former-tools-"));
+  const workspace = await mkdtemp(join(tmpdir(), "subject-rename-former-open-"));
+  try {
+    await renameCli(vault, ["--id", "discrete", "--title", "证明", "--short", "证明", "--backup", join(backupRoot, "1")]);
+    assert.match(await readFile(join(vault, "wiki/subjects/discrete.md"), "utf8"), /^former: \[离散, 离散数学\]$/m);
+    const map = await jsonCli(MAP, ["subjects", vault, "--date", "2026-11-02", "--json"]);
+    const nodes = map.layers.flatMap((layer) => layer.subjects);
+    assert.ok(nodes.some((node) => node.id === "discrete" && node.name === "证明"));
+    const overview = await jsonCli(CYCLE, ["overview", vault, "--date", "2026-11-02", "--json"]);
+    assert.ok(overview.courses.length > 0);
+    const lint = await jsonCli(LINT, [vault, "--json"]);
+    assert.ok(Array.isArray(lint.problems));
+    assert.equal(lint.problems.some((item) => item.kind === "frontmatter"), false);
+    const staged = await jsonCli(OPEN, ["stage", vault, "C2", "--workspace", workspace, "--json"]);
+    const opened = await jsonCli(OPEN, ["check", staged.staging, "--json"]);
+    assert.equal(opened.ok, true);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+    await rm(backupRoot, { recursive: true, force: true });
+    await rm(workspace, { recursive: true, force: true });
   }
 });

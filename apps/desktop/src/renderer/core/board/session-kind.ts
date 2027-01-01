@@ -89,26 +89,30 @@ export function sessionHeaderOf(input: SessionHeaderInput): SessionHeader {
   const group = input.groups.find((item) => item.rows.some((row) => row.file === input.sessionFile));
   const row = group?.rows.find((item) => item.file === input.sessionFile) ?? null;
   const rowTitle = row?.title ?? input.tabs?.items.find((item) => item.active)?.label ?? null;
-  const lesson = course === null ? null : currentSessionLessonId(input.messages, input.preface, rowTitle, input.courseTitles[course] ?? course);
+  const courseTitle = course === null ? null : (input.courseTitles[course] ?? course);
+  const lesson = course === null ? null : currentSessionLessonId(input.messages, input.preface, rowTitle, courseTitle);
   const lessonDone = course !== null && lesson !== null && lessonDoneOf(input.courseToday, course, lesson) === true;
+  const domains = input.subjects === null ? null : { domains: input.subjects };
+  const subject = course === null ? null : subjectFor(course, shortName(courseTitle ?? course), domains);
+  const names = [row?.tag, courseTitle, shortName(courseTitle ?? course ?? ""), subject?.title, ...(subject?.former ?? [])].filter((name): name is string => typeof name === "string" && name.trim() !== "");
+  const rowLesson =
+    row !== null && course !== null
+      ? courseRowLesson({ ...row, slug: row.slug ?? course }, group?.date ?? "", input.courseLessonSessions, names)
+      : null;
+  const effectiveLesson = rowLesson?.id ?? lesson;
   let oldCourseTitle: string | null = null;
-  if (row !== null && course !== null && input.activeCourse === null) {
-    const rowLesson = courseRowLesson(row, group?.date ?? "", input.courseLessonSessions);
-    if (rowLesson.id !== null) {
-      const subject = subjectFor(
-        course,
-        shortName(input.courseTitles[course] ?? course),
-        input.subjects === null ? null : { domains: input.subjects },
-      );
-      if (subject === null) oldCourseTitle = row.title;
-      else {
-        const content = lessonContentOf(input.courseToday, course, rowLesson.id) ?? rowLesson.parsed?.content ?? "";
-        oldCourseTitle = courseChatName(subject.title, rowLesson.id, shortTopic(content));
-      }
+  if (course !== null && subject !== null) {
+    if (effectiveLesson !== null) {
+      const content =
+        rowLesson?.id === effectiveLesson
+          ? (lessonContentOf(input.courseToday, course, effectiveLesson) ?? rowLesson.parsed?.content ?? "")
+          : (lessonContentOf(input.courseToday, course, effectiveLesson) ?? "");
+      oldCourseTitle = courseChatName(subject.title, effectiveLesson, shortTopic(content));
     } else {
-      const subject = subjectFor(course, input.courseTitles[course] ?? course, input.subjects === null ? null : { domains: input.subjects });
-      oldCourseTitle = subject?.title ?? row.title;
+      oldCourseTitle = subject.title;
     }
+  } else if (row !== null && course !== null && input.activeCourse === null) {
+    oldCourseTitle = row.title;
   }
   return { course, lesson, lessonDone, oldCourseTitle };
 }
