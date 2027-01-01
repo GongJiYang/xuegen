@@ -130,38 +130,38 @@ export function updateSidebar(vault: string, op: SidebarUpdateOp, now: string): 
       }
     }
     if (op.op === "seed") {
-      if (latest !== null) return { layout: latest, bad: false };
+      if (latest !== null) return { layout: latest, previous: latest, bad: false };
       const next = normalizeSidebarLayout(op.layout);
       writeAtomic(dir, target, serializeSidebarLayout(next));
-      return { layout: next, bad };
+      return { layout: next, previous: null, bad };
     }
     if (op.op === "insert") {
       if (latest === null) {
         const next = normalizeSidebarLayout(op.layout);
         writeAtomic(dir, target, serializeSidebarLayout(next));
-        return { layout: next, bad };
+        return { layout: next, previous: null, bad };
       }
       const next = updateInsert(latest, op);
-      if (next === latest) return { layout: latest, bad: false };
+      if (next === latest) return { layout: latest, previous: latest, bad: false };
       writeAtomic(dir, target, serializeSidebarLayout(next));
-      return { layout: next, bad: false };
+      return { layout: next, previous: latest, bad: false };
     }
     if (op.op === "replace") {
       if (latest !== null) {
         if (!sameSidebarLayout(latest, op.expect)) throw new Error(CONFLICT_MESSAGE);
         const next = normalizeSidebarLayout(op.next);
-        if (sameSidebarLayout(next, latest)) return { layout: latest, bad: false };
+        if (sameSidebarLayout(next, latest)) return { layout: latest, previous: latest, bad: false };
         writeAtomic(dir, target, serializeSidebarLayout(next));
-        return { layout: next, bad: false };
+        return { layout: next, previous: latest, bad: false };
       }
       const next = normalizeSidebarLayout(op.next);
       writeAtomic(dir, target, serializeSidebarLayout(next));
-      return { layout: next, bad };
+      return { layout: next, previous: null, bad };
     }
     const base = latest ?? emptySidebarLayout();
     const next = normalizeSidebarLayout(applySidebarLayoutOp(base, op));
-    if (latest !== null && sameSidebarLayout(next, latest)) return { layout: latest, bad: false };
+    if (latest !== null && sameSidebarLayout(next, latest)) return { layout: latest, previous: latest, bad: false };
     writeAtomic(dir, target, serializeSidebarLayout(next));
-    return { layout: next, bad };
+    return { layout: next, previous: latest, bad };
   });
 }

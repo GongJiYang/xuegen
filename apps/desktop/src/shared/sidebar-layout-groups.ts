@@ -1,5 +1,5 @@
 import type { SidebarArea, SidebarLayout, SidebarLayoutEntry } from "./sidebar-layout.js";
-import { normalizeSidebarLayout } from "./sidebar-layout-core.js";
+import { layoutAnchorOf, layoutItemKeys, normalizeSidebarLayout } from "./sidebar-layout-core.js";
 
 export interface SidebarGroupEntry extends SidebarLayoutEntry {
   today?: boolean;
@@ -83,33 +83,34 @@ export function groupSidebar<T extends SidebarGroupEntry>(
     return { pins: [], areas: [], loose: [...entries] };
   }
   const normalized = normalizeSidebarLayout(layout);
-  const byKey = new Map<string, T>();
+  const layoutKeys = new Set(layoutItemKeys(normalized));
+  const entryKeys = new Set(entries.map((entry) => entry.key));
+  const byAnchor = new Map<string, T[]>();
   for (const entry of entries) {
-    if (!byKey.has(entry.key)) byKey.set(entry.key, entry);
+    const anchor = layoutAnchorOf(entry, entryKeys, (key) => layoutKeys.has(key));
+    const list = byAnchor.get(anchor) ?? [];
+    list.push(entry);
+    byAnchor.set(anchor, list);
   }
-  const membership = new Set<string>();
-  for (const area of normalized.areas) {
-    for (const key of area.items) membership.add(key);
-  }
-  for (const key of normalized.loose) membership.add(key);
   const pinnedKeys = new Set<string>();
   const pins: SidebarGroupedPin<T>[] = [];
   for (const key of normalized.pins) {
-    const entry = byKey.get(key);
-    if (entry === undefined) continue;
-    pinnedKeys.add(key);
     const owner = normalized.areas.find((area) => area.items.includes(key));
-    pins.push({ entry, areaName: owner?.name ?? null });
+    for (const entry of byAnchor.get(key) ?? []) {
+      if (pinnedKeys.has(entry.key)) continue;
+      pinnedKeys.add(entry.key);
+      pins.push({ entry, areaName: owner?.name ?? null });
+    }
   }
   const placed = new Set<string>();
   const areas: SidebarGroupedArea<T>[] = normalized.areas.map((area) => {
     const list: T[] = [];
     for (const key of area.items) {
-      if (pinnedKeys.has(key) || placed.has(key)) continue;
-      const entry = byKey.get(key);
-      if (entry === undefined) continue;
-      placed.add(key);
-      list.push(entry);
+      for (const entry of byAnchor.get(key) ?? []) {
+        if (pinnedKeys.has(entry.key) || placed.has(entry.key)) continue;
+        placed.add(entry.key);
+        list.push(entry);
+      }
     }
     return {
       id: area.id,
@@ -122,16 +123,18 @@ export function groupSidebar<T extends SidebarGroupEntry>(
   });
   const loose: T[] = [];
   for (const entry of entries) {
-    if (membership.has(entry.key) || pinnedKeys.has(entry.key) || placed.has(entry.key)) continue;
+    if (pinnedKeys.has(entry.key) || placed.has(entry.key)) continue;
+    const anchor = layoutAnchorOf(entry, entryKeys, (key) => layoutKeys.has(key));
+    if (layoutKeys.has(anchor)) continue;
     placed.add(entry.key);
     loose.push(entry);
   }
   for (const key of normalized.loose) {
-    if (pinnedKeys.has(key) || placed.has(key)) continue;
-    const entry = byKey.get(key);
-    if (entry === undefined) continue;
-    placed.add(key);
-    loose.push(entry);
+    for (const entry of byAnchor.get(key) ?? []) {
+      if (pinnedKeys.has(entry.key) || placed.has(entry.key)) continue;
+      placed.add(entry.key);
+      loose.push(entry);
+    }
   }
   return { pins, areas, loose };
 }

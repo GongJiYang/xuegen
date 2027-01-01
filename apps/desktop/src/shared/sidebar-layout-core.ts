@@ -1,4 +1,4 @@
-import type { SidebarArea, SidebarLayout } from "./sidebar-layout.js";
+import type { SidebarArea, SidebarLayout, SidebarLayoutEntry } from "./sidebar-layout.js";
 
 export const SIDEBAR_KNOWN_TOP = ["version", "pins", "areas", "loose", "hint"];
 export const SIDEBAR_KNOWN_AREA = ["id", "name", "items"];
@@ -71,6 +71,18 @@ export function normalizeSidebarLayout(layout: SidebarLayout): SidebarLayout {
   if (finalLoose.length !== layout.loose.length) changed = true;
   if (!changed) return layout;
   return layoutWith(layout, { pins, areas, loose: finalLoose });
+}
+
+export function layoutAnchorOf(
+  entry: SidebarLayoutEntry,
+  entryKeys: ReadonlySet<string>,
+  hasLayoutKey: (key: string) => boolean,
+): string {
+  if (hasLayoutKey(entry.key)) return entry.key;
+  if (!entry.key.startsWith("canvas:") || entry.subjectId == null) return entry.key;
+  const subjectKey = `subject:${entry.subjectId}`;
+  if (entryKeys.has(subjectKey) || !hasLayoutKey(subjectKey)) return entry.key;
+  return subjectKey;
 }
 
 export function layoutItemKeys(layout: SidebarLayout): string[] {

@@ -216,6 +216,34 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
   const runChangeRef = useRef<(op: SidebarLayoutOp) => Promise<SidebarUpdateOutcome>>(() =>
     Promise.resolve({ ok: false, error: "侧栏还没准备好" }),
   );
+  const resyncRef = useRef<Promise<void> | null>(null);
+  const resyncFromFile = useCallback((): Promise<void> => {
+    if (resyncRef.current !== null) return resyncRef.current;
+    const run = (async () => {
+      try {
+        for (;;) {
+          while (pendingRef.current.length > 0) {
+            const wait = queueRef.current;
+            await wait.catch(() => undefined);
+            await Promise.resolve();
+            await Promise.resolve();
+          }
+          const result = await client.data({ kind: "sidebar.read" });
+          if (!result.ok) return;
+          if (pendingRef.current.length > 0) continue;
+          readFailedRef.current = false;
+          setBad(result.data.bad);
+          layoutRef.current = result.data.layout;
+          setLayout(result.data.layout);
+          return;
+        }
+      } finally {
+        resyncRef.current = null;
+      }
+    })();
+    resyncRef.current = run;
+    return run;
+  }, []);
   const runChange = useCallback((op: SidebarLayoutOp): Promise<SidebarUpdateOutcome> => {
     const before = layoutRef.current ?? emptySidebarLayout();
     const optimistic = applySidebarLayoutOp(before, op);
@@ -225,12 +253,9 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
       layoutRef.current = optimistic;
       setLayout(optimistic);
     }
-    const restore = (reason: string): SidebarUpdateOutcome => {
-      const later = pendingRef.current.filter((item) => item.id > entry.id);
-      const replayed = later.reduce((acc, item) => applySidebarLayoutOp(acc, item.op), entry.before);
-      layoutRef.current = replayed;
-      setLayout(replayed);
+    const restore = async (reason: string): Promise<SidebarUpdateOutcome> => {
       setError(reason);
+      await resyncFromFile();
       return { ok: false, error: reason };
     };
     const request = { kind: "sidebar.update" as const, ...op };
@@ -247,10 +272,15 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
         setBad(result.data.bad);
         if (result.data.bad) noticeRef.current?.(navStrings.sidebarLayoutBad);
         setError(null);
+        const previous = result.data.previous === undefined ? entry.before : result.data.previous;
         let undone = false;
         const undo = async (): Promise<SidebarUndoOutcome> => {
           if (undone) return { ok: true };
-          const outcome = await runChangeRef.current({ op: "replace", expect: written, next: entry.before });
+          const outcome = await runChangeRef.current({
+            op: "replace",
+            expect: written,
+            next: previous ?? emptySidebarLayout(),
+          });
           if (!outcome.ok) return outcome;
           undone = true;
           return { ok: true };
@@ -262,7 +292,7 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
         pendingRef.current = pendingRef.current.filter((item) => item.id !== entry.id);
         return restore(reasonOf(reason));
       });
-  }, []);
+  }, [resyncFromFile]);
   useEffect(() => {
     runChangeRef.current = runChange;
   }, [runChange]);

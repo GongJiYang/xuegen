@@ -52,7 +52,7 @@ describe("sidebar.* 数据通道", () => {
     });
     expect(first).toEqual({
       ok: true,
-      data: { layout: layout(["canvas:a", "subject:math"]), bad: false },
+      data: { layout: layout(["canvas:a", "subject:math"]), previous: null, bad: false },
     });
     expect(existsSync(sidebarFile())).toBe(true);
 
@@ -63,7 +63,7 @@ describe("sidebar.* 数据通道", () => {
     });
     expect(second).toEqual({
       ok: true,
-      data: { layout: layout(["canvas:a", "subject:math"]), bad: false },
+      data: { layout: layout(["canvas:a", "subject:math"]), previous: layout(["canvas:a", "subject:math"]), bad: false },
     });
     expect(readFileSync(sidebarFile(), "utf8")).toBe(
       `${JSON.stringify(layout(["canvas:a", "subject:math"]), null, 2)}\n`,
@@ -121,7 +121,7 @@ describe("sidebar.* 数据通道", () => {
     });
     expect(updated).toEqual({
       ok: true,
-      data: { layout: layout(["canvas:a"]), bad: true },
+      data: { layout: layout(["canvas:a"]), previous: null, bad: true },
     });
     const names = readdirSync(join(vault, "wiki", "canvases"));
     const backup = names.filter((name) => name.startsWith("sidebar.bad-") && name.endsWith(".json"));
@@ -267,6 +267,15 @@ describe("sidebar.update 的领域、置顶和撤回操作", () => {
     expect(await storedLayout()).toEqual(initial);
   });
 
+  it("sidebar.update 返回锁里读到的 previous（改之前的样子）", async () => {
+    const initial = layout(["canvas:a"]);
+    await handleDataRequest({ kind: "sidebar.update", op: "seed", layout: initial });
+    const created = await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "a", name: "甲" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect((created.data as { previous: SidebarLayout | null }).previous).toEqual(initial);
+  });
+
   it("文件坏了、不存在时和 insert 一样处理", async () => {
     const missing = await handleDataRequest({ kind: "sidebar.update", op: "createArea", id: "a", name: "甲" });
     expect(missing.ok).toBe(true);
@@ -284,6 +293,7 @@ describe("sidebar.update 的领域、置顶和撤回操作", () => {
           areas: [{ id: "b", name: "乙", items: [] }],
           loose: [],
         },
+        previous: null,
         bad: true,
       },
     });

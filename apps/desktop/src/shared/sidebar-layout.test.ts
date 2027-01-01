@@ -524,6 +524,25 @@ describe("groupSidebar", () => {
     expect(grouped.loose).toEqual([]);
   });
 
+  it("科目没了画布还在：画布留在原来的领域和位置，置顶的也跟着科目那一项", () => {
+    const entries = [
+      { key: "canvas:other", subjectId: null },
+      { key: "canvas:home", subjectId: "math" },
+    ];
+    const layout = layoutOf({
+      pins: ["subject:math"],
+      areas: [{ id: "one", name: "甲", items: ["subject:math", "canvas:other"] }],
+    });
+    const grouped = groupSidebar(entries, layout);
+    expect(grouped.pins).toEqual([{ entry: entries[1], areaName: "甲" }]);
+    expect(grouped.areas[0]?.entries).toEqual([entries[0]]);
+    expect(grouped.loose).toEqual([]);
+    const unpinned = groupSidebar(entries, layoutOf({ areas: [{ id: "one", name: "甲", items: ["subject:math", "canvas:other"] }] }));
+    expect(unpinned.areas[0]?.entries).toEqual([entries[1], entries[0]]);
+    const subjectThere = groupSidebar(entries, layoutOf({ loose: ["subject:math", "canvas:other"] }));
+    expect(subjectThere.loose).toEqual([entries[1], entries[0]]);
+  });
+
   it("不在 layout 里的新项放 loose 最前；pins 里没有的项跳过", () => {
     const entries = [groupEntry("canvas:new"), groupEntry("canvas:a")];
     const layout = layoutOf({ pins: ["canvas:gone"], loose: ["canvas:a"] });

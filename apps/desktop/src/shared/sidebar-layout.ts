@@ -3,6 +3,7 @@ import {
   SIDEBAR_KNOWN_TOP,
   isRecord,
   isStringArray,
+  layoutAnchorOf,
   layoutItemKeys,
   layoutWith,
   normalizeSidebarLayout,
@@ -63,6 +64,7 @@ export interface SidebarReadResult {
 
 export interface SidebarUpdateResult {
   layout: SidebarLayout;
+  previous: SidebarLayout | null;
   bad: boolean;
 }
 
@@ -170,11 +172,7 @@ export function applyLayout<T extends SidebarLayoutEntry>(entries: readonly T[],
   const fresh: T[] = [];
   const ordered: { entry: T; index: number; rank: number }[] = [];
   entries.forEach((entry, index) => {
-    let anchor = entry.key;
-    if (!rank.has(anchor) && entry.key.startsWith("canvas:") && entry.subjectId != null) {
-      const subjectKey = `subject:${entry.subjectId}`;
-      if (!entryKeys.has(subjectKey) && rank.has(subjectKey)) anchor = subjectKey;
-    }
+    const anchor = layoutAnchorOf(entry, entryKeys, (key) => rank.has(key));
     const at = rank.get(anchor);
     if (at === undefined) {
       fresh.push(entry);

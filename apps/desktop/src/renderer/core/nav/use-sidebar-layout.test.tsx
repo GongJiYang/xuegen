@@ -77,6 +77,7 @@ function handleRequest(request: Record<string, unknown>): unknown {
   updates.push({ ...request, op, ...(remove === undefined ? {} : { remove }) });
   if (writeFails) return { ok: false, code: "invalid-request", error: "画布文件写不进去，看看这个文件夹是不是只读" };
   const wasBad = badFile;
+  const previous = stored === null ? null : (JSON.parse(JSON.stringify(stored)) as SidebarLayout);
   if (op === "seed" || op === "insert") {
     const next = request.layout as SidebarLayout;
     if (op === "seed") {
@@ -107,7 +108,7 @@ function handleRequest(request: Record<string, unknown>): unknown {
     stored = applySidebarLayoutOp(base, request as unknown as SidebarLayoutOp);
   }
   badFile = false;
-  return { ok: true, data: { layout: stored, bad: wasBad } };
+  return { ok: true, data: { layout: stored, previous, bad: wasBad } };
 }
 
 function installClient(): void {
@@ -417,6 +418,44 @@ describe("useSidebarLayout update 操作、排队和撤销", () => {
     expect(hook.result.current.layout).toEqual(afterSecond);
   });
 
+  it("撤销写回的是文件里操作前的样子，另一个窗口刚写的不丢", async () => {
+    stored = BASE;
+    const hook = renderLayout({ canvases: [], folders: [] });
+    await settle();
+    stored = { ...BASE, loose: [...BASE.loose, "canvas:other"] };
+    let outcome: SidebarUpdateOutcome | null = null;
+    await act(async () => {
+      outcome = await hook.result.current.update({ op: "createArea", id: "a", name: "甲" });
+    });
+    const result = outcome as unknown as SidebarUpdateOutcome;
+    if (!result.ok) throw new Error("update failed");
+    expect(stored?.loose).toContain("canvas:other");
+    await act(async () => {
+      await result.undo();
+    });
+    expect(stored?.areas).toEqual([]);
+    expect(stored?.loose).toContain("canvas:other");
+    expect(hook.result.current.layout?.loose).toContain("canvas:other");
+  });
+
+  it("连着几个操作都失败：重读文件，前一次失败的改动不冒出来", async () => {
+    stored = BASE;
+    writeFails = true;
+    const hook = renderLayout({ canvases: [], folders: [] });
+    await settle();
+    let first: Promise<SidebarUpdateOutcome> | null = null;
+    let second: Promise<SidebarUpdateOutcome> | null = null;
+    await act(async () => {
+      first = hook.result.current.update({ op: "createArea", id: "a", name: "甲" });
+      second = hook.result.current.update({ op: "createArea", id: "b", name: "乙" });
+      await Promise.all([first, second]);
+    });
+    expect((await first!) as SidebarUpdateOutcome).toMatchObject({ ok: false });
+    expect((await second!) as SidebarUpdateOutcome).toMatchObject({ ok: false });
+    expect(hook.result.current.layout).toEqual(BASE);
+    expect(hook.result.current.layout?.areas).toEqual([]);
+  });
+
   it("撤销时别人改过：不写，恢复原样并返回冲突原因", async () => {
     stored = BASE;
     const hook = renderLayout({ canvases: [], folders: [] });
@@ -433,7 +472,7 @@ describe("useSidebarLayout update 操作、排队和撤销", () => {
       undone = await result.undo();
     });
     expect(undone).toEqual({ ok: false, error: navStrings.sidebarLayoutConflict });
-    expect(hook.result.current.layout?.areas.map((area) => area.id)).toEqual(["a"]);
+    expect(hook.result.current.layout?.areas.map((area) => area.id)).toEqual(["a", "b"]);
     expect(hook.result.current.error).toBe(navStrings.sidebarLayoutConflict);
   });
 });
