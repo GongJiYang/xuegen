@@ -35,6 +35,8 @@ export function useShellSidebarFolders(input: {
     courseLessonSessions: sessions.courseLessonSessions,
     courseToday: input.courseToday ?? null,
     ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
+    ...(sessions.courseNames === undefined ? {} : { courseNames: sessions.courseNames }),
+    ...(sessions.subjectNames === undefined ? {} : { subjectNames: sessions.subjectNames }),
   };
   const baseFolders = buildFolders(folderArgs);
   const layoutState = useSidebarLayout({

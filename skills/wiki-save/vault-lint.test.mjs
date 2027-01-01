@@ -555,3 +555,33 @@ test("lintTree / lintCanvasFiles：画布目录允许 sidebar.json 和 sidebar.b
     await rm(vault, { recursive: true, force: true });
   }
 });
+
+test("lintCanvasFiles：sidebar.json 的 trashed 字段认得，合法的放行，坏格式只报那一条", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFileAt(
+      vault,
+      "wiki/canvases/sidebar.json",
+      JSON.stringify({
+        version: 1,
+        pins: [],
+        areas: [],
+        loose: ["subject:math"],
+        trashed: [{ key: "subject:math", at: "2027-01-01T00:00:00.000Z" }],
+      }),
+    );
+    const ok = await lint([vault, "--json"]);
+    assert.equal(JSON.parse(ok.stdout).problems.filter((item) => item.path === "wiki/canvases/sidebar.json").length, 0);
+    await writeFileAt(
+      vault,
+      "wiki/canvases/sidebar.json",
+      JSON.stringify({ version: 1, pins: [], areas: [], loose: [], trashed: [{ key: "canvas:a", at: "t" }] }),
+    );
+    const bad = await lint([vault, "--json"]);
+    const problems = JSON.parse(bad.stdout).problems.filter((item) => item.path === "wiki/canvases/sidebar.json");
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0].kind, "canvas-json");
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

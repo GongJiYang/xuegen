@@ -313,7 +313,7 @@ describe("侧栏画布列表", () => {
     more.focus();
     await userEvent.keyboard("{Enter}");
     await screen.findByRole("menu");
-    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
     const target = await screen.findByRole("menuitem", { name: canvasStrings.switchType("book") });
     await waitFor(() => expect(document.activeElement).toBe(target));
     await userEvent.keyboard("{Enter}");

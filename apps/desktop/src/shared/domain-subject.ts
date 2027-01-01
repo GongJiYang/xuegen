@@ -9,4 +9,5 @@ export interface DomainSubject {
   latest: { label: string; date: string; pages: number } | null;
   /** Course slugs this subject page links with `[[courses/<slug>]]`; the sidebar files those courses here. */
   courses: string[];
+  former?: string[];
 }

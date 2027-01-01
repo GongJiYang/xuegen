@@ -115,6 +115,30 @@ export function unpinItem(layout: SidebarLayout, input: { key: string }): Sideba
   return layoutWith(layout, { pins, loose });
 }
 
+export function trashItem(
+  layout: SidebarLayout,
+  input: { key: string; at: string },
+): SidebarLayout {
+  if (!input.key.startsWith("subject:") || input.key.length <= "subject:".length) {
+    throw new Error("只能把科目移到回收站。");
+  }
+  if (layout.trashed?.some((entry) => entry.key === input.key) === true) return layout;
+  const exists =
+    layout.pins.includes(input.key) ||
+    layout.areas.some((area) => area.items.includes(input.key)) ||
+    layout.loose.includes(input.key);
+  const base = exists ? layout : layoutWith(layout, { loose: [...layout.loose, input.key] });
+  const trashed = [...(base.trashed ?? []), { key: input.key, at: input.at }];
+  return layoutWith(base, { trashed });
+}
+
+export function restoreItem(layout: SidebarLayout, input: { key: string }): SidebarLayout {
+  if (!input.key.startsWith("subject:") || input.key.length <= "subject:".length) throw new Error("只能恢复科目。");
+  if (layout.trashed?.some((entry) => entry.key === input.key) !== true) return layout;
+  const trashed = layout.trashed.filter((entry) => entry.key !== input.key);
+  return layoutWith(layout, { trashed });
+}
+
 export function dismissHint(layout: SidebarLayout): SidebarLayout {
   if (layout.hint === "done") return layout;
   return layoutWith(layout, { hint: "done" });
@@ -123,11 +147,12 @@ export function dismissHint(layout: SidebarLayout): SidebarLayout {
 export function applySuggestion(layout: SidebarLayout, areas: readonly SidebarArea[]): SidebarLayout {
   const looseSet = new Set(layout.loose);
   const claimed = new Set<string>();
+  const trashedKeys = new Set((layout.trashed ?? []).map((entry) => entry.key));
   const work = layout.areas.map((area) => ({ ...area, items: [...area.items] }));
   for (const area of areas) {
     const nameAt = work.findIndex((existing) => existing.name === area.name);
     if (nameAt < 0 && work.some((existing) => existing.id === area.id)) continue;
-    const items = area.items.filter((key) => looseSet.has(key) && !claimed.has(key));
+    const items = area.items.filter((key) => !trashedKeys.has(key) && looseSet.has(key) && !claimed.has(key));
     if (items.length === 0) continue;
     for (const key of items) claimed.add(key);
     if (nameAt >= 0) {
@@ -173,7 +198,7 @@ export function importFolders(
   return layoutWith(layout, { areas });
 }
 
-export function applySidebarLayoutOp(layout: SidebarLayout, op: SidebarLayoutOp): SidebarLayout {
+export function applySidebarLayoutOp(layout: SidebarLayout, op: SidebarLayoutOp, now = ""): SidebarLayout {
   switch (op.op) {
     case "createArea":
       return createArea(layout, { id: op.id, name: op.name });
@@ -191,6 +216,10 @@ export function applySidebarLayoutOp(layout: SidebarLayout, op: SidebarLayoutOp)
       return unpinItem(layout, { key: op.key });
     case "applySuggestion":
       return applySuggestion(layout, op.areas);
+    case "trashItem":
+      return trashItem(layout, { key: op.key, at: op.at ?? now });
+    case "restoreItem":
+      return restoreItem(layout, { key: op.key });
     case "dismissHint":
       return dismissHint(layout);
     case "importFolders":

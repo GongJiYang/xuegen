@@ -27,9 +27,20 @@ function isImportFolder(value: unknown): value is { id: string; name: string; fi
   return isNonEmptyString(value.id) && typeof value.name === "string" && isStringArray(value.files);
 }
 
+function isTrashedEntry(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return (
+    Object.keys(value).every((key) => key === "key" || key === "at") &&
+    isNonEmptyString(value.key) &&
+    value.key.startsWith("subject:") &&
+    typeof value.at === "string"
+  );
+}
+
 function isLayoutValue(value: unknown): value is SidebarLayout {
   if (!isRecord(value) || value.version !== 1) return false;
   if (value.hint !== undefined && value.hint !== "done") return false;
+  if (value.trashed !== undefined && (!Array.isArray(value.trashed) || !value.trashed.every(isTrashedEntry))) return false;
   if (!isStringArray(value.pins) || !isStringArray(value.loose) || !Array.isArray(value.areas)) return false;
   if (
     !value.areas.every(
@@ -103,6 +114,14 @@ function updateOpOf(value: Record<string, unknown>): SidebarUpdateOp | null {
         op: "applySuggestion",
         areas: value.areas.map((area) => ({ id: area.id, name: area.name, items: [...area.items] })),
       };
+    case "trashItem":
+      if (!hasOnlyKeys(value, ["key", "at"])) return null;
+      if (!isNonEmptyString(value.key) || !value.key.startsWith("subject:") || value.key.length <= "subject:".length) return null;
+      if (value.at !== undefined && typeof value.at !== "string") return null;
+      return { op: "trashItem", key: value.key, ...(value.at === undefined ? {} : { at: value.at }) };
+    case "restoreItem":
+      if (!hasOnlyKeys(value, ["key"]) || !isNonEmptyString(value.key) || !value.key.startsWith("subject:") || value.key.length <= "subject:".length) return null;
+      return { op: "restoreItem", key: value.key };
     case "dismissHint":
       if (!hasOnlyKeys(value, [])) return null;
       return { op: "dismissHint" };

@@ -28,6 +28,10 @@ export interface ShellSidebarWiringInput {
   createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubjectPage(id: string): void;
+  onRenameSubject?: (id: string, title: string) => Promise<unknown> | void;
+  onTrashSubject?: (id: string, name: string) => boolean | void;
+  autoRenameKey?: string | null | undefined;
+  onAutoRenameStarted?: (() => void) | undefined;
   subjectId: string | null;
   trashCount: number;
   canvas: ReturnType<typeof useShellCanvas>;
@@ -96,6 +100,10 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
       subjectOpen.cancel();
       input.onOpenSubjectPage(id);
     },
+    ...(input.onRenameSubject === undefined ? {} : { onRenameSubject: input.onRenameSubject }),
+    ...(input.onTrashSubject === undefined ? {} : { onTrashSubject: input.onTrashSubject }),
+    ...(input.autoRenameKey === undefined ? {} : { autoRenameKey: input.autoRenameKey }),
+    ...(input.onAutoRenameStarted === undefined ? {} : { onAutoRenameStarted: input.onAutoRenameStarted }),
     subjectId: highlight,
     subjectsReady: input.subjectsReady,
     layout: input.layoutState.layout,

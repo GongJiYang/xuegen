@@ -159,7 +159,7 @@ export function updateSidebar(vault: string, op: SidebarUpdateOp, now: string): 
       return { layout: next, previous: null, bad };
     }
     const base = latest ?? emptySidebarLayout();
-    const next = normalizeSidebarLayout(applySidebarLayoutOp(base, op));
+    const next = normalizeSidebarLayout(applySidebarLayoutOp(base, op, now));
     if (latest !== null && sameSidebarLayout(next, latest)) return { layout: latest, previous: latest, bad: false };
     writeAtomic(dir, target, serializeSidebarLayout(next));
     return { layout: next, previous: latest, bad };

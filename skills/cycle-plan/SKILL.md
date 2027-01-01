@@ -77,9 +77,10 @@ node "$Y" sync "$W" [--dry-run] [--json]            # 把存盘日期同步成�
 - `month --json` 返回 `{ month, days: { 'YYYY-MM-DD': { cycle, week, type, course } }, lessons: { 'YYYY-MM-DD': [{ course, id, content }] }, names, cycles: [{ cycle, start, end }], recovery: ['YYYY-MM-DD'] }`；`days` 只含周期内的日子，`recovery` 是路线页恢复周落在本月的日子。
 - `overview --json` 返回 `{ date, route, cycle, courses }`：`route`（没有路线页时为 `null`）含 `start, end, bufferWeeks, weeksLeft, cycles, recovery`；`cycle`（不在周期内为 `null`）含 `cycle, title, start, end, week, weeks, daysLeft, next`；`courses` 是周模板链接的每门课 `{ slug, name, total, done, end, next }`（只算新课次，`next` 是第一节未完成的课，可能已过期）。问「什么时候学完」「还剩多久」时用它。
 - `check --json` 返回 `{ ok, problems: [string] }`。
-- 科目骨架用同目录的 `subjects.mjs`：`node "<技能实际目录>/subjects.mjs" list "$W" [--date YYYY-MM-DD] --json` 返回 `{ date, cycle: { cycle, week, weeks, aux } | null, subjects: [{ slug, title, layer, route, main, courses, materials }] }`。`main` 表示它是当前周期的主项（`route` 以「C1 主项」这样的文字开头）；资料行按 `### 书籍` 等分类解析出记号、状态、角色、标题和链接的课程。登记资料后可以用它核对科目页格式。
+- 科目骨架用同目录的 `subjects.mjs`：`node "<技能实际目录>/subjects.mjs" list "$W" [--date YYYY-MM-DD] --json` 返回 `{ date, cycle: { cycle, week, weeks, aux } | null, subjects: [{ slug, title, layer, route, main, courses, former, materials }] }`。科目页 frontmatter 可以带 `former: [旧短名, 旧名]`（去重，最新的放最后），只由 `subjects.mjs rename` 在改名时写入、改回旧名时去掉、撤销时只去掉这次加的；模型不要自己改这一项，新建科目和普通编辑也不要加。`main` 表示它是当前周期的主项（`route` 以「C1 主项」这样的文字开头）；资料行按 `### 书籍` 等分类解析出记号、状态、角色、标题和链接的课程。登记资料后可以用它核对科目页格式。
 - 新建科目：`node "<技能实际目录>/subjects.mjs" create "$W" --title <科目名> [--today YYYY-MM-DD] --json` 写 `wiki/subjects/<id>.md`（frontmatter 只有 `route: 路线外` 和 `related: []`，正文 `# <名字>`、`## Materials`、`## Courses`）并登记 `wiki/index.md`；同名科目返回 `created: false` 不写文件，库是 jj 仓库时提交「新建科目 <名字>」。界面总控的空库卡和侧栏「＋」走这个命令，模型不要拿它代替开周期或建课。
-- `list` 只读；`create` 只写科目页和 `wiki/index.md`。报错就停下如实报告，不改用别的方式推算。
+- 科目改名：`node "<技能实际目录>/subjects.mjs" rename "$W" --id <id> --title <新名> [--short <短名>] --backup <备份目录> --json`，科目编号和文件名永远不变。模型**不要主动改名**，只有用户明确说「给某科改名」才跑。它一起改 `wiki/subjects/<id>.md` 的第一个 H1 和等于旧短名 / 旧名的课程别名（课程自己的名字不动）、别的科目页和周期页里同样相等的课程别名、`wiki/subjects.md` / `wiki/index.md` 里链到这一科和周期链接的行、`subjects.md` 周期表的主项 / 辅助格、各周期页 H1 与周模板短名、`route.md` 主项 / 辅助两列、「分层」与「资料」表里的旧名；`## Log`、课程页、概念页、上课记录不改。名字都先按「、」「+」「 · 」「 - 」切开整项比较（每项可带末尾「（…）」括号说明）；短名没给时按规则算（新名仍含旧短名就不动，旧短名等于旧名或去空白不超过 6 个字就用新名，否则取第一个空格 / 与 / 和 / 及 / 括号 / 冒号前的 1–12 字那一段，再不行取前 4 个字；和同周期别的科目撞了就用新名全称）；多个周期可各自不同，撤销时用返回的 `before`（`--restore`）逐周期还原，课程别名只还原 `before.courseAliases` 记下的那几处。新名规则同新建，且不能有「、」「+」，不能和别的科目重名，也不能等于 `route.md` 里还没建页的名字。改之前把原文件拷进 `--backup` 并写 `manifest.json`，逐个临时文件替换，写前重读，写到一半失败会放回原样；最后在 jj 仓库里提交「科目改名 <旧> → <新>」。
+- `list` 只读；`create` 只写科目页和 `wiki/index.md`；`rename` 只写上面点名的科目页（含别的科目页里的课程别名）、`subjects.md`、`index.md` 和 `cycles/*.md`（含 `route.md`），不动日志、课程页和概念页。报错就停下如实报告，不改用别的方式推算。
 
 ## 流程
 
@@ -144,7 +145,7 @@ node "$Y" sync "$W" [--dry-run] [--json]            # 把存盘日期同步成�
 
 ## 读写边界
 
-- 可写：`wiki/subjects.md`、`wiki/subjects/`、登记用的 `wiki/knowledge/sources/` 新页、`wiki/index.md`、`wiki/log.md`（只追加）。`wiki/cycles/`（周期页与路线页）只经 `cycle_open` 写：`stage` → 改暂存目录里的副本 → `check` → `commit`；开周期时对 `subjects.md`、`index.md`、`log.md` 的连带改动放进同一笔事务，不直接编辑。例外是 `cycle.mjs sync`：它按主课排期改存盘日期，自己记一笔 jj。
+- 可写：`wiki/subjects.md`、`wiki/subjects/`、登记用的 `wiki/knowledge/sources/` 新页、`wiki/index.md`、`wiki/log.md`（只追加）。`wiki/cycles/`（周期页与路线页）只经 `cycle_open` 写：`stage` → 改暂存目录里的副本 → `check` → `commit`；开周期时对 `subjects.md`、`index.md`、`log.md` 的连带改动放进同一笔事务，不直接编辑。两个例外都自己记 jj：`cycle.mjs sync` 按主课排期改存盘日期；`subjects.mjs rename` 在用户明确要求改名时，连带改周期页和 `route.md` 里的科目名与模板短名（先备份可撤销）。
 - 只读：`wiki/courses/`（改课程一律交给 `course`；例外是上面「学过了，直接勾掉」，经 `course_plan` 计划暂存、`label: "自报"` 提交）、`wiki/knowledge/flashcards/`、`raw/`、`clippings/`、`wiki/prompts/`、凭据目录。
 - 记忆：科目页的 `## 讲解偏好` 归 `course`（按用户确认写），本技能不改；总控可以读各科偏好，只在用户明确要求时写 `wiki/profile.md`（全局）。
 - 状态记号与库规则一致：● 学习中 · ! 需注意 · ✓ 已完成 · ○ 已排期 · ◌ 未制定计划 / 搁置。

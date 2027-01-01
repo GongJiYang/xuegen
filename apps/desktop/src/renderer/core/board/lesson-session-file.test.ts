@@ -48,3 +48,13 @@ describe("lessonSessionFile", () => {
     expect(lessonSessionFile(list, "math", "D9")).toBe("course");
   });
 });
+
+
+describe("lessonSessionFile 旧的课名做开头时也认课号（#678）", () => {
+  it("带旧短名开头、主题里重复该词时课号不变", () => {
+    const list = groups([
+      row({ file: "old", tag: "离散", title: "离散 D9 分情况证明、反证与逆否" }),
+    ]);
+    expect(lessonSessionFile(list, "math", "D9")).toBe("old");
+  });
+});

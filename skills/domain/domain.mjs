@@ -520,6 +520,9 @@ async function subjects(root) {
     for (const match of text.matchAll(/\[\[courses\/([a-z0-9][a-z0-9-]*)/g)) {
       if (!courses.includes(match[1])) courses.push(match[1]);
     }
+    const formerText = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+    const formerRaw = /^former:\s*(.+)$/m.exec(formerText)?.[1]?.trim() ?? "";
+    const former = formerRaw.replace(/^\[|\]$/g, "").split(",").map((item) => item.trim()).filter(Boolean);
     const page = await subjectPage(root, id);
     const entries = await pageEntries(root, id);
     const terms = [...entries.values()].reduce((sum, list) => sum + list.length, 0);
@@ -540,6 +543,7 @@ async function subjects(root) {
       hasSummary: page?.summary != null,
       latest,
       courses,
+      former,
     });
   }
   return rows.sort((a, b) => b.pages - a.pages || a.id.localeCompare(b.id, "zh-Hans-CN"));

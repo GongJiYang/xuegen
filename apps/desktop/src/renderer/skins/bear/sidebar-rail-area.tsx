@@ -45,7 +45,7 @@ export interface SidebarRailAreaProps {
 export function SidebarRailArea(props: SidebarRailAreaProps): ReactElement {
   const { area, loose, open, suppressTooltip, onOpenChange, selectedKey, folders, layout, actions } = props;
   const now = useMinuteNow();
-  const rename = useSidebarEntryRename(actions.onRename);
+  const rename = useSidebarEntryRename(actions);
   const listRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);

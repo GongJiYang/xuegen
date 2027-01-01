@@ -149,7 +149,7 @@ export function App() {
   const stopFocus = useCallback(() => setFocusMode(false), []);
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
   const { activeTool, toolRequest, setActiveTool, openTool } = useActiveTool("progress", stopFocus);
-  const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse, courseTodayMap);
+  const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse, courseTodayMap, subjects.state.status === "ready" ? subjects.state.value.subjects : null);
   const sessionsView = useMemo(() => ({ ...sessionList.view, onCourseRequest: handleContinueFresh }), [sessionList.view, handleContinueFresh]);
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).

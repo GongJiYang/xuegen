@@ -5,7 +5,7 @@ import type { CourseTodayLesson } from "@shared/course-today.js";
 import { withActionMarker, withPreface } from "../chat/action-marker.js";
 import { compactStrings } from "../course-compact/strings.js";
 import { resumePrompt, studyPrompt } from "../today.js";
-import { currentSessionLessonId, lessonIdFromMessages, lessonIdFromTitle } from "./session-lesson.js";
+import { currentSessionLessonId, lessonIdFromMessages, lessonIdFromTitle, splitLessonTitle } from "./session-lesson.js";
 
 function user(markdown: string): ChatMessage {
   return { id: "u1", role: "user", markdown, streaming: false, toolCalls: [] };
@@ -133,5 +133,17 @@ describe("currentSessionLessonId", () => {
   it("接着学下一节后跟着变成后面那节", () => {
     const messages = [opened("D9"), assistant("讲完了"), ahead("D10"), assistant("D10 讲完了")];
     expect(currentSessionLessonId(messages, null, "离散 D9", "离散")).toBe("D10");
+  });
+});
+
+
+describe("splitLessonTitle 只去掉开头的课名，后面的字一个不动（#678）", () => {
+  it("短名是常用词时主题不被删字", () => {
+    expect(splitLessonTitle("证明 D5 分情况证明、反证与逆否", "证明")).toEqual({ id: "D5", content: "分情况证明、反证与逆否" });
+    expect(splitLessonTitle("证明 D5 直接证明、反例、证明写作", "证明")).toEqual({ id: "D5", content: "直接证明、反例、证明写作" });
+    expect(lessonIdFromTitle("证明 D5 分情况证明", "证明")).toBe("D5");
+  });
+  it("旧名在开头也去掉", () => {
+    expect(splitLessonTitle("离散 D5 分情况证明、反证与逆否", ["证明", "离散"])).toEqual({ id: "D5", content: "分情况证明、反证与逆否" });
   });
 });

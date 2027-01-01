@@ -43,7 +43,7 @@ export function useSessionFreshness(
   /** The open session is the cycle's 总控 session (no course page). */
   isControl: boolean,
   courseToday: CourseTodayMap | null = null,
-  domains: readonly { id: string; title: string; courses?: string[] }[] | null = null,
+  domains: readonly { id: string; title: string; courses?: readonly string[]; former?: readonly string[] }[] | null = null,
   sessionLesson: string | null = null,
 ): SessionFreshness {
   const today = todayKey();

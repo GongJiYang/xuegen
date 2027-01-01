@@ -3,6 +3,7 @@ import type { SidebarLayout, SidebarLayoutOp } from "@shared/sidebar-layout.js";
 import type { SidebarEntry } from "../../core/nav/canvas-list.js";
 import { LOOSE_AREA_ID } from "../../core/nav/sidebar-closed.js";
 import { areaItemsOf, areaOfKey, moveAreaOp, moveEntryOp, pinEntryOp } from "./sidebar-areas-dnd.js";
+import { canRenameEntry } from "./use-sidebar-entry-rename.js";
 
 interface ClosedApi {
   isClosed(id: string): boolean;
@@ -27,18 +28,12 @@ function navElements(event: KeyboardEvent<HTMLElement>): Element[] {
   return [...scope.querySelectorAll("[data-sidebar-nav='true']")];
 }
 
-function moveFocus(event: KeyboardEvent<HTMLElement>, delta: number): void {
+export function moveSidebarFocus(event: KeyboardEvent<HTMLElement>, delta: number): void {
   const all = navElements(event);
   const at = all.findIndex((element) => element === document.activeElement || element.contains(document.activeElement));
   const next = at < 0 ? undefined : all[at + delta];
   if (next === undefined) return;
   if (next instanceof HTMLElement) next.focus();
-}
-
-export function canRenameEntry(entry: SidebarEntry): boolean {
-  if (entry.isChat || entry.canvasId === null) return false;
-  if (entry.key.startsWith("subject:") || entry.key.startsWith("course:")) return false;
-  return true;
 }
 
 export function useSidebarAreaKeys(input: {
@@ -78,7 +73,7 @@ export function useSidebarAreaKeys(input: {
           return;
         }
         event.preventDefault();
-        moveFocus(event, down ? 1 : -1);
+        moveSidebarFocus(event, down ? 1 : -1);
         return;
       }
       if (event.key === "F2") {
@@ -112,7 +107,7 @@ export function useSidebarAreaKeys(input: {
           return;
         }
         event.preventDefault();
-        if (event.target === event.currentTarget) moveFocus(event, down ? 1 : -1);
+        if (event.target === event.currentTarget) moveSidebarFocus(event, down ? 1 : -1);
         return;
       }
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {

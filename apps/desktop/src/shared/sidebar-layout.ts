@@ -15,12 +15,18 @@ export interface SidebarArea {
   items: string[];
 }
 
+export interface SidebarTrashedEntry {
+  key: string;
+  at: string;
+}
+
 export interface SidebarLayout {
   version: 1;
   pins: string[];
   areas: SidebarArea[];
   loose: string[];
   hint?: "done";
+  trashed?: SidebarTrashedEntry[];
   rest?: Record<string, unknown>;
 }
 
@@ -44,6 +50,8 @@ export type SidebarLayoutOp =
   | { op: "pinItem"; key: string; before: string | null }
   | { op: "unpinItem"; key: string }
   | { op: "applySuggestion"; areas: SidebarArea[] }
+  | { op: "trashItem"; key: string; at?: string }
+  | { op: "restoreItem"; key: string }
   | { op: "dismissHint" }
   | { op: "importFolders"; folders: SidebarImportFolder[] }
   | { op: "replace"; expect: SidebarLayout; next: SidebarLayout };
@@ -75,10 +83,13 @@ export interface SidebarResults {
 
 export {
   emptySidebarLayout,
+  isSubjectTrashed,
   layoutItemKeys,
   normalizeSidebarLayout,
   sameSidebarLayout,
+  trashedSubjects,
 } from "./sidebar-layout-core.js";
+export type { TrashedSubject, TrashedSubjectSource } from "./sidebar-layout-core.js";
 export {
   applySidebarLayoutOp,
   applySuggestion,
@@ -90,6 +101,8 @@ export {
   moveItem,
   pinItem,
   renameArea,
+  restoreItem,
+  trashItem,
   unpinItem,
 } from "./sidebar-layout-ops.js";
 export { groupSidebar, suggestAreas } from "./sidebar-layout-groups.js";
@@ -136,6 +149,15 @@ export function parseSidebarLayout(
     loose: raw.loose,
   };
   if (raw.hint === "done") layout.hint = "done";
+  if (Array.isArray(raw.trashed)) {
+    const trashed: SidebarTrashedEntry[] = [];
+    for (const item of raw.trashed) {
+      if (!isRecord(item) || typeof item.key !== "string" || typeof item.at !== "string") continue;
+      if (!item.key.startsWith("subject:")) continue;
+      trashed.push({ key: item.key, at: item.at });
+    }
+    if (trashed.length > 0) layout.trashed = trashed;
+  }
   if (Object.keys(rest).length > 0) layout.rest = rest;
   return { ok: true, layout: normalizeSidebarLayout(layout) };
 }
@@ -155,6 +177,9 @@ export function serializeSidebarLayout(layout: SidebarLayout): string {
     loose: [...layout.loose],
   };
   if (layout.hint === "done") out.hint = "done";
+  if (layout.trashed !== undefined && layout.trashed.length > 0) {
+    out.trashed = layout.trashed.map((entry) => ({ ...entry }));
+  }
   for (const [key, value] of Object.entries(layout.rest ?? {})) {
     if (!SIDEBAR_KNOWN_TOP.includes(key)) out[key] = value;
   }

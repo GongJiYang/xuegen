@@ -34,6 +34,7 @@ export type SidebarUpdateOutcome =
 
 export interface SidebarLayoutState {
   layout: SidebarLayout | null;
+  loaded: boolean;
   bad: boolean;
   error: string | null;
   update(op: SidebarLayoutOp): Promise<SidebarUpdateOutcome>;
@@ -299,5 +300,5 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
   }, [runChange]);
   useLegacyFoldersImport({ enabled: loaded && ready, layout, readFailed: readFailedRef, runChange });
   const update = useCallback((op: SidebarLayoutOp) => runChange(op), [runChange]);
-  return { layout, bad, error, update };
+  return { layout, loaded, bad, error, update };
 }

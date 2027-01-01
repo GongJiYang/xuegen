@@ -78,3 +78,32 @@ describe("subjectNames", () => {
     ).toEqual({ x: ["同科"] });
   });
 });
+
+
+describe("科目改名后的旧名兜底（#678）", () => {
+  it("科目没链课程时，用 former 里的旧名也能认到这一科", () => {
+    const domains = [
+      { id: "discrete", title: "证明", former: ["离散", "离散数学"] },
+      { id: "other", title: "别的科", former: [] },
+    ];
+    expect(sessionSubjectIds({ ...BASE, domains, course: { slug: "unknown", name: "离散数学" } })).toEqual(["discrete"]);
+  });
+  it("别的科目现在就叫这个名字时算别的科目", () => {
+    const domains = [
+      { id: "discrete", title: "证明", former: ["离散"] },
+      { id: "other", title: "离散", former: [] },
+    ];
+    expect(sessionSubjectIds({ ...BASE, domains, course: { slug: "unknown", name: "离散" } })).toEqual(["other"]);
+    expect(subjectNames({ domains, courseTitles: {}, books: null })).toEqual({ discrete: ["证明"], other: ["离散"] });
+  });
+  it("没被别的科目占用的旧名仍算这一科的名，两个科目都记的旧名不猜", () => {
+    const domains = [
+      { id: "a", title: "证明", former: ["离散"] },
+      { id: "b", title: "几何", former: ["离散", "线性代数"] },
+    ];
+    expect(subjectNames({ domains, courseTitles: {}, books: null })).toEqual({
+      a: ["证明"],
+      b: ["几何", "线性代数"],
+    });
+  });
+});

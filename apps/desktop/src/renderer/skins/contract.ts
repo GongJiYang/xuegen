@@ -126,7 +126,7 @@ export interface SessionsView {
   status: "loading" | "ready" | "error";
   groups: SessionGroup[];
   /** 总控会话文件（`settings.controlSessions` 的值，#196）：会话列表可能还没拉到新会话，侧栏照这份名单查待答。 */
-  controlFiles?: string[]; courseFiles?: Record<string, string>; courseLessonSessions?: Record<string, CourseLessonSessions>;
+  controlFiles?: string[]; courseFiles?: Record<string, string>; courseLessonSessions?: Record<string, CourseLessonSessions>; courseNames?: Record<string, string> | undefined; subjectNames?: Record<string, string> | undefined;
   onPick(file: string): void; onNew(): void;
   /** 「＋」 popover's 开一门课 rows (Bear); absent = not shown. */
   courses?: OpenCourseRow[];
@@ -817,7 +817,7 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   /** 开下一周期: the 本周 banner and the wizard. A skin without it shows neither. */
   nextCycle?: NextCycleView;
   /** 领域 row at the bottom (control-v3 ①): every subject, null while loading; absent hides the row；`fresh` = 「新 N」的 N，0 不标 */
-  domains?: { id: string; title: string; pages: number; terms: number; fresh: number; courses?: string[] }[] | null;
+  domains?: { id: string; title: string; pages: number; terms: number; fresh: number; courses?: string[]; former?: string[] }[] | null;
   onOpenDomain?: (id: string, title: string, question?: string) => void;
   /** 总进度里停用 / 恢复（logic-ui-1116 B）. */
   courseStop?: CourseStopProps;

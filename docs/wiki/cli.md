@@ -153,7 +153,7 @@ order: 120
 **会发生什么**：`vault-lint.mjs` 查 `wiki/` 与 `clippings/` 的文件和目录名、`raw/` 前两层分区名、生成物位置、空目录、概念页编号、卡片页与概念页对应、`[[…]]` 断链与 frontmatter；有问题退出码 1，`--json` 恒为 0。`rename-vault.mjs` 默认试运行只打印计划；`--apply` 才改写链接、改目录、搬文件、删空目录。
 **规则与限制**：
 - lint 不查 `raw/` 里的原料文件名，也不查库规则文档里的示例链接（`skills/wiki-save/vault-lint.mjs:1-21,30-40`）。
-- 画布放在 `wiki/canvases/<id>.canvas`（JSON Canvas 1.0，学根字段在 `xuegen` 键下，Obsidian 能打开）；`vault-lint` 只许这个目录里放 `.canvas` 文件、`sidebar.json` 和 `sidebar.bad-*.json`，并检查画布和 `sidebar.json` 是合法 JSON。画布界面与读写见[画布](/canvas)。画布可以放资料：拖文件、从学房选或贴网址会收进库（`raw/` 或 `clippings/`），打开原文走 `material.open`，只许打开库内 `raw/`、`clippings/` 的文件，详见[画布 · 放资料](/canvas#放资料)；点资料卡上的小节就按 `canvas-teach` 单独调模型写讲解卡，存在画布文件里，详见[画布 · 点小节就讲](/canvas#点小节就讲)；画布上提问和答「想一想」也各是单独一次模型调用（`canvas-ask` / `canvas-grade`），回答卡和作答记录写在画布文件里，详见[画布 · 在卡上提问](/canvas#在卡上提问)和[画布 · 答想一想](/canvas#答想一想)。
+- 画布放在 `wiki/canvases/<id>.canvas`（JSON Canvas 1.0，学根字段在 `xuegen` 键下，Obsidian 能打开）；`vault-lint` 只许这个目录里放 `.canvas` 文件、`sidebar.json` 和 `sidebar.bad-*.json`，并检查画布和 `sidebar.json` 是合法 JSON；`sidebar.json` 的 `trashed` 字段（科目回收站记录 `[{ key: "subject:<id>", at }]`）认得，格式不对报一条 `canvas-json`。画布界面与读写见[画布](/canvas)。画布可以放资料：拖文件、从学房选或贴网址会收进库（`raw/` 或 `clippings/`），打开原文走 `material.open`，只许打开库内 `raw/`、`clippings/` 的文件，详见[画布 · 放资料](/canvas#放资料)；点资料卡上的小节就按 `canvas-teach` 单独调模型写讲解卡，存在画布文件里，详见[画布 · 点小节就讲](/canvas#点小节就讲)；画布上提问和答「想一想」也各是单独一次模型调用（`canvas-ask` / `canvas-grade`），回答卡和作答记录写在画布文件里，详见[画布 · 在卡上提问](/canvas#在卡上提问)和[画布 · 答想一想](/canvas#答想一想)。
 - 改名脚本前置检查不过就什么都不动；`--apply` 中途出错即停并打印已做到哪步，不做 jj 提交（`skills/wiki-save/rename-vault.mjs:1-10`）。
 - 有 `--skip-jj-check` / `--skip-process-check` 两个跳过前置检查的开关（`skills/wiki-save/rename-vault.mjs:4`）。
 
@@ -175,6 +175,24 @@ order: 120
 
 **背后是谁**：[`skills/course/history.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/history.mjs)、[`apps/desktop/src/main/data/history.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/history.ts)；数据种类 `history.list`、`history.undo`。
 **相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 科目改名（subjects.mjs rename）
+
+**在哪、怎么用**：命令行手跑；界面里的「改名」走数据通道 `subject.rename`（下一张界面单接）。
+- `env -u NODE_OPTIONS node skills/cycle-plan/subjects.mjs rename <库根> --id <科目编号> --title <新名> [--short <短名>] --backup <备份目录> [--restore <改前名字 JSON>] [--json]`
+
+**会发生什么**：科目编号、文件名和 `wiki/subjects/<id>` 永远不变，只改名字。脚本先全部读进内存算好，再把要改的文件原样拷进备份目录并写 `manifest.json`（时间、编号、新旧名、新旧短名、文件清单和改前 sha256），然后逐个临时文件替换；写之前重读文件，发现被别人改过就停下；写到一半失败会把已经写的全部放回原样。返回 `{ ok, id, changed, before: { title, short }, after: { title, short }, files, backup, jj }`（多个周期短名不同时 `before` / `after` 另带 `shorts` 各周期对照，`short` 为 `null` 表示没有周期用到它；改了课程别名时 `before.courseAliases` 记下每处 `{ file, course, from, to, occurrence }`，撤销只按这份记录还原，不会把别的课程本来就一样的别名改掉；科目页 frontmatter 的 `former` 记旧短名和旧名并按这次改动记在 `before.former`，撤销只去掉这次加的，没有 frontmatter 时临时建的也会撤掉）。改的地方：
+- `wiki/subjects/<id>.md` 第一个 H1，以及 frontmatter 里的 `former: [旧短名, 旧名]`（没有 frontmatter 就建，去重、最新放最后，改回以前用过的名字时把那个名字去掉；只有改名脚本写这一项，别的脚本和模型不动它）。
+- 这一科科目页里链到课程的别名（`→ [[courses/x|短名]]`、`## Courses` 等）：等于旧短名的换成新短名，等于旧名的换成新名，课程自己的名字不动；别的科目页、周期页里链到这些课程的别名也按同一规则改。课程页自己的标题不改。
+- `wiki/subjects.md`、`wiki/index.md` 只动三种行：链到这一科（`[[subjects/<id>…]]`）的行（等于旧名的链接别名、按「 · 」「 - 」切开的整项名字；课程行和知识页行不动）；链到 `[[cycles/…]]` 的周期标题（按「 · 」「 - 」和「+」切）；`subjects.md` 里以周期链接开头的表格行的主项 / 辅助格。
+- `wiki/cycles/*.md`（含 `route.md`）：周期页 H1（去掉 `C1 · ` 后按「+」切）、周模板里 `[[subjects/<id>|短名]]` 的短名、`route.md` 的 `## Cycles` 主项 / 辅助两列、`## 分层` 和 `## 资料` 第一列。表格格子和分层按「、」切，周期标题按「+」切；每一项允许末尾带一段「（…）」，括号前相等才算，不做全文替换；`## Log`、课程页、概念页、上课记录和 `_generated` 不改。
+- 短名没给时按导出的纯函数 `deriveSubjectShort`：显式给了就用；新名仍包含旧短名→不动；旧短名等于旧名→新名；新名去掉空白后不超过 6 个字→新名；否则取新名在第一个空格、「与」「和」「及」「（」「(」「：」前面的那一段（1–12 个字）就用它；都不行取前 4 个字。算出的短名和同一周期别的科目撞上时用新名全称。多个周期原短名不同就各自保留，`--restore` 传返回的 `before` 时逐周期还原。
+- 校验同新建：不能空、最多 60 个字、不能有 `[` `]` `|`；再加不能有「、」「+」、不能和别的科目重名（去空白、不分大小写）、不能等于 `route.md` 里还没建页的名字。新旧完全一样返回 `changed: false` 不写文件也不建备份目录。
+
+**规则与限制**：写库只动上面点名的文件，stderr 是大白话（如「已经有一个科目叫「X」了」「路线里有一科叫「X」，还没建页，换个名字」）；库是 jj 仓库时提交「科目改名 <旧> → <新>」，提交失败不算改名失败，结果里的 `jj` 写原因。主进程 `subject.rename` 还会把这一科主画布标题改成新名（走画布补丁带 `quiet`，`worked` 不变，画布先拷进同一个备份目录；画布缺失或坏了不算失败，返回里的 `canvas` 带原因），并把改名和新建科目、同一科连续改名排队。
+
+**背后是谁**：[`skills/cycle-plan/subject-rename.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/cycle-plan/subject-rename.mjs)、[`subjects.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/cycle-plan/subjects.mjs)、[`apps/desktop/src/main/data/subject-actions.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/subject-actions.ts)；数据种类 `subject.rename`。
+**相关**：[学习周期](/control-blocks) · [画布](/canvas) · [库 lint 与改名](#库-lint-与改名-结构检查新旧布局都认)
 
 ## 知识点数据（词表、领域小结、概念页列表）
 

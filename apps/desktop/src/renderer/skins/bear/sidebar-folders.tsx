@@ -1,10 +1,11 @@
-import { useState, type ReactElement } from "react";
+import { useState, type KeyboardEvent, type ReactElement } from "react";
 import type { Folder, FolderToday } from "../../core/nav/folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconChevron } from "./side-icons.js";
 import { SessionRowButton } from "./sidebar-session-row.js";
+import { moveSidebarFocus } from "./use-sidebar-area-keys.js";
 
 function whenLabel(today: FolderToday): string {
   if (today.when === "today") return navStrings.todayRow;
@@ -49,9 +50,15 @@ export function FolderView(props: {
         <button
           type="button"
           className={"bear-side-item bear-side-folder-head" + (headSelected ? " is-on" : "")}
+          data-sidebar-nav="true"
           title={folder.name}
           aria-current={headSelected ? "page" : undefined}
           onClick={() => setOpen((value) => !value)}
+          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            moveSidebarFocus(event, event.key === "ArrowDown" ? 1 : -1);
+          }}
         >
           <span className="bear-side-text">{folder.name}</span>
           {folder.waiting ? (

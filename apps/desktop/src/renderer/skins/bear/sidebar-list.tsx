@@ -43,6 +43,8 @@ export function SidebarPanel({
   perform,
   actions,
   onCreateCanvas,
+  autoRenameKey,
+  onAutoRenameStarted,
   onPage,
   onPickSession,
 }: {
@@ -66,12 +68,15 @@ export function SidebarPanel({
   perform(ops: SidebarLayoutOp[], notice?: string): void;
   actions: EntryActions;
   onCreateCanvas?: ((type?: CanvasType) => Promise<string | null> | void) | undefined;
+  autoRenameKey?: string | null | undefined;
+  onAutoRenameStarted?: (() => void) | undefined;
   onPage(page: NavPage): void;
   onPickSession(file: string): void;
 }): ReactElement {
   const [creating, setCreating] = useState<{ areaId: string | null } | null>(null);
   const [creatingArea, setCreatingArea] = useState(false);
   const [pendingCanvas, setPendingCanvas] = useState<{ existing: ReadonlySet<string> } | null>(null);
+  const [localRenameKey, setLocalRenameKey] = useState<string | null>(null);
   const placeNewItem = (key: string, areaId: string | null): void => {
     perform([{ op: "moveItem", key, area: areaId, before: firstOfArea(layout, areaId, key) }]);
   };
@@ -83,7 +88,10 @@ export function SidebarPanel({
     setPendingCanvas({ existing: new Set(allEntries.map((entry) => entry.key)) });
     void result
       .then((id) => {
-        if (id !== null) placeNewItem(`canvas:${id}`, areaId);
+        if (id !== null) {
+          placeNewItem(`canvas:${id}`, areaId);
+          if (type === "note") setLocalRenameKey(`canvas:${id}`);
+        }
         setPendingCanvas(null);
       })
       .catch(() => setPendingCanvas(null));
@@ -178,6 +186,11 @@ export function SidebarPanel({
             }}
             onStartBook={startBook}
             onCreateCanvasIn={onCreateCanvasIn}
+            autoRenameKey={autoRenameKey ?? localRenameKey}
+            onAutoRenameStarted={() => {
+              setLocalRenameKey(null);
+              onAutoRenameStarted?.();
+            }}
           />
         )}
         {filtering && entries.length === 0 && minorFolders.length === 0 && (

@@ -1,6 +1,6 @@
-import type { SidebarArea, SidebarLayout, SidebarLayoutEntry } from "./sidebar-layout.js";
+import type { SidebarArea, SidebarLayout, SidebarLayoutEntry, SidebarTrashedEntry } from "./sidebar-layout.js";
 
-export const SIDEBAR_KNOWN_TOP = ["version", "pins", "areas", "loose", "hint"];
+export const SIDEBAR_KNOWN_TOP = ["version", "pins", "areas", "loose", "hint", "trashed"];
 export const SIDEBAR_KNOWN_AREA = ["id", "name", "items"];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -19,9 +19,52 @@ export function emptySidebarLayout(): SidebarLayout {
   return { version: 1, pins: [], areas: [], loose: [] };
 }
 
+export function isSubjectTrashed(layout: SidebarLayout | null | undefined, id: string): boolean {
+  if (!layout?.trashed) return false;
+  const key = id.startsWith("subject:") ? id : `subject:${id}`;
+  return layout.trashed.some((entry) => entry.key === key);
+}
+
+export interface TrashedSubjectSource {
+  id?: string;
+  slug?: string;
+  title?: string;
+  name?: string;
+}
+
+export interface TrashedSubject {
+  id: string;
+  title: string;
+  at: string;
+}
+
+export function trashedSubjects(
+  layout: SidebarLayout | null | undefined,
+  subjects: readonly TrashedSubjectSource[],
+): TrashedSubject[] {
+  if (!layout?.trashed) return [];
+  const byId = new Map<string, TrashedSubjectSource>();
+  for (const subject of subjects) {
+    const id = subject.id ?? subject.slug;
+    if (typeof id === "string" && id !== "") byId.set(id, subject);
+  }
+  const out: TrashedSubject[] = [];
+  const seen = new Set<string>();
+  for (const entry of layout.trashed) {
+    if (!entry.key.startsWith("subject:")) continue;
+    const id = entry.key.slice("subject:".length);
+    if (seen.has(id)) continue;
+    const subject = byId.get(id);
+    if (subject === undefined) continue;
+    seen.add(id);
+    out.push({ id, title: subject.title ?? subject.name ?? id, at: entry.at });
+  }
+  return out;
+}
+
 export function layoutWith(
   layout: SidebarLayout,
-  parts: { pins?: string[]; areas?: SidebarArea[]; loose?: string[]; hint?: "done" },
+  parts: { pins?: string[]; areas?: SidebarArea[]; loose?: string[]; hint?: "done"; trashed?: SidebarTrashedEntry[] },
 ): SidebarLayout {
   const next: SidebarLayout = {
     version: 1,
@@ -31,11 +74,21 @@ export function layoutWith(
   };
   const hint = parts.hint ?? layout.hint;
   if (hint === "done") next.hint = "done";
+  const trashed = parts.trashed ?? layout.trashed;
+  if (trashed !== undefined && trashed.length > 0) next.trashed = trashed.map((entry) => ({ ...entry }));
   if (layout.rest !== undefined) next.rest = { ...layout.rest };
   return next;
 }
 
 export function normalizeSidebarLayout(layout: SidebarLayout): SidebarLayout {
+  const trashed: SidebarTrashedEntry[] = [];
+  const trashedSeen = new Set<string>();
+  for (const entry of layout.trashed ?? []) {
+    if (!entry.key.startsWith("subject:")) continue;
+    if (trashedSeen.has(entry.key)) continue;
+    trashedSeen.add(entry.key);
+    trashed.push({ ...entry });
+  }
   const pinSeen = new Set<string>();
   const pins: string[] = [];
   for (const key of layout.pins) {
@@ -69,8 +122,17 @@ export function normalizeSidebarLayout(layout: SidebarLayout): SidebarLayout {
   const missingPins = pins.filter((key) => !seen.has(key));
   const finalLoose = missingPins.length === 0 ? loose : [...missingPins, ...loose];
   if (finalLoose.length !== layout.loose.length) changed = true;
+  const placed = new Set<string>([...pins, ...areas.flatMap((area) => area.items), ...finalLoose]);
+  for (const entry of trashed) {
+    if (placed.has(entry.key)) continue;
+    placed.add(entry.key);
+    finalLoose.push(entry.key);
+    changed = true;
+  }
+  if (trashed.length !== (layout.trashed?.length ?? 0)) changed = true;
+  if (layout.trashed !== undefined && trashed.length === 0) changed = true;
   if (!changed) return layout;
-  return layoutWith(layout, { pins, areas, loose: finalLoose });
+  return layoutWith(layout, { pins, areas, loose: finalLoose, trashed });
 }
 
 export function layoutAnchorOf(

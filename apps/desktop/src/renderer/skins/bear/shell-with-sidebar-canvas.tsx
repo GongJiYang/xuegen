@@ -62,6 +62,8 @@ export function useShellCanvas(
   page: NavPage,
   goPage: (page: NavPage) => void,
   sessions?: Pick<SessionsView, "courseFiles" | "courseLessonSessions"> | undefined,
+  guardOpen?: ((subjectId: string, proceed: () => void) => void) | undefined,
+  sidebarCollapsed = false,
 ): {
   sidebar: ShellCanvasSidebar;
   page: CanvasPageProps;
@@ -69,14 +71,16 @@ export function useShellCanvas(
   subjectOpen: SubjectCanvasController;
   trash: CanvasTrashView;
   trashCount: number;
+  newCanvasRenameKey: string | null;
+  onNewCanvasRenameStarted: () => void;
   toast: { message: string; undo?: (() => void) | undefined; undoLabel?: string | undefined } | null;
   clearToast: () => void;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
 } {
   const trash = useCanvasTrash();
   const [canvasId, setCanvasId] = useState<string | null>(null);
-  const [focusId, setFocusId] = useState<string | null>(null);
   const [fitRequest, setFitRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [newCanvasRenameKey, setNewCanvasRenameKey] = useState<string | null>(null);
   const fitNonceRef = useRef(0);
   const creatingRef = useRef(false);
   const { toast, showToast, clearToast } = useCanvasPageToast();
@@ -104,6 +108,7 @@ export function useShellCanvas(
     page,
     openCanvas,
     showToast,
+    ...(guardOpen === undefined ? {} : { guardOpen }),
   });
 
   const createCanvas = useCallback((type: CanvasType = "note"): Promise<string | null> => {
@@ -115,7 +120,7 @@ export function useShellCanvas(
         if (id === null) return null;
         writeCurrentCanvasId(id);
         setCanvasId(id);
-        setFocusId(id);
+        if (type === "note" && !sidebarCollapsed) setNewCanvasRenameKey(`canvas:${id}`);
         goPage("canvas");
         return id;
       })
@@ -123,7 +128,7 @@ export function useShellCanvas(
         creatingRef.current = false;
         return null;
       });
-  }, [create, goPage]);
+  }, [create, goPage, sidebarCollapsed]);
 
   const renameCanvas = useCallback(
     (id: string, title: string): void => {
@@ -183,10 +188,6 @@ export function useShellCanvas(
     setCanvasId(id);
   }, []);
 
-  const onAutoFocusHandled = useCallback((): void => {
-    setFocusId(null);
-  }, []);
-
   const canvasSubjects = [...new Set(items.flatMap((item) => item.broken !== true && item.home === true && item.subject !== null ? [item.subject] : []))];
   const canvasLearning: Record<string, CanvasLearningRef | null> = {};
   const canvasFinished: Record<string, string[]> = {};
@@ -223,12 +224,12 @@ export function useShellCanvas(
       courseFiles: sessions?.courseFiles,
       courseLessonSessions: sessions?.courseLessonSessions,
       itemsLoading: status === "loading",
-      autoFocusTitle: focusId !== null && focusId === canvasId,
-      onAutoFocusHandled,
       fitAllRequest: fitRequest,
     },
     trash,
     trashCount: trash.entries.length,
+    newCanvasRenameKey,
+    onNewCanvasRenameStarted: () => setNewCanvasRenameKey(null),
     toast,
     clearToast,
     showToast,

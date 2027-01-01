@@ -12,9 +12,10 @@ import type { SessionsView } from "../../skins/contract.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import { compareText } from "../../../shared/text-order.js";
 import { navStrings } from "./strings.js";
-import { coursesByTag } from "./course-by-tag.js";
+import { courseByTextName, type NamedSubjectRow } from "./name-match.js";
+import { chatNameOf, courseAliasesOf, folderMatchInput } from "./folders-match.js";
 import { chatKeyOf, chatKeysOfLayout } from "./chat-key.js";
-import { courseChatName, shortName, subjectFor } from "./folders-subjects.js";
+import { shortName, subjectFor } from "./folders-subjects.js";
 import {
   lessonContentOf,
   shortTopic,
@@ -31,7 +32,7 @@ import {
 
 /** Structurally the DomainsSink the 总控 panel sends; core names it without a skin import. */
 export interface DomainSource {
-  domains: { id: string; title: string; courses?: string[] }[];
+  domains: (NamedSubjectRow & { id: string })[];
   open(id: string): void;
 }
 
@@ -95,6 +96,7 @@ export interface BuildFoldersInput extends CanvasHomeInput {
   courseToday?: CourseTodayMap | null | undefined;
   chatKeys?: readonly string[] | undefined;
   layout?: SidebarLayout | null | undefined;
+  courseNames?: Readonly<Record<string, string>> | undefined; subjectNames?: Readonly<Record<string, string>> | undefined; subjects?: readonly NamedSubjectRow[] | null | undefined;
 }
 
 export { shortTopic };
@@ -127,10 +129,6 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   const todayDate = input.today ?? input.groups[0]?.date ?? "";
   const courseLabels = new Map(input.courseRows.map((row) => [row.slug, row.label]));
   const sessionDetails = new Map<string, SessionDetail>();
-  function courseSubjectName(slug: string, fallbackTag: string): string {
-    const name = shortName(courseLabels.get(slug) || fallbackTag || slug);
-    return subjectFor(slug, name, domains)?.title ?? name;
-  }
   const chatKeys = new Set([...(input.chatKeys ?? []), ...chatKeysOfLayout(input.layout)]);
 
   function draft(key: string, name: string, customFolder: boolean, subjectId: string | null): FolderDraft {
@@ -150,6 +148,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   // A course's sessions file under its subject, or under its own folder when no
   // subject owns that name.
   const courseTarget = new Map<string, string>();
+  const matchInput = folderMatchInput(input);
   function targetForCourse(slug: string, fallbackTag: string): string {
     const cached = courseTarget.get(slug);
     if (cached !== undefined) return cached;
@@ -176,11 +175,12 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     }
   }
 
-  const slugByTag = coursesByTag(input.groups);
   for (const group of input.groups) {
     for (const listed of group.rows) {
       const row =
-        listed.kind === "course" && listed.slug === null ? { ...listed, slug: slugByTag(listed.tag) } : listed;
+        listed.kind === "course" && listed.slug === null
+          ? { ...listed, slug: courseByTextName(listed.tag, matchInput) }
+          : listed;
       const folderRow: FolderRow = {
         file: row.file,
         title: row.title,
@@ -203,7 +203,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       }
       rowMeta.set(row.file, { date: group.date, kind: row.kind, slug: row.slug });
       const isCourseRow = row.kind === "course" && row.slug !== null;
-      const rowLesson = courseRowLesson(row, group.date, input.courseLessonSessions);
+      const rowLesson = courseRowLesson(row, group.date, input.courseLessonSessions, row.slug === null ? row.tag : courseAliasesOf(row.slug, row.tag, courseLabels.get(row.slug), input.courseNames?.[row.slug], domains, input.subjectNames));
       const parsedTitle = rowLesson.parsed;
       const lessonForFile = rowLesson.id;
       const mappedContent =
@@ -216,7 +216,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       }
       const chatName =
         isCourseRow && lessonForFile !== null && row.slug !== null
-          ? courseChatName(courseSubjectName(row.slug, row.tag), lessonForFile, topicForFile)
+          ? chatNameOf(row.slug, row.tag, lessonForFile, topicForFile, courseLabels, domains)
           : null;
       const chatRow =
         isCourseRow && lessonForFile !== null

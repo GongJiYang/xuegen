@@ -1,9 +1,10 @@
-import type { ReactElement } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 import type { FolderRow } from "../../core/nav/folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconBook } from "./side-icons.js";
+import { moveSidebarFocus } from "./use-sidebar-area-keys.js";
 
 export function SessionRowButton(props: {
   row: FolderRow;
@@ -18,11 +19,17 @@ export function SessionRowButton(props: {
     <button
       type="button"
       className={"bear-side-item bear-side-sub" + (row.current ? " is-on" : "")}
+      data-sidebar-nav="true"
       aria-current={row.current ? "page" : undefined}
       title={row.title}
       onClick={() => {
         onPage("session");
         onPickSession(row.file);
+      }}
+      onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        moveSidebarFocus(event, event.key === "ArrowDown" ? 1 : -1);
       }}
     >
       {row.lesson !== null ? (

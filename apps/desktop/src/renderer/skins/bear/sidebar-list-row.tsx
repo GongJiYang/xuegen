@@ -9,7 +9,8 @@ import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconBookOpen, IconCanvas, IconChat } from "./side-icons.js";
-import { SidebarListMenu } from "./sidebar-list-menu.js";
+import { SidebarListMenu, SidebarRowContextMenu } from "./sidebar-list-menu.js";
+import { openContextMenuOnKey } from "./sidebar-context-key.js";
 import { SidebarNameInput } from "./sidebar-name-input.js";
 
 export interface EntryActions {
@@ -18,7 +19,10 @@ export interface EntryActions {
   onOpenChat(file: string): void;
   onOpenSubjectPage(id: string): void;
   onRename(id: string, title: string): void;
+  onRenameSubject?(id: string, title: string): Promise<unknown> | void;
+  canRenameSubject?(id: string): boolean;
   onTrash(id: string): void;
+  onTrashSubject?(entry: SidebarEntry): void;
   onChangeType(id: string, type: CanvasType): void;
   onPin?(entry: SidebarEntry): void;
   onUnpin?(entry: SidebarEntry): void;
@@ -94,7 +98,25 @@ export function SidebarListRow({
     onUnpin: () => actions.onUnpin?.(entry),
     onMoveToArea: (id: string | null) => actions.onMoveToArea?.(entry, id),
   };
-  return (
+  const menuProps = {
+    entry,
+    pinned,
+    areaId,
+    areas,
+    ...extraActions,
+    onOpenChat: actions.onOpenChat,
+    onOpenSubjectPage: actions.onOpenSubjectPage,
+    onRename: onStartRename,
+    onSwitchType: (type: CanvasType) => {
+      if (entry.canvasId !== null) actions.onChangeType(entry.canvasId, type);
+    },
+    onTrash: () => {
+      if (entry.canvasId !== null) actions.onTrash(entry.canvasId);
+    },
+    onTrashSubject: () => actions.onTrashSubject?.(entry),
+    onOpenChange: setMenuOpen,
+  };
+  const row = (
     <div
       className={"bear-side-row" + (selected ? " is-on" : "")}
       data-key={entry.key}
@@ -109,7 +131,11 @@ export function SidebarListRow({
       onDragOver={drag?.onDragOver}
       onDrop={drag?.onDrop}
       onDragEnd={drag?.onDragEnd}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.defaultPrevented || renaming) return;
+        openContextMenuOnKey(event);
+      }}
     >
       {renaming ? (
         <div className="bear-side-row-main">
@@ -151,27 +177,10 @@ export function SidebarListRow({
           ) : (
             <span className="bear-side-row-ago">{agoLabel(entry.usedAt, now)}</span>
           )}
-          {!renaming && (
-            <SidebarListMenu
-              entry={entry}
-              pinned={pinned}
-              areaId={areaId}
-              areas={areas}
-              {...extraActions}
-              onOpenChange={setMenuOpen}
-              onOpenChat={actions.onOpenChat}
-              onOpenSubjectPage={actions.onOpenSubjectPage}
-              onRename={onStartRename}
-              onSwitchType={(type) => {
-                if (entry.canvasId !== null) actions.onChangeType(entry.canvasId, type);
-              }}
-              onTrash={() => {
-                if (entry.canvasId !== null) actions.onTrash(entry.canvasId);
-              }}
-            />
-          )}
+          {!renaming && <SidebarListMenu {...menuProps} />}
         </span>
       </span>
     </div>
   );
+  return <SidebarRowContextMenu {...menuProps} disabled={renaming}>{row}</SidebarRowContextMenu>;
 }

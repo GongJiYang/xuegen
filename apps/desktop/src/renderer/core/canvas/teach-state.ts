@@ -84,6 +84,15 @@ export function getTeachRequest(key: string): TeachRequestState {
   return states.get(key) ?? EMPTY_STATE;
 }
 
+export function hasBusyTeach(canvasId: string): boolean {
+  const prefix = `${canvasId}\u0000`;
+  for (const [key, state] of states) {
+    if (!key.startsWith(prefix)) continue;
+    if (state.pendingNext || state.pendingPrepare || state.skeleton || state.placeholder) return true;
+  }
+  return false;
+}
+
 export function getAllTeachRequests(): ReadonlyArray<{ key: string; state: TeachRequestState }> {
   return [...states.entries()].map(([key, state]) => ({
     key,

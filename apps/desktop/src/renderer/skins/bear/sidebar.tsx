@@ -17,6 +17,7 @@ import { useSidebarMore } from "./sidebar-more.js";
 import { SidebarRail } from "./sidebar-rail.js";
 import { SidebarPanel } from "./sidebar-list.js";
 import { useSidebarEntryActions } from "./use-sidebar-entry-actions.js";
+import { SidebarMenuScope } from "./sidebar-menu-scope.js";
 
 export function BearSidebar(props: {
   view: SidebarView;
@@ -44,7 +45,11 @@ export function BearSidebar(props: {
   onOpenCanvas?: (id: string) => void;
   onCreateCanvas?: ((type?: CanvasType) => Promise<string | null> | void) | undefined;
   onRenameCanvas?: (id: string, title: string) => void;
+  onRenameSubject?: (id: string, title: string) => Promise<unknown> | void;
   onTrashCanvas?: (id: string) => void;
+  onTrashSubject?: (id: string, name: string) => boolean | void;
+  autoRenameKey?: string | null | undefined;
+  onAutoRenameStarted?: (() => void) | undefined;
   onChangeCanvasType?: (id: string, type: CanvasType) => void;
 }): ReactElement {
   const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, createSubject, onPickSession, trashCount = 0 } = props;
@@ -69,13 +74,16 @@ export function BearSidebar(props: {
     onOpenSubjectPage: openSubjectPage,
     onRenameCanvas: (id, title) => props.onRenameCanvas?.(id, title),
     onTrashCanvas: (id) => props.onTrashCanvas?.(id),
+    onRenameSubject: props.onRenameSubject,
+    onTrashSubject: props.onTrashSubject,
     onChangeCanvasType: (id, type) => props.onChangeCanvasType?.(id, type),
     onLayoutOp: props.onLayoutOp,
     onToast: props.onToast,
     onClearToast: props.onClearToast,
   });
   return (
-    <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
+    <SidebarMenuScope>
+      <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
       <SidebarRail
         view={view}
         page={page}
@@ -113,6 +121,8 @@ export function BearSidebar(props: {
           perform={perform}
           actions={actions}
           onCreateCanvas={props.onCreateCanvas}
+          autoRenameKey={props.autoRenameKey}
+          onAutoRenameStarted={props.onAutoRenameStarted}
           onPage={onPage}
           onPickSession={onPickSession}
         />
@@ -130,6 +140,7 @@ export function BearSidebar(props: {
           </button>
         </div>
       )}
-    </nav>
+      </nav>
+    </SidebarMenuScope>
   );
 }

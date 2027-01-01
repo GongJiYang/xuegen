@@ -9,16 +9,21 @@ export interface ShellNavInput {
   openKeys(): void;
   onOpenBook?: ((slug: string, short: string) => void) | undefined;
   onPrompt: (text: string) => void;
+  guardOpenSubject?: ((subjectId: string, proceed: () => void) => void) | undefined;
 }
 
 export function shellNavOf(input: ShellNavInput): ShellNav {
-  const { goPage, setSubjectId, setSubjectTab, setSubjectNonce, openKeys, onOpenBook, onPrompt } = input;
+  const { goPage, setSubjectId, setSubjectTab, setSubjectNonce, openKeys, onOpenBook, onPrompt, guardOpenSubject } = input;
   return {
     openSubject: (id, tab) => {
-      setSubjectId(id);
-      setSubjectTab(tab);
-      setSubjectNonce((count) => count + 1);
-      goPage("subject");
+      const proceed = (): void => {
+        setSubjectId(id);
+        setSubjectTab(tab);
+        setSubjectNonce((count) => count + 1);
+        goPage("subject");
+      };
+      if (guardOpenSubject === undefined) proceed();
+      else guardOpenSubject(id, proceed);
     },
     openChat: () => goPage("session"),
     openLearning: () => goPage("learning"),

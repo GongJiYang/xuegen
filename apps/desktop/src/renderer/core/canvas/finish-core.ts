@@ -87,6 +87,15 @@ function subscribeFinish(listener: () => void): () => void {
   };
 }
 
+export function hasBusyFinish(canvasId: string): boolean {
+  const prefix = `${canvasId}\u0000`;
+  for (const [key, state] of states) {
+    if (!key.startsWith(prefix)) continue;
+    if (state.phase === "starting" || state.phase === "writing" || state.phase === "undoing") return true;
+  }
+  return false;
+}
+
 export function getFinishState(canvasId: string, key: string): FinishState {
   return states.get(stateKey(canvasId, key)) ?? EMPTY_STATE;
 }

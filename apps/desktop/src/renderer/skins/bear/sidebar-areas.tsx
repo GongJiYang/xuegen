@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactElement, type RefObject } from "react";
+import { useEffect, useMemo, useState, type ReactElement, type RefObject } from "react";
 import type { CanvasType } from "@shared/canvas-types.js";
 import {
   groupSidebar,
+  type SidebarArea,
   type SidebarLayout,
   type SidebarLayoutOp,
 } from "@shared/sidebar-layout.js";
@@ -11,7 +12,7 @@ import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import { LOOSE_AREA_ID, type ClosedAreasApi } from "../../core/nav/sidebar-closed.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { SidebarAreaEditHead, SidebarAreaHead } from "./sidebar-area-head.js";
-import { SidebarAreaMenu } from "./sidebar-area-menu.js";
+import { SidebarAreaMenu, type SidebarAreaMenuProps } from "./sidebar-area-menu.js";
 import { SidebarNewMenu } from "./sidebar-new-menu.js";
 import { SidebarListRow, type EntryActions } from "./sidebar-list-row.js";
 import { SidebarSubjectInput } from "./sidebar-subject-input.js";
@@ -39,6 +40,8 @@ export interface SidebarAreasProps {
   onCommitNewArea(name: string): void;
   onStartBook(areaId: string | null): void;
   onCreateCanvasIn(type: CanvasType, areaId: string | null): void;
+  autoRenameKey?: string | null | undefined;
+  onAutoRenameStarted?: (() => void) | undefined;
 }
 
 function newAreaId(existing: readonly string[]): string {
@@ -72,14 +75,23 @@ function NewAreaRow({ onCancel, onCommit }: { onCancel(): void; onCommit(name: s
 export { newAreaId };
 
 export function SidebarAreas(props: SidebarAreasProps): ReactElement {
-  const { entries, folders, layout, selectedKey, actions, closed, scrollRef, perform } = props;
+  const { entries, folders, layout, selectedKey, actions, closed, scrollRef, perform, autoRenameKey, onAutoRenameStarted } = props;
   const now = useMinuteNow();
   const folderByKey = useMemo(() => new Map(folders.map((folder) => [folder.key, folder])), [folders]);
   const grouped = useMemo(() => groupSidebar(entries, layout), [entries, layout]);
-  const rename = useSidebarEntryRename(actions.onRename);
+  const rename = useSidebarEntryRename(actions);
   const [renamingAreaId, setRenamingAreaId] = useState<string | null>(null);
   const [areaDraft, setAreaDraft] = useState("");
   const [openMenu, setOpenMenu] = useState<{ id: string; kind: "more" | "add" } | null>(null);
+  useEffect(() => {
+    const key = autoRenameKey ?? null;
+    if (key === null) return;
+    if (rename.renamingKey === key) return;
+    const entry = entries.find((item) => item.key === key);
+    if (entry === undefined) return;
+    rename.startRename(entry);
+    onAutoRenameStarted?.();
+  }, [entries, autoRenameKey, onAutoRenameStarted, rename]);
   const startRenameArea = (id: string): void => {
     const area = layout?.areas.find((item) => item.id === id);
     if (area === undefined) return;
@@ -141,6 +153,28 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
   const looseWaiting = grouped.loose.find((entry) => entry.waiting !== null)?.waiting ?? null;
   const areas = layout?.areas ?? [];
   const showLoose = grouped.loose.length > 0 || props.creating?.areaId === null;
+  const areaMenuProps = (rawArea: SidebarArea, index: number): SidebarAreaMenuProps => ({
+    area: rawArea,
+    first: index === 0,
+    last: index === areas.length - 1,
+    onOpenChange: (open) =>
+      setOpenMenu((current) =>
+        open ? { id: rawArea.id, kind: "more" } : current?.id === rawArea.id && current.kind === "more" ? null : current,
+      ),
+    onRename: () => startRenameArea(rawArea.id),
+    onMoveUp: () => {
+      const previous = areas[index - 1];
+      if (previous !== undefined) perform([{ op: "moveArea", id: rawArea.id, before: previous.id }]);
+    },
+    onMoveDown: () => {
+      const after = areas[index + 2];
+      perform([{ op: "moveArea", id: rawArea.id, before: after?.id ?? null }]);
+    },
+    onDelete: () => {
+      perform([{ op: "deleteArea", id: rawArea.id }], navStrings.areaDeleted(rawArea.name, rawArea.items.length));
+      closed.forget(rawArea.id);
+    },
+  });
   const subjectInput = (areaId: string | null): ReactElement => (
     <SidebarSubjectInput
       createSubject={props.createSubject}
@@ -203,34 +237,8 @@ export function SidebarAreas(props: SidebarAreasProps): ReactElement {
                 onDrop={(event) => drag.areaDrop(event, area.id)}
                 onDragEnd={drag.dragEnd}
                 onKeyDown={(event) => keys.areaKeyDown(event, area.id)}
-                menu={
-                  <SidebarAreaMenu
-                    area={rawArea}
-                    first={index === 0}
-                    last={index === areas.length - 1}
-                    onOpenChange={(open) =>
-                      setOpenMenu((current) =>
-                        open ? { id: area.id, kind: "more" } : current?.id === area.id && current.kind === "more" ? null : current,
-                      )
-                    }
-                    onRename={() => startRenameArea(area.id)}
-                    onMoveUp={() => {
-                      const previous = areas[index - 1];
-                      if (previous !== undefined) perform([{ op: "moveArea", id: area.id, before: previous.id }]);
-                    }}
-                    onMoveDown={() => {
-                      const after = areas[index + 2];
-                      perform([{ op: "moveArea", id: area.id, before: after?.id ?? null }]);
-                    }}
-                    onDelete={() => {
-                      perform(
-                        [{ op: "deleteArea", id: area.id }],
-                        navStrings.areaDeleted(area.name, rawArea.items.length),
-                      );
-                      closed.forget(area.id);
-                    }}
-                  />
-                }
+                menu={<SidebarAreaMenu {...areaMenuProps(rawArea, index)} />}
+                contextMenu={areaMenuProps(rawArea, index)}
                 addMenu={addMenuFor(area.id)}
               />
             )}

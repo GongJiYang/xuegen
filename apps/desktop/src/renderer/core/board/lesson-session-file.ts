@@ -12,9 +12,10 @@ export function courseRowLesson(
   row: Pick<SessionRow, "kind" | "slug" | "file" | "title" | "tag">,
   date: string,
   courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>>,
+  courseNames?: string | readonly string[] | null,
 ): CourseRowLesson {
   if (row.kind !== "course" || row.slug === null) return { id: null, parsed: null };
-  const parsed = splitLessonTitle(row.title, row.tag);
+  const parsed = splitLessonTitle(row.title, courseNames ?? row.tag);
   const mapped = lessonIdOfSession(courseLessonSessions, row.slug, row.file, date);
   return { id: mapped ?? parsed?.id ?? null, parsed };
 }

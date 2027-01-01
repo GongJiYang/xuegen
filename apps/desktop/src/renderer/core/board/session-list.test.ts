@@ -763,3 +763,44 @@ describe("previousMonth", () => {
     expect(previousMonth("2027-01")).toBe("2026-12");
   });
 });
+
+
+describe("sessionGroups：旧短名靠 former 认回课程（#678）", () => {
+  const oldFile = (day: number, id: number) => meta(`2026-11-0${day}T10-00-00-000Z_epp-old-${day}.jsonl`, Date.UTC(2026, 10, day, 10), "继续上次的课", `离散 D${id}`, 2);
+  const formerSubjects = [{ id: "discrete", title: "证明", courses: ["epp"], former: ["离散", "离散数学"] }];
+  const oldCtx = (overrides: Partial<SessionListContext> = {}) => ctx({ courseSessions: {}, courseNames: { epp: "证明" }, subjectNames: { discrete: "证明" }, subjects: formerSubjects, ...overrides });
+  it("三条只带旧短名的旧对话改名前后都认到同一门课，课次一样", () => {
+    const metas = [oldFile(8, 3), oldFile(7, 2), oldFile(6, 1)];
+    const before = sessionGroups(metas, ctx({ courseSessions: {}, courseNames: { epp: "离散" }, subjectNames: { discrete: "离散数学" }, subjects: [{ id: "discrete", title: "离散数学", courses: ["epp"], former: [] }] })).flatMap((group) => group.rows);
+    const after = sessionGroups(metas, oldCtx()).flatMap((group) => group.rows);
+    expect(after.map((row) => [row.slug, row.tag])).toEqual([
+      ["epp", "证明"],
+      ["epp", "证明"],
+      ["epp", "证明"],
+    ]);
+    expect(after.map((row) => row.title)).toEqual(before.map((row) => row.title));
+    expect(after.every((row) => row.slug === "epp")).toBe(true);
+  });
+  it("别的科目现在就用这个名字时算别的科目", () => {
+    const subjects = [
+      { id: "a", title: "证明", courses: ["epp"], former: ["离散"] },
+      { id: "b", title: "离散", courses: ["other"], former: [] },
+    ];
+    const row = sessionGroups([oldFile(8, 1)], oldCtx({ subjects, courseNames: { epp: "证明", other: "离散" }, subjectNames: { a: "证明", b: "离散" } })).flatMap((group) => group.rows)[0];
+    expect(row?.slug).toBe("other");
+  });
+  it("两个科目的 former 都有这个名字：取后改名的，分不清不猜", () => {
+    const tied = [
+      { id: "a", title: "证明", courses: ["epp"], former: ["离散"] },
+      { id: "b", title: "几何", courses: ["other"], former: ["离散"] },
+    ];
+    const tieRow = sessionGroups([oldFile(8, 1)], oldCtx({ subjects: tied, courseNames: { epp: "证明", other: "几何" }, subjectNames: { a: "证明", b: "几何" } })).flatMap((group) => group.rows)[0];
+    expect(tieRow?.slug).toBeNull();
+    const later = [
+      { id: "a", title: "证明", courses: ["epp"], former: ["更早", "离散"] },
+      { id: "b", title: "几何", courses: ["other"], former: ["离散", "更晚"] },
+    ];
+    const laterRow = sessionGroups([oldFile(8, 1)], oldCtx({ subjects: later, courseNames: { epp: "证明", other: "几何" }, subjectNames: { a: "证明", b: "几何" } })).flatMap((group) => group.rows)[0];
+    expect(laterRow?.slug).toBe("epp");
+  });
+});

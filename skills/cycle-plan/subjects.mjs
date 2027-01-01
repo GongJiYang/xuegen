@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import { isValidDate } from "../course/course-schedule.mjs";
 import { cycleWeeks, findCycle, parseCycle, weekOf } from "./cycle.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
+import { deriveSubjectShort, renameSubject } from "./subject-rename.mjs";
+
+export { deriveSubjectShort, renameSubject };
 
 const MARKS = { "●": "now", "!": "warn", "✓": "done", "○": "plan", "◌": "none" };
 
@@ -97,6 +100,7 @@ export function parseSubject(text, slug) {
     layer: field("layer"),
     route: field("route"),
     related: parseList(field("related")),
+    former: parseList(field("former")),
     courses: [...new Set(courses)],
     materials,
     defaultStyle: parseDefaultStyle(text),
@@ -320,6 +324,7 @@ function usage() {
     "用法：",
     "  node subjects.mjs list <vault> [--date YYYY-MM-DD] [--json]",
     "  node subjects.mjs create <vault> --title <科目名> [--today YYYY-MM-DD] [--json]",
+    "  node subjects.mjs rename <vault> --id <id> --title <新名> [--short <短名>] --backup <目录> [--json]",
   ].join("\n");
 }
 
@@ -337,7 +342,7 @@ function parseCli(argv) {
       flags[key] = true;
       continue;
     }
-    if (key === "date" || key === "today" || key === "title") {
+    if (key === "date" || key === "today" || key === "title" || key === "id" || key === "short" || key === "backup" || key === "restore") {
       const value = argv[i + 1];
       if (value === undefined) throw new Error(`--${key} 缺少值`);
       flags[key] = value;
@@ -362,7 +367,7 @@ async function main() {
     process.stdout.write(`${usage()}\n`);
     return;
   }
-  if (command !== "list" && command !== "create") fail(`未知命令：${command}\n${usage()}`);
+  if (command !== "list" && command !== "create" && command !== "rename") fail(`未知命令：${command}\n${usage()}`);
   if (!vault) fail(`缺少库根目录\n${usage()}`);
   let result;
   if (command === "list") {
@@ -382,6 +387,36 @@ async function main() {
       lines.push(`${subject.main ? "主项" : "    "} ${subject.title}  课程 ${subject.courses.length} · 资料 ${subject.materials.length}`);
     }
     process.stdout.write(`${lines.join("\n")}\n`);
+    return;
+  }
+  if (command === "rename") {
+    if (flags.id === undefined) fail(`rename 需要 --id <id>\n${usage()}`);
+    if (flags.title === undefined && flags.restore === undefined) fail(`rename 需要 --title <新名>\n${usage()}`);
+    if (flags.backup === undefined) fail(`rename 需要 --backup <目录>\n${usage()}`);
+    let restore = null;
+    if (flags.restore !== undefined) {
+      try {
+        restore = JSON.parse(flags.restore);
+      } catch {
+        fail("--restore 不是合法 JSON");
+      }
+    }
+    try {
+      result = await renameSubject(vault, {
+        id: flags.id,
+        title: flags.title,
+        short: flags.short,
+        backup: flags.backup,
+        restore,
+      });
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+    }
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+      return;
+    }
+    process.stdout.write(result.changed ? `已改名 ${result.before.title} → ${result.after.title}（${result.id}）\n` : "名字没有变化\n");
     return;
   }
   if (flags.title === undefined) fail(`create 需要 --title <科目名>\n${usage()}`);
