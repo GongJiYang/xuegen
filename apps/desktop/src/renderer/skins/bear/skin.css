@@ -8350,3 +8350,10 @@
 [data-skin="bear"] .bear-side-row[data-drop="into"],
 [data-skin="bear"] .bear-side-area-head[data-drop="into"] { outline:2px solid var(--accent-9); outline-offset:-2px; }
 [data-skin="bear"] .bear-side-area-head.is-editing { cursor:default; }
+
+[data-skin="bear"] .bear-confirm .bear-confirm-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--soft);
+}
