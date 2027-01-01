@@ -8351,6 +8351,7 @@
 [data-skin="bear"] .bear-side-area-head[data-drop="into"] { outline:2px solid var(--accent-9); outline-offset:-2px; }
 [data-skin="bear"] .bear-side-area-head.is-editing { cursor:default; }
 
+[data-skin="bear"] .bear-dlg.bear-confirm { inset:0; margin:auto; width:min(440px, calc(100vw - 2 * var(--sp-5))); height:fit-content; transform:none !important; }
 [data-skin="bear"] .bear-confirm .bear-confirm-note {
   margin: 8px 0 0;
   font-size: var(--fs-2);
