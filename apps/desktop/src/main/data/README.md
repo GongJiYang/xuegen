@@ -20,7 +20,7 @@
 - `material-open.ts`：`material.open` —— 只许打开库内 `raw/`、`clippings/` 下的相对路径，`realpath` 校验不逃出这两个目录，再交给系统默认程序。
 - `canvases.ts`：`canvas.list` / `canvas.read` / `canvas.create` / `canvas.patch` / `canvas.trash` / `canvas.trashList` / `canvas.restore` —— 转发到 `agent/canvas-store.ts`（`wiki/canvases/<id>.canvas` 的读写、补丁合并、回收站；日期取 `todayOverride()` 同一规则）。
 - `subject-actions.ts`：`subject.create` / `subject.rename` —— 新建与科目改名共用一条排队；改名把 `skills/cycle-plan/subjects.mjs rename` 的结果原样返回，备份目录用 `<XUEGEN_HOME>/backups/subjects/<时间>-<编号>/`，脚本成功后把这一科主画布（`pickSubjectHomeCanvas`）标题用 `canvas.patch` 带 `quiet` 改成新名、原画布拷进同一备份目录并补进 `manifest.json`；画布没有或坏了不算失败，结果里的 `canvas` 带原因。撤销走 `restore`（返回的 `before`）。
-- `sidebar.ts`：`sidebar.read` / `sidebar.update`（`seed`、`insert`、领域和置顶的各种操作、`replace`）—— 转发到 `agent/sidebar-store.ts`，读写 `wiki/canvases/sidebar.json`；系统错误用画布那套大白话。
+- `sidebar.ts`：`sidebar.read` / `sidebar.update`（`seed`、`insert`、领域和置顶的各种操作、`trashItem` / `restoreItem` 科目回收站、`replace`）—— 转发到 `agent/sidebar-store.ts`，读写 `wiki/canvases/sidebar.json`；`trashItem` / `restoreItem` 只在 `sidebar.json` 的 `trashed` 里记一笔（键留在原位，恢复回原位），不搬也不改库里的其他文件；系统错误用画布那套大白话。
 - `session-trash.ts`：`sessions.trash` / `sessions.trashList` / `sessions.restore` —— 会话回收站：会话文件移进 `<会话目录>/.trash/`，旁边写一份 `{ trashedAt, from }` 记录；可列出、可恢复（同名时加 `-restored`），`purgeTrash` 删 30 天前的（`main/index.ts` 启动时跑一次）。`listSessions` / `listOtherSessions` 不列回收站。
 
 不负责：模型调用、界面渲染、课程与阅读状态的解析逻辑（那些在 skill 脚本里）。

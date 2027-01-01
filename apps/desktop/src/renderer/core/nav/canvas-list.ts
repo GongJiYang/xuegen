@@ -222,9 +222,15 @@ export function buildCanvasList(input: {
   layout?: SidebarLayout | null;
 }): SidebarEntry[] {
   const { canvases, folders, subjectsReady, layout } = input;
+  const trashedKeys = new Set((layout?.trashed ?? []).map((entry) => entry.key));
   const subjectIds = folders
     .filter((folder) => folder.key.startsWith("subject:"))
     .map((folder) => folder.key.slice("subject:".length));
+  for (const key of trashedKeys) {
+    if (!key.startsWith("subject:")) continue;
+    const id = key.slice("subject:".length);
+    if (!subjectIds.includes(id)) subjectIds.push(id);
+  }
   const claimedChats = new Set(chatKeysOfLayout(layout));
   for (const folder of folders) {
     if (isChatKey(folder.key)) claimedChats.add(folder.key);
@@ -238,6 +244,7 @@ export function buildCanvasList(input: {
   }
   const entries: SidebarEntry[] = [];
   for (const folder of folders) {
+    if (trashedKeys.has(folder.key)) continue;
     if (folder.key.startsWith("subject:")) entries.push(subjectEntry(folder, canvases, claimedChats));
     else if (folder.key.startsWith("course:") && subjectsReady) entries.push(courseEntry(folder, claimedChats));
   }

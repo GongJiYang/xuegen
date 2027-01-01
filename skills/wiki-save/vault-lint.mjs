@@ -407,7 +407,24 @@ export async function lintCanvasFiles(vault, entries) {
       const text = await readFile(join(vault, entry), "utf8").catch(() => null);
       if (text === null) continue;
       try {
-        JSON.parse(text);
+        const parsed = JSON.parse(text);
+        if (
+          typeof parsed === "object" &&
+          parsed !== null &&
+          !Array.isArray(parsed) &&
+          parsed.trashed !== undefined &&
+          (!Array.isArray(parsed.trashed) ||
+            !parsed.trashed.every(
+              (item) =>
+                typeof item === "object" &&
+                item !== null &&
+                typeof item.key === "string" &&
+                item.key.startsWith("subject:") &&
+                typeof item.at === "string",
+            ))
+        ) {
+          problems.push(problem("canvas-json", entry, "侧栏顺序文件的 trashed 格式不对"));
+        }
       } catch {
         problems.push(problem("canvas-json", entry, "侧栏顺序文件不是合法 JSON"));
       }

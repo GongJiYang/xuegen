@@ -1,6 +1,6 @@
 import { compareText } from "./text-order.js";
 import type { SidebarArea, SidebarLayout, SidebarLayoutEntry } from "./sidebar-layout.js";
-import { layoutAnchorOf, layoutItemKeys, normalizeSidebarLayout } from "./sidebar-layout-core.js";
+import { isSubjectTrashed, layoutAnchorOf, layoutItemKeys, normalizeSidebarLayout } from "./sidebar-layout-core.js";
 
 export interface SidebarGroupEntry extends SidebarLayoutEntry {
   today?: boolean;
@@ -49,8 +49,9 @@ export function suggestAreas(
   let count = 0;
   for (const entry of entries) {
     if (!entry.key.startsWith("subject:")) continue;
-    if (looseSet !== null && !looseSet.has(entry.key)) continue;
     const subjectId = entry.subjectId ?? entry.key.slice("subject:".length);
+    if (isSubjectTrashed(layout, subjectId)) continue;
+    if (looseSet !== null && !looseSet.has(entry.key)) continue;
     const raw = layers[subjectId];
     if (typeof raw !== "string") continue;
     const name = cleanLayerName(raw);
@@ -82,10 +83,12 @@ export function groupSidebar<T extends SidebarGroupEntry>(
     return { pins: [], areas: [], loose: [...entries] };
   }
   const normalized = normalizeSidebarLayout(layout);
+  const trashedKeys = new Set((normalized.trashed ?? []).map((entry) => entry.key));
+  const visible = entries.filter((entry) => !trashedKeys.has(entry.key));
   const layoutKeys = new Set(layoutItemKeys(normalized));
-  const entryKeys = new Set(entries.map((entry) => entry.key));
+  const entryKeys = new Set(visible.map((entry) => entry.key));
   const byAnchor = new Map<string, T[]>();
-  for (const entry of entries) {
+  for (const entry of visible) {
     const anchor = layoutAnchorOf(entry, entryKeys, (key) => layoutKeys.has(key));
     const list = byAnchor.get(anchor) ?? [];
     list.push(entry);
@@ -121,7 +124,7 @@ export function groupSidebar<T extends SidebarGroupEntry>(
     };
   });
   const loose: T[] = [];
-  for (const entry of entries) {
+  for (const entry of visible) {
     if (pinnedKeys.has(entry.key) || placed.has(entry.key)) continue;
     const anchor = layoutAnchorOf(entry, entryKeys, (key) => layoutKeys.has(key));
     if (layoutKeys.has(anchor)) continue;
