@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import {
@@ -474,5 +474,60 @@ describe("useSidebarLayout update 操作、排队和撤销", () => {
     expect(undone).toEqual({ ok: false, error: navStrings.sidebarLayoutConflict });
     expect(hook.result.current.layout?.areas.map((area) => area.id)).toEqual(["a", "b"]);
     expect(hook.result.current.error).toBe(navStrings.sidebarLayoutConflict);
+  });
+});
+
+
+describe("旧的自建文件夹搬进领域", () => {
+  const OLD_KEY = "xuegen.sidebar.folders";
+  const NEW_KEY = "xuegen.sidebar.folders.imported";
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("有对话的和空的都搬成领域，成功后本机旧键改名为 imported 留着", async () => {
+    stored = { version: 1, pins: [], areas: [], loose: ["canvas:a"] };
+    const raw = JSON.stringify([
+      { id: "f1", name: "考研", files: ["/sessions/2026-01-01_a.jsonl"] },
+      { id: "f2", name: "空", files: [] },
+    ]);
+    window.localStorage.setItem(OLD_KEY, raw);
+    const hook = renderLayout({ canvases: [], folders: [] });
+    await waitFor(() =>
+      expect(stored?.areas).toEqual([
+        { id: "f1", name: "考研", items: ["chat:2026-01-01_a.jsonl"] },
+        { id: "f2", name: "空", items: [] },
+      ]),
+    );
+    expect(updates.filter((item) => item.op === "importFolders")).toHaveLength(1);
+    expect(window.localStorage.getItem(OLD_KEY)).toBeNull();
+    expect(window.localStorage.getItem(NEW_KEY)).toBe(raw);
+    expect(hook.result.current.layout?.areas).toHaveLength(2);
+    hook.unmount();
+
+    updates = [];
+    const second = renderLayout({ canvases: [], folders: [] });
+    await settle();
+    expect(updates.filter((item) => item.op === "importFolders")).toHaveLength(0);
+    expect(stored?.areas).toHaveLength(2);
+    second.unmount();
+  });
+
+  it("失败时旧设置还在，下次启动再试", async () => {
+    stored = { version: 1, pins: [], areas: [], loose: [] };
+    writeFails = true;
+    const raw = JSON.stringify([{ id: "f1", name: "考研", files: [] }]);
+    window.localStorage.setItem(OLD_KEY, raw);
+    renderLayout({ canvases: [], folders: [] });
+    await waitFor(() => expect(updates.some((item) => item.op === "importFolders")).toBe(true));
+    await settle();
+    expect(window.localStorage.getItem(OLD_KEY)).toBe(raw);
+    expect(window.localStorage.getItem(NEW_KEY)).toBeNull();
+    expect(stored?.areas).toEqual([]);
   });
 });

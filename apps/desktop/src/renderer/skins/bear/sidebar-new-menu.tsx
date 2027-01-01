@@ -4,17 +4,29 @@ import {
   Item as DropdownMenuItem,
   Portal as DropdownMenuPortal,
   Root as DropdownMenu,
+  Separator as DropdownMenuSeparator,
   Trigger as DropdownMenuTrigger,
 } from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
 import { CANVAS_TYPES, type CanvasType } from "@shared/canvas-types.js";
 import { navStrings } from "../../core/nav/strings.js";
-import { IconPlus } from "./side-icons.js";
+import { IconAreas, IconPlus } from "./side-icons.js";
 
-export function SidebarNewMenu({ onPick }: { onPick(type: CanvasType): void }): ReactElement {
+export function SidebarNewMenu({
+  onPick,
+  onPickArea,
+  triggerLabel,
+  triggerClassName,
+}: {
+  onPick(type: CanvasType): void;
+  onPickArea?: (() => void) | undefined;
+  triggerLabel?: string | undefined;
+  triggerClassName?: string | undefined;
+}): ReactElement {
+  const label = triggerLabel ?? navStrings.create;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="bear-side-new" aria-label={navStrings.create} title={navStrings.create}>
+        <button type="button" className={triggerClassName ?? "bear-side-new"} aria-label={label} title={label}>
           <IconPlus size={14} />
         </button>
       </DropdownMenuTrigger>
@@ -28,6 +40,17 @@ export function SidebarNewMenu({ onPick }: { onPick(type: CanvasType): void }): 
               </span>
             </DropdownMenuItem>
           ))}
+          {onPickArea !== undefined && (
+            <>
+              <DropdownMenuSeparator className="bear-menu-sep" />
+              <DropdownMenuItem onSelect={onPickArea}>
+                <span className="bear-side-new-item">
+                  <span className="bear-side-new-name"><IconAreas size={14} />{navStrings.newArea}</span>
+                  <small className="bear-side-new-desc">{navStrings.newAreaDesc}</small>
+                </span>
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenuPortal>
     </DropdownMenu>

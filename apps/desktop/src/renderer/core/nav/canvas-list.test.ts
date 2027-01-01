@@ -778,7 +778,7 @@ describe("放进领域的对话 chat: 项", () => {
     expect(missingLayout.areas[0]?.items).toEqual(["chat:gone.jsonl"]);
   });
 
-  it("buildCanvasList 对话自成一项只出现一次，open chat，名字是标题；删掉领域回到原来的科目", () => {
+  it("buildCanvasList 对话自成一项只出现一次，open chat，名字是标题；删掉领域留在未归类", () => {
     const folders = foldersOf();
     const entries = buildCanvasList({ canvases: [], folders, subjectsReady: true, layout: layoutWithChat });
     const chat = entries.find((item) => item.key === CHAT_KEY);
@@ -797,8 +797,9 @@ describe("放进领域的对话 chat: 项", () => {
 
     const afterLayout = deleteArea(layoutWithChat, { id: "a" });
     const after = buildCanvasList({ canvases: [], folders, subjectsReady: true, layout: afterLayout });
-    expect(after.some((item) => item.isChat)).toBe(false);
-    expect(after.find((item) => item.key === "subject:alpha")?.chats.map((item) => item.file)).toEqual([FILE]);
+    expect(after.filter((item) => item.isChat).map((item) => item.key)).toEqual([CHAT_KEY]);
+    expect(afterLayout.loose).toEqual([CHAT_KEY, "subject:alpha"]);
+    expect(after.find((item) => item.key === "subject:alpha")?.chats.map((item) => item.file)).toEqual([]);
   });
 
   it("文件没了的跳过，键留在布局里", () => {

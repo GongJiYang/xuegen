@@ -14,6 +14,7 @@ import * as client from "../client.js";
 import { useVaultReload } from "../board/reload-registry.js";
 import { buildCanvasList } from "./canvas-list.js";
 import type { Folder } from "./folders.js";
+import { useLegacyFoldersImport } from "./use-legacy-folders-import.js";
 import { navStrings } from "./strings.js";
 
 export interface UseSidebarLayoutInput {
@@ -296,6 +297,7 @@ export function useSidebarLayout(input: UseSidebarLayoutInput): SidebarLayoutSta
   useEffect(() => {
     runChangeRef.current = runChange;
   }, [runChange]);
+  useLegacyFoldersImport({ enabled: loaded && ready, layout, readFailed: readFailedRef, runChange });
   const update = useCallback((op: SidebarLayoutOp) => runChange(op), [runChange]);
   return { layout, bad, error, update };
 }

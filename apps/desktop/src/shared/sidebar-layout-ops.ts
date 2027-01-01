@@ -44,15 +44,10 @@ export function deleteArea(layout: SidebarLayout, input: { id: string }): Sideba
   if (index < 0) return layout;
   const area = layout.areas[index];
   if (area === undefined) return layout;
-  const moved = area.items.filter((key) => !key.startsWith("chat:"));
-  const droppedChat = area.items.filter((key) => key.startsWith("chat:"));
-  const movedSet = new Set(moved);
-  const loose = [...moved, ...layout.loose.filter((key) => !movedSet.has(key))];
-  const pins = droppedChat.length === 0
-    ? layout.pins
-    : layout.pins.filter((key) => !droppedChat.includes(key));
+  const movedSet = new Set(area.items);
+  const loose = [...area.items, ...layout.loose.filter((key) => !movedSet.has(key))];
   const areas = layout.areas.filter((_, at) => at !== index);
-  return layoutWith(layout, { pins, areas, loose });
+  return layoutWith(layout, { areas, loose });
 }
 
 export function moveArea(layout: SidebarLayout, input: { id: string; before: string | null }): SidebarLayout {

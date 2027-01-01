@@ -2,13 +2,13 @@ import { useEffect, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { Folder } from "../../core/nav/folders.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
+import type { SidebarUpdateOutcome } from "../../core/nav/use-sidebar-layout.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { BearSidebar } from "./sidebar.js";
 import type { ShellCanvasSidebar } from "./shell-with-sidebar-canvas.js";
-import type { SidebarLayout } from "@shared/sidebar-layout.js";
+import type { SidebarLayout, SidebarLayoutOp } from "@shared/sidebar-layout.js";
 
 export interface ShellSidebarProps {
   view: SidebarView;
@@ -21,7 +21,6 @@ export interface ShellSidebarProps {
   onOpenTool(tool: ToolId): void;
   tiles: PanelTile[];
   folders: Folder[];
-  customApi: CustomFoldersApi;
   createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubject(id: string): void;
@@ -29,6 +28,10 @@ export interface ShellSidebarProps {
   subjectId: string | null;
   subjectsReady: boolean;
   layout: SidebarLayout | null;
+  subjectLayers: Readonly<Record<string, string>> | null;
+  onLayoutOp(op: SidebarLayoutOp): Promise<SidebarUpdateOutcome>;
+  onToast(message: string, undo?: () => void): void;
+  onClearToast(): void;
   trashCount: number;
   canvas: ShellCanvasSidebar;
 }
@@ -61,6 +64,15 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       if (ok) dismiss();
       return ok;
     },
+    ...(props.createSubject.createIn === undefined
+      ? {}
+      : {
+          createIn: async (title: string, onOpened?: (id: string) => void) => {
+            const result = await props.createSubject.createIn!(title, onOpened);
+            if (result !== null) dismiss();
+            return result;
+          },
+        }),
   };
   const onOpenTool = (tool: ToolId): void => {
     props.onOpenTool(tool);
@@ -91,7 +103,6 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       onOpenTool={onOpenTool}
       tiles={props.tiles}
       folders={props.folders}
-      customApi={props.customApi}
       createSubject={createSubject}
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
@@ -99,6 +110,10 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       subjectId={props.subjectId}
       subjectsReady={props.subjectsReady}
       layout={props.layout}
+      subjectLayers={props.subjectLayers}
+      onLayoutOp={props.onLayoutOp}
+      onToast={props.onToast}
+      onClearToast={props.onClearToast}
       trashCount={props.trashCount}
       {...props.canvas}
       onOpenCanvas={onOpenCanvas}

@@ -27,7 +27,7 @@ import { useRoutine } from "./core/board/use-routine.js";
 import { useCalendar } from "./core/board/use-calendar.js";
 import { useCycle } from "./core/board/use-cycle.js";
 import { useCourseToday } from "./core/board/use-course-today.js";
-import { useSubjects } from "./core/board/use-subjects.js";
+import { subjectLayersOf, useSubjects } from "./core/board/use-subjects.js";
 import { isControlSession, useControlSession } from "./core/board/use-control-session.js";
 import { useControlPlanbook } from "./core/board/use-control-planbook.js";
 import { useHandoff } from "./core/board/use-handoff.js";
@@ -284,6 +284,7 @@ export function App() {
 
   const shellProps: ShellProps = {
     tabs,
+    subjectLayers: subjects.state.status === "ready" ? subjectLayersOf(subjects.state.value) : null,
     sessionTitle: control.isControl
       ? cycleId !== null
         ? strings.control.title(cycleId) + strings.planbook.titleSuffix

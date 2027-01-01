@@ -339,7 +339,7 @@ describe("领域和置顶的纯函数", () => {
     expect(Array.from(long.areas[0]?.name ?? "")).toHaveLength(40);
   });
 
-  it("deleteArea 按原顺序放到 loose 最前，chat: 丢掉，找不到不动", () => {
+  it("deleteArea 按原顺序放到 loose 最前，对话也留着，找不到不动", () => {
     const layout = layoutOf({
       pins: ["canvas:p", "chat:gone"],
       areas: [
@@ -349,9 +349,9 @@ describe("领域和置顶的纯函数", () => {
       loose: ["canvas:0"],
     });
     const next = deleteArea(layout, { id: "a" });
-    expect(next.loose).toEqual(["canvas:p", "canvas:1", "canvas:2", "canvas:0"]);
+    expect(next.loose).toEqual(["canvas:p", "chat:gone", "canvas:1", "canvas:2", "canvas:0"]);
     expect(next.areas.map((area) => area.id)).toEqual(["b"]);
-    expect(next.pins).toEqual(["canvas:p"]);
+    expect(next.pins).toEqual(["canvas:p", "chat:gone"]);
     expect(deleteArea(layout, { id: "missing" })).toBe(layout);
   });
 

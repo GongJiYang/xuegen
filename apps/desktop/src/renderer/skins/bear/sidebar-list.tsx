@@ -1,173 +1,27 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
+import { useMemo, useState, type ReactElement, type RefObject } from "react";
 import type { CanvasType } from "@shared/canvas-types.js";
+import { moveEntryOp, areaOfKey, areaNameOf, firstOfArea } from "./sidebar-areas-dnd.js";
+import { newAreaId, SidebarAreas } from "./sidebar-areas.js";
+import { SidebarSuggestion } from "./sidebar-suggestion.js";
+import type { SidebarLayout, SidebarLayoutOp } from "@shared/sidebar-layout.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
-import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { SidebarUndoOutcome, SidebarUpdateOutcome } from "../../core/nav/use-sidebar-layout.js";
 import type { SidebarSearch as SidebarSearchState } from "../../core/nav/use-sidebar-search.js";
 import type { Folder, FolderRow } from "../../core/nav/folders.js";
 import type { SidebarEntry } from "../../core/nav/canvas-list.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
+import { groupSidebar } from "@shared/sidebar-layout.js";
+import { useClosedAreas, LOOSE_AREA_ID } from "../../core/nav/sidebar-closed.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { strings } from "../../core/strings.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
 import { FolderView } from "./sidebar-folders.js";
+import { openSidebarEntry, SidebarList, type EntryOpenHandlers } from "./sidebar-search-list.js";
 import { SidebarSearch } from "./sidebar-search.js";
-import { SidebarSubjectInput } from "./sidebar-subject-input.js";
 import { SidebarNewMenu } from "./sidebar-new-menu.js";
-import { ChatLine, chatTitleOf } from "./sidebar-list-menu.js";
-import { SidebarListRow, type EntryActions } from "./sidebar-list-row.js";
-import { SESSION_MIME } from "./sidebar-session-row.js";
-
-export interface EntryOpenHandlers {
-  onPage(page: NavPage): void;
-  onPickSession(file: string): void;
-  onOpenCanvas(id: string): void;
-  onOpenSubject(id: string): void;
-}
-
-export function openSidebarEntry(
-  entry: SidebarEntry,
-  folder: Folder | undefined,
-  handlers: EntryOpenHandlers,
-): void {
-  switch (entry.open) {
-    case "canvas":
-      if (entry.canvasId !== null) handlers.onOpenCanvas(entry.canvasId);
-      return;
-    case "subject":
-      if (entry.subjectId !== null) handlers.onOpenSubject(entry.subjectId);
-      return;
-    case "lesson": {
-      const today = folder?.todayRows?.[0] ?? folder?.today ?? null;
-      if (today === null) return;
-      if (today.when !== "learning") handlers.onPage("session");
-      today.open();
-      return;
-    }
-    case "chat": {
-      const latest = entry.chats[0];
-      if (latest === undefined) return;
-      handlers.onPage("session");
-      handlers.onPickSession(latest.file);
-      return;
-    }
-    case "none":
-      return;
-  }
-}
-
-export function useMinuteNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
-export function SidebarList({
-  entries,
-  folders,
-  selectedKey,
-  onPage,
-  onPickSession,
-  onOpenCanvas,
-  onOpenSubject,
-  onOpenSubjectPage,
-  onRenameCanvas,
-  onTrashCanvas,
-  onChangeCanvasType,
-  onMoveSession,
-}: {
-  entries: readonly { entry: SidebarEntry; chats: FolderRow[] }[];
-  folders: readonly Folder[];
-  selectedKey: string | null;
-  onPage(page: NavPage): void;
-  onPickSession(file: string): void;
-  onOpenCanvas(id: string): void;
-  onOpenSubject(id: string): void;
-  onOpenSubjectPage(id: string): void;
-  onRenameCanvas(id: string, title: string): void;
-  onTrashCanvas(id: string): void;
-  onChangeCanvasType(id: string, type: CanvasType): void;
-  onMoveSession?(file: string, id: string | null): void;
-}): ReactElement {
-  const now = useMinuteNow();
-  const folderByKey = useMemo(() => new Map(folders.map((folder) => [folder.key, folder])), [folders]);
-  const [renamingKey, setRenamingKey] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  const doneRef = useRef(false);
-
-  const actions: EntryActions = {
-    onOpen: (entry) => openSidebarEntry(entry, folderByKey.get(entry.key), { onPage, onPickSession, onOpenCanvas, onOpenSubject }),
-    onOpenWaiting: (file) => { onPage("session"); onPickSession(file); },
-    onOpenChat: (file) => { onPage("session"); onPickSession(file); },
-    onOpenSubjectPage,
-    onRename: onRenameCanvas,
-    onTrash: onTrashCanvas,
-    onChangeType: onChangeCanvasType,
-  };
-
-  const startRename = (entry: SidebarEntry): void => {
-    doneRef.current = false; setDraft(entry.name); setRenamingKey(entry.key);
-  };
-
-  const commitRename = (entry: SidebarEntry): void => {
-    if (doneRef.current) return;
-    doneRef.current = true; setRenamingKey(null);
-    if (entry.canvasId !== null) onRenameCanvas(entry.canvasId, draft.trim());
-  };
-
-  const cancelRename = (): void => { doneRef.current = true; setRenamingKey(null); };
-
-  return (
-    <div
-      className="bear-side-list"
-      role="list"
-      aria-label="画布"
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault();
-        const file = event.dataTransfer.getData(SESSION_MIME);
-        if (file !== "") onMoveSession?.(file, null);
-      }}
-    >
-      {entries.map(({ entry, chats }) => (
-        <div className="bear-side-list-item" key={entry.key} role="listitem">
-          <SidebarListRow
-            entry={entry}
-            folder={folderByKey.get(entry.key)}
-            selected={selectedKey === entry.key}
-            now={now}
-            renaming={renamingKey === entry.key}
-            draft={draft}
-            onDraftChange={setDraft}
-            onCommitRename={() => commitRename(entry)}
-            onCancelRename={cancelRename}
-            onStartRename={() => startRename(entry)}
-            actions={actions}
-          />
-          {chats.length > 0 && (
-            <div className="bear-side-search-chats">
-              {chats.map((chat) => (
-                <button
-                  key={chat.file}
-                  type="button"
-                  className={"bear-side-search-chat" + (chat.current ? " is-on" : "")}
-                  title={chatTitleOf(chat, entry.name)}
-                  onClick={() => actions.onOpenChat(chat.file)}
-                >
-                  <ChatLine row={chat} subjectName={entry.name} />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
+import type { EntryActions } from "./sidebar-list-row.js";
 
 export function SidebarPanel({
   search,
@@ -175,18 +29,20 @@ export function SidebarPanel({
   mainRef,
   more,
   filtering,
+  allEntries,
   entries,
   folders,
-  customFolders,
   minorFolders,
   selectedKey,
   page,
   trashCount,
   cycle,
   createSubject,
-  customApi,
-  creating,
-  onCreating,
+  layout,
+  subjectLayers,
+  onLayoutOp,
+  onToast,
+  onClearToast,
   onCreateCanvas,
   onPage,
   onPickSession,
@@ -202,19 +58,21 @@ export function SidebarPanel({
   mainRef: RefObject<HTMLDivElement | null>;
   more: boolean;
   filtering: boolean;
+  allEntries: readonly SidebarEntry[];
   entries: readonly { entry: SidebarEntry; chats: FolderRow[] }[];
   folders: readonly Folder[];
-  customFolders: readonly Folder[];
   minorFolders: readonly Folder[];
   selectedKey: string | null;
   page: NavPage;
   trashCount: number;
   cycle: PanelTile | undefined;
   createSubject: CreateSubjectApi;
-  customApi: CustomFoldersApi;
-  creating: boolean;
-  onCreating(value: boolean): void;
-  onCreateCanvas(type: CanvasType): void;
+  layout: SidebarLayout | null;
+  subjectLayers: Readonly<Record<string, string>> | null | undefined;
+  onLayoutOp?: ((op: SidebarLayoutOp) => Promise<SidebarUpdateOutcome>) | undefined;
+  onToast?: ((message: string, undo?: () => void) => void) | undefined;
+  onClearToast?: (() => void) | undefined;
+  onCreateCanvas?: ((type?: CanvasType) => Promise<string | null> | void) | undefined;
   onPage(page: NavPage): void;
   onPickSession(file: string): void;
   onOpenCanvas(id: string): void;
@@ -224,8 +82,106 @@ export function SidebarPanel({
   onTrashCanvas(id: string): void;
   onChangeCanvasType(id: string, type: CanvasType): void;
 }): ReactElement {
+  const closed = useClosedAreas();
+  const [creating, setCreating] = useState<{ areaId: string | null } | null>(null);
+  const [creatingArea, setCreatingArea] = useState(false);
+  const [pendingCanvas, setPendingCanvas] = useState<{ existing: ReadonlySet<string> } | null>(null);
+  const perform = (ops: SidebarLayoutOp[], notice?: string): void => {
+    if (onLayoutOp === undefined || ops.length === 0) return;
+    const undos: (() => Promise<SidebarUndoOutcome>)[] = [];
+    const showNotice = (): void => {
+      if (notice === undefined) return;
+      let undone = false;
+      onToast?.(notice, () => {
+        if (undone) return;
+        undone = true;
+        void (async () => {
+          for (const undo of [...undos].reverse()) {
+            const result = await undo();
+            if (!result.ok) {
+              onToast?.(navStrings.sidebarUpdateFailed(result.error));
+              undos.length = 0;
+              return;
+            }
+          }
+          onClearToast?.();
+        })();
+      });
+    };
+    const step = async (index: number): Promise<void> => {
+      if (index >= ops.length) {
+        showNotice();
+        return;
+      }
+      const outcome = await onLayoutOp(ops[index] as SidebarLayoutOp);
+      if (!outcome.ok) {
+        onToast?.(navStrings.sidebarUpdateFailed(outcome.error));
+        return;
+      }
+      undos.push(outcome.undo);
+      await step(index + 1);
+    };
+    void step(0);
+  };
+  const placeNewItem = (key: string, areaId: string | null): void => {
+    perform([{ op: "moveItem", key, area: areaId, before: firstOfArea(layout, areaId, key) }]);
+  };
+  const openArea = (areaId: string | null): void => closed.open(areaId ?? LOOSE_AREA_ID);
+  const onCreateCanvasIn = (type: CanvasType, areaId: string | null): void => {
+    openArea(areaId);
+    const result = onCreateCanvas?.(type);
+    if (result === undefined) return;
+    setPendingCanvas({ existing: new Set(allEntries.map((entry) => entry.key)) });
+    void result
+      .then((id) => {
+        if (id !== null) placeNewItem(`canvas:${id}`, areaId);
+        setPendingCanvas(null);
+      })
+      .catch(() => setPendingCanvas(null));
+  };
+  const startBook = (areaId: string | null): void => {
+    openArea(areaId);
+    createSubject.clearError();
+    setCreatingArea(false);
+    setCreating({ areaId });
+  };
+  const folderByKey = new Map(folders.map((folder) => [folder.key, folder]));
+  const handlers: EntryOpenHandlers = { onPage, onPickSession, onOpenCanvas, onOpenSubject };
+  const actions: EntryActions = {
+    onOpen: (entry) => openSidebarEntry(entry, folderByKey.get(entry.key), handlers),
+    onOpenWaiting: (file) => {
+      onPage("session");
+      onPickSession(file);
+    },
+    onOpenChat: (file) => {
+      onPage("session");
+      onPickSession(file);
+    },
+    onOpenSubjectPage,
+    onRename: onRenameCanvas,
+    onTrash: onTrashCanvas,
+    onChangeType: onChangeCanvasType,
+    onPin: (entry) => perform([{ op: "pinItem", key: entry.key, before: null }], navStrings.pinnedToast),
+    onUnpin: (entry) => perform([{ op: "unpinItem", key: entry.key }], navStrings.unpinnedToast),
+    onMoveToArea: (entry, areaId) => {
+      const current = areaOfKey(layout, entry.key);
+      const base = layout ?? { version: 1 as const, pins: [], areas: [], loose: [] };
+      const op = moveEntryOp(base, entry.key, areaId, null, "before");
+      openArea(areaId);
+      if (areaId !== current) perform([op], navStrings.movedToArea(areaNameOf(layout, areaId)));
+      else perform([op]);
+    },
+  };
+  const shownEntries = pendingCanvas === null
+    ? allEntries
+    : allEntries.filter((entry) => !entry.key.startsWith("canvas:") || pendingCanvas.existing.has(entry.key));
+  const grouped = useMemo(() => groupSidebar(shownEntries, layout), [shownEntries, layout]);
+  const areaLabelByKey = new Map<string, string>();
+  for (const pin of grouped.pins) areaLabelByKey.set(pin.entry.key, pin.areaName ?? navStrings.unclassified);
+  for (const area of grouped.areas) for (const entry of area.entries) areaLabelByKey.set(entry.key, area.name);
+  for (const entry of grouped.loose) areaLabelByKey.set(entry.key, navStrings.unclassified);
   const renderFolder = (folder: Folder): ReactElement => (
-    <FolderView key={filtering ? `${folder.key}:search` : folder.key} folder={folder} defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)} onPage={onPage} onPickSession={onPickSession} customApi={customApi} />
+    <FolderView key={filtering ? `${folder.key}:search` : folder.key} folder={folder} defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)} onPage={onPage} onPickSession={onPickSession} />
   );
   return (
     <div className="bear-side-panel">
@@ -245,35 +201,64 @@ export function SidebarPanel({
         <div className="bear-side-head">
           <span className="bear-side-head-title">{canvasStrings.groupTitle}</span>
           <SidebarNewMenu
+            onPickArea={() => {
+              setCreating(null);
+              setCreatingArea(true);
+            }}
             onPick={(type) => {
               if (type === "book") {
-                createSubject.clearError();
-                onCreating(true);
+                startBook(null);
                 return;
               }
-              onCreateCanvas("note");
+              onCreateCanvasIn(type, null);
             }}
           />
         </div>
-        {creating && (
-          <SidebarSubjectInput createSubject={createSubject} onDone={() => onCreating(false)} />
+        {!filtering && !creating && !creatingArea && (
+          <SidebarSuggestion
+            key={`${layout?.hint ?? ""}:${layout?.areas.length ?? 0}`}
+            entries={allEntries}
+            layout={layout}
+            layers={subjectLayers}
+            onApply={(areas) => perform([{ op: "applySuggestion", areas }], navStrings.suggestDone)}
+            onDismiss={() => perform([{ op: "dismissHint" }])}
+          />
         )}
-        {customFolders.map(renderFolder)}
-        <SidebarList
-          entries={entries}
-          folders={folders}
-          selectedKey={selectedKey}
-          onPage={onPage}
-          onPickSession={onPickSession}
-          onOpenCanvas={onOpenCanvas}
-          onOpenSubject={onOpenSubject}
-          onOpenSubjectPage={onOpenSubjectPage}
-          onRenameCanvas={onRenameCanvas}
-          onTrashCanvas={onTrashCanvas}
-          onChangeCanvasType={onChangeCanvasType}
-          onMoveSession={customApi.move}
-        />
-        {filtering && entries.length === 0 && customFolders.length === 0 && minorFolders.length === 0 && (
+        {filtering ? (
+          <SidebarList
+            entries={entries}
+            folders={folders}
+            selectedKey={selectedKey}
+            actions={actions}
+            layout={layout}
+            areaLabelOf={(entry) => areaLabelByKey.get(entry.key) ?? navStrings.unclassified}
+          />
+        ) : (
+          <SidebarAreas
+            entries={shownEntries}
+            folders={folders}
+            layout={layout}
+            selectedKey={selectedKey}
+            actions={actions}
+            closed={closed}
+            scrollRef={mainRef}
+            perform={perform}
+            createSubject={createSubject}
+            creating={creating}
+            onDoneCreating={() => setCreating(null)}
+            onPlaceSubject={(id, areaId) => placeNewItem(`subject:${id}`, areaId)}
+            creatingArea={creatingArea}
+            onCancelNewArea={() => setCreatingArea(false)}
+            onCommitNewArea={(name) => {
+              const id = newAreaId((layout?.areas ?? []).map((area) => area.id));
+              setCreatingArea(false);
+              perform([{ op: "createArea", id, name }]);
+            }}
+            onStartBook={startBook}
+            onCreateCanvasIn={onCreateCanvasIn}
+          />
+        )}
+        {filtering && entries.length === 0 && minorFolders.length === 0 && (
           <p className="bear-side-empty">{navStrings.noMatch}</p>
         )}
         <div className="bear-side-minor">

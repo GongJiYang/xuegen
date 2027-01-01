@@ -5,8 +5,6 @@ import { navStrings } from "../../core/nav/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconBook } from "./side-icons.js";
 
-export const SESSION_MIME = "text/x-xuegen-session";
-
 export function SessionRowButton(props: {
   row: FolderRow;
   onPage(page: NavPage): void;
@@ -20,9 +18,8 @@ export function SessionRowButton(props: {
     <button
       type="button"
       className={"bear-side-item bear-side-sub" + (row.current ? " is-on" : "")}
-      draggable
+      aria-current={row.current ? "page" : undefined}
       title={row.title}
-      onDragStart={(event) => event.dataTransfer.setData(SESSION_MIME, row.file)}
       onClick={() => {
         onPage("session");
         onPickSession(row.file);

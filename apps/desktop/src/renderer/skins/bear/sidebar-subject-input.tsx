@@ -8,9 +8,11 @@ import { SidebarNameInput } from "./sidebar-name-input.js";
 export function SidebarSubjectInput({
   createSubject,
   onDone,
+  onPlaced,
 }: {
   createSubject: CreateSubjectApi | null;
   onDone(): void;
+  onPlaced?: ((id: string) => void) | undefined;
 }): ReactElement {
   const [draft, setDraft] = useState("");
   const [failed, setFailed] = useState(false);
@@ -20,6 +22,15 @@ export function SidebarSubjectInput({
     if (title === "") return;
     setFailed(false);
     createSubject.clearError();
+    if (createSubject.createIn !== undefined) {
+      const result = await createSubject.createIn(title, onPlaced);
+      if (result !== null) {
+        onDone();
+        return;
+      }
+      setFailed(true);
+      return;
+    }
     const ok = await createSubject.create(title);
     if (ok) {
       onDone();
