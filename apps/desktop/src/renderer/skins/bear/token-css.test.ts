@@ -69,6 +69,7 @@ const RADIUS_WHITELIST: WhitelistItem[] = [
     property: "border-radius",
     value: "20px",
   },
+  { selector: ".bear-side-row-icon", property: "border-radius", value: "7px" },
 ];
 
 function keysOf(items: WhitelistItem[]): Set<string> {

@@ -16,7 +16,7 @@ export interface ShellCanvasSidebar {
   canvases: readonly CanvasListItem[];
   canvasId: string | null;
   onOpenCanvas: (id: string, fitAll?: boolean) => void;
-  onCreateCanvas: () => void;
+  onCreateCanvas: (type?: CanvasType) => void;
   onRenameCanvas: (id: string, title: string) => void;
   onTrashCanvas: (id: string) => void;
   onChangeCanvasType: (id: string, type: CanvasType) => void;
@@ -106,10 +106,10 @@ export function useShellCanvas(
     showToast,
   });
 
-  const createCanvas = useCallback((): void => {
+  const createCanvas = useCallback((type: CanvasType = "note"): void => {
     if (creatingRef.current) return;
     creatingRef.current = true;
-    void create()
+    void create("", null, type)
       .then((id) => {
         creatingRef.current = false;
         if (id === null) return;
@@ -215,7 +215,7 @@ export function useShellCanvas(
     page: {
       canvasId,
       items,
-      create,
+      create: (type: CanvasType = "note") => create("", null, type),
       rename,
       onOpen,
       courseFiles: sessions?.courseFiles,

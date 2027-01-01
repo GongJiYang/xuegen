@@ -23,7 +23,7 @@ order: 20
 
 ## 从一个科目开始（还没有科目时）
 
-**在哪、怎么用**：总控里，科目列表读完而且一门都没有时单独放这张卡，不套在「今天」里（`boardStrings.startSubject`）；这时今天没有卡就不画「今天」，有今日卡就放在它下面：标题「从一个科目开始」，下面「写上想学什么，建好就打开它的画布，把书放进去就能学。」，输入框提示「科目名，比如 操作系统」，按钮「新建科目」。侧栏「科目」旁的「＋」做同一件事，共用 `core/nav/use-create-subject.ts` 的 `useCreateSubject`。
+**在哪、怎么用**：总控里，科目列表读完而且一门都没有时单独放这张卡，不套在「今天」里（`boardStrings.startSubject`）；这时今天没有卡就不画「今天」，有今日卡就放在它下面：标题「从一个科目开始」，下面「写上想学什么，建好就打开它的画布，把书放进去就能学。」，输入框提示「科目名，比如 操作系统」，按钮「新建科目」。侧栏「画布」右边的「＋」→「书籍学习」做同一件事，共用 `core/nav/use-create-subject.ts` 的 `useCreateSubject`。
 
 **会发生什么**：回车或点「新建科目」发 `subject.create { title }`，主进程调 `skills/cycle-plan/subjects.mjs create`：名字去掉首尾空白、换行和连续空白收成一个空格，写 `wiki/subjects/<id>.md`（frontmatter 只有 `route: 路线外` 和 `related: []`，正文 `# <名字>`、`## Materials`、`## Courses`），登记 `wiki/index.md`（放在最后一条 `- [[subjects/` 后面，没有就放在 `## 科目` 标题下，两样都没有就不登记），库是 jj 仓库时提交「新建科目 <名字>」。建好（或已有同名科目）就打开这一科的画布，把书放进去就能学。科目列表重新读出来后卡自动消失。
 
@@ -31,9 +31,9 @@ order: 20
 - 科目列表读取中不显示这张卡，有了科目就不出现；只在 Bear 做（`apps/desktop/src/renderer/skins/bear/control-panel.tsx`、`start-subject-card.tsx`）。
 - 名字空着点「新建科目」写「先写一个科目名」，不发请求；回车和点按钮一样。名字超过 60 个字，或含 `[`、`]`、`|` 时脚本报错说清楚（`#` 和各种引号都可以）。
 - 已有科目页标题相同（去空白、不分大小写）返回 `created: false`，不写任何文件，界面直接打开已有的那个。id 用英文名转小写加连字符，其余用 `subject-<YYYYMMDD>-<n>`，撞名往后加数字。
-- 失败时名字留在框里，下面写「没建成：<原因>」，可以再试；进行中再点不重复发（`useCreateSubject` 的锁）。侧栏输入框按 Esc 取消。
+- 失败时名字留在框里，下面写「没建成：<原因>」，可以再试；进行中再点不重复发（`useCreateSubject` 的锁）。侧栏书籍学习输入框按 Esc 取消。
 - 不写 `layer:`；目标或目录是符号链接、指向库外时拒绝写入（`skills/cycle-plan/subjects.mjs`）。
-- 侧栏以前建的自定义文件夹照旧显示、改名、删除、拖会话进去；新建空文件夹等 #678，不再新建。
+- 侧栏以前建的自定义文件夹照旧显示、改名、删除、拖会话进去；新建空文件夹还没做。
 
 **背后是谁**：界面 [bear/start-subject-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/start-subject-card.tsx)、[bear/sidebar-subject-input.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-subject-input.tsx)、[bear/control-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel.tsx)、[bear/sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar.tsx)；状态 [core/nav/use-create-subject.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/use-create-subject.ts)；数据种类 `subject.create`；脚本 [skills/cycle-plan/subjects.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/cycle-plan/subjects.mjs)（`create`）。
 **相关**：[总控会话与一页面板](#总控会话与一页面板) · [会话与侧栏](/sessions) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

@@ -1,3 +1,4 @@
+import "./test-element-animate.js";
 import { Fragment, StrictMode, useContext, useEffect, type ReactNode } from "react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -981,7 +982,7 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
       />,
     );
     window.localStorage.setItem("xuegen.nav.page", "session");
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(container.querySelector<HTMLButtonElement>('.bear-side-row[data-key="subject:discrete-math"] .bear-side-row-main')!);
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await userEvent.click(await screen.findByRole("button", { name: "科目资料" }));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject"));
@@ -1087,7 +1088,7 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     await waitFor(() =>
       expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject" })),
     );
-    await userEvent.click(screen.getByTitle(navStrings.map));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.map }));
     await act(async () => {
       resolveOpen({ ok: true, data: { canvasId: "home-discrete-math", title: "离散数学", created: true } });
       await pending;
@@ -1148,8 +1149,9 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     await waitFor(() =>
       expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject" })),
     );
-    const sessionRow = await screen.findByTitle("D1 课");
-    await userEvent.click(sessionRow);
+    await userEvent.click(container.querySelector<HTMLButtonElement>('.bear-side-row[data-key="subject:discrete-math"] .bear-side-row-more')!);
+    await userEvent.click(await screen.findByRole("menuitem", { name: navStrings.previousChats(1) }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /D1/ }));
     await act(async () => {
       resolveOpen({ ok: true, data: { canvasId: "home-discrete-math", title: "离散数学", created: true } });
       await pending;
@@ -1254,8 +1256,8 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     await userEvent.click(await screen.findByRole("button", { name: "学这节 →" }));
     await waitFor(() => expect(studyCalls()).toHaveLength(1));
     await waitFor(() => expect(document.querySelector(".bear-canvas")).not.toBeNull());
-    await userEvent.click(screen.getByTitle(navStrings.map));
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.map }));
+    await userEvent.click(view.container.querySelector<HTMLButtonElement>('.bear-side-row[data-key="subject:discrete-math"] .bear-side-row-main')!);
     await waitFor(() => expect(view.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await userEvent.click(screen.getByRole("button", { name: "刷新库" }));
     view.rerender(<VaultReloadProvider>{tree}</VaultReloadProvider>);
@@ -1328,7 +1330,7 @@ function courseSummary(slug: string, title: string) {
 describe("科目资料页的课次按钮和标题行", () => {
   async function openSubjectPage(container: HTMLElement) {
     window.localStorage.setItem("xuegen.nav.page", "session");
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(container.querySelector<HTMLButtonElement>('.bear-side-row[data-key="subject:discrete-math"] .bear-side-row-main')!);
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await userEvent.click(await screen.findByRole("button", { name: "科目资料" }));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject"));
@@ -1560,11 +1562,12 @@ describe("侧栏和会话列表仍走旧的上课", () => {
         })}
       />,
     );
-    const subject = await screen.findByTitle("离散数学");
-    expect(subject).toBeTruthy();
-    const dayRow = container.querySelector(".bear-side-today");
-    expect(dayRow).not.toBeNull();
-    await userEvent.click(dayRow as HTMLElement);
+    const dayRow = await waitFor(() => {
+      const row = container.querySelector<HTMLButtonElement>('.bear-side-row[data-key="course:math"] .bear-side-row-main');
+      expect(row).not.toBeNull();
+      return row as HTMLButtonElement;
+    });
+    await userEvent.click(dayRow);
     expect(onOpenCourse).toHaveBeenCalledWith("math", "D9");
     expect(studyCalls()).toHaveLength(0);
   });

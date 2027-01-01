@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Folder, FolderRow, FolderToday } from "../../core/nav/folders.js";
+import type { SidebarEntry } from "../../core/nav/canvas-list.js";
 
 function rowShape(row: FolderRow): string {
   return JSON.stringify([
@@ -47,14 +48,34 @@ export function foldersShape(folders: readonly Folder[]): string {
   );
 }
 
+export function entriesShape(entries: readonly SidebarEntry[]): string {
+  return JSON.stringify(
+    entries.map((entry) => [
+      entry.key,
+      entry.type,
+      entry.name,
+      entry.canvasId,
+      entry.subjectId,
+      entry.broken,
+      entry.usedAt,
+      entry.today,
+      entry.waiting,
+      entry.busy,
+      entry.open,
+      entry.chats.map(rowShape),
+    ]),
+  );
+}
+
 export function useSidebarMore(
   collapsed: boolean,
   query: string,
+  entries: readonly SidebarEntry[],
   folders: readonly Folder[],
 ): { mainRef: RefObject<HTMLDivElement | null>; more: boolean } {
   const mainRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
-  const shape = foldersShape(folders);
+  const shape = `${entriesShape(entries)}|${foldersShape(folders)}`;
   useEffect(() => {
     const main = mainRef.current;
     if (main === null) return;

@@ -39,6 +39,15 @@ function isRealDay(value: string): boolean {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
+function readFailure(error: unknown, message: string): Error {
+  const wrapped = new Error(message);
+  if (typeof error === "object" && error !== null) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string") (wrapped as NodeJS.ErrnoException).code = code;
+  }
+  return wrapped;
+}
+
 function scanCanvasDir(dir: string): CanvasListItem[] {
   let names: string[];
   try {
@@ -146,7 +155,7 @@ export function readCanvas(vault: string, id: string): CanvasDoc {
     text = readFileSync(target, "utf8");
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`画布读不出来：${detail}`);
+    throw readFailure(error, `画布读不出来：${detail}`);
   }
   const parsed = parseCanvasDoc(text);
   if (!parsed.ok) throw new Error(`画布文件损坏：${parsed.reason}`);
@@ -203,7 +212,7 @@ export function patchCanvas(
       text = readFileSync(target, "utf8");
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`画布读不出来：${detail}`);
+      throw readFailure(error, `画布读不出来：${detail}`);
     }
     const parsed = parseCanvasDoc(text);
     if (!parsed.ok) throw new Error(`画布文件损坏：${parsed.reason}`);

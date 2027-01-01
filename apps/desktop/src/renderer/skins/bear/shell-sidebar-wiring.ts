@@ -6,10 +6,10 @@ import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import { useCreateSubject, type CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { PanelTile } from "../../core/board/panel.js";
+import type { CanvasType } from "@shared/canvas-types.js";
 import type { ToolId } from "../contract.js";
 import type { ShellSidebarProps } from "./shell-sidebar.js";
 import type { useShellCanvas } from "./shell-with-sidebar-canvas.js";
-import { sidebarCanvasItems } from "./sidebar-canvases.js";
 import type { SubjectPageProps } from "./subject-page.js";
 import { withDomain, type DomainsSink } from "./tiles-context.js";
 import type { SessionsView } from "../contract.js";
@@ -28,6 +28,7 @@ export interface ShellSidebarWiringInput {
   customApi: CustomFoldersApi;
   createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
+  onOpenSubjectPage(id: string): void;
   subjectId: string | null;
   trashCount: number;
   canvas: ReturnType<typeof useShellCanvas>;
@@ -41,14 +42,8 @@ export interface ShellSidebarWiringResult {
 }
 
 export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSidebarWiringResult {
-  const { canvas, domains, folders, page } = input;
+  const { canvas, domains, page } = input;
   const subjectOpen = canvas.subjectOpen;
-  const subjectRows =
-    domains === null
-      ? null
-      : folders
-          .filter((folder) => folder.key.startsWith("subject:"))
-          .map((folder) => folder.key.slice("subject:".length));
   const activeCanvas =
     page === "canvas"
       ? canvas.sidebar.canvases.find((item) => item.id === canvas.sidebar.canvasId)
@@ -96,18 +91,22 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
       input.onPickSession(file);
     },
     onOpenSubject: subjectOpen.open,
+    onOpenSubjectPage: (id) => {
+      subjectOpen.cancel();
+      input.onOpenSubjectPage(id);
+    },
     subjectId: highlight,
+    subjectsReady: domains !== null,
     trashCount: input.trashCount,
     canvas: {
       ...canvas.sidebar,
-      canvases: sidebarCanvasItems(canvas.sidebar.canvases, subjectRows),
       onOpenCanvas: (id, fitAll) => {
         subjectOpen.cancel();
         canvas.sidebar.onOpenCanvas(id, fitAll);
       },
-      onCreateCanvas: () => {
+      onCreateCanvas: (type?: CanvasType) => {
         subjectOpen.cancel();
-        canvas.sidebar.onCreateCanvas();
+        canvas.sidebar.onCreateCanvas(type);
       },
     },
   };

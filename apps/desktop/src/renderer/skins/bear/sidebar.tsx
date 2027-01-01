@@ -2,27 +2,19 @@ import { useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
+import { buildCanvasList, filterCanvasList, selectedEntryKey, type SidebarEntry } from "../../core/nav/canvas-list.js";
 import { useSidebarSearch } from "../../core/nav/use-sidebar-search.js";
-import { FolderView } from "./sidebar-folders.js";
-import { Item } from "./sidebar-item.js";
-import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
-import { SidebarSubjectInput } from "./sidebar-subject-input.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { CanvasType } from "@shared/canvas-types.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
-import { strings } from "../../core/strings.js";
-import { filterCanvases, SidebarCanvases } from "./sidebar-canvases.js";
-import { SidebarSearch } from "./sidebar-search.js";
-import { trashStrings } from "../../core/nav/trash-strings.js";
-import { sidebarBadge } from "./sidebar-badge.js";
 import { useSidebarMore } from "./sidebar-more.js";
-import logo from "./assets/xuegen-head.png";
-import { IconBook, IconCalendar, IconCanvas, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
+import { SidebarRail } from "./sidebar-rail.js";
+import { SidebarPanel, openSidebarEntry } from "./sidebar-list.js";
 
 export function BearSidebar(props: {
   view: SidebarView;
@@ -37,184 +29,97 @@ export function BearSidebar(props: {
   createSubject: CreateSubjectApi;
   onPickSession(file: string): void;
   onOpenSubject?: (id: string) => void;
+  onOpenSubjectPage?: (id: string) => void;
   subjectId?: string | null;
   trashCount?: number;
   canvases?: readonly CanvasListItem[];
+  subjectsReady?: boolean;
   canvasId?: string | null;
   onOpenCanvas?: (id: string) => void;
-  onCreateCanvas?: () => void;
+  onCreateCanvas?: (type?: CanvasType) => void;
   onRenameCanvas?: (id: string, title: string) => void;
   onTrashCanvas?: (id: string) => void;
   onChangeCanvasType?: (id: string, type: CanvasType) => void;
 }): ReactElement {
-  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession, trashCount = 0 } = props;
+  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, createSubject, onPickSession, trashCount = 0 } = props;
   const canvases = props.canvases ?? [];
   const [creating, setCreating] = useState(false);
-  const { createSubject } = props;
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
-  const shown = filtering ? filterFolders(folders, search.query) : folders;
-  const canvasList = filtering ? filterCanvases(canvases, search.query) : canvases;
-  const minor = shown.filter((folder) => folder.key === "past-control" || folder.key === "other");
-  const primary = shown.filter((folder) => folder.key !== "past-control" && folder.key !== "other");
-  const subjectTiles = shown.filter(
-    (folder) => folder.key.startsWith("subject:") || folder.key.startsWith("course:"),
-  );
-  const { mainRef, more } = useSidebarMore(collapsed, search.query, folders);
-  const cycle = tiles.find((item) => item.key === "cycle");
-  const renderFolder = (folder: Folder): ReactElement => (
-    <FolderView
-      key={filtering ? `${folder.key}:search` : folder.key}
-      folder={folder}
-      defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)}
-      onPage={onPage}
-      onPickSession={onPickSession}
-      customApi={customApi}
-      onOpenSubject={props.onOpenSubject}
-      subjectId={props.subjectId ?? null}
-      filtering={filtering}
-    />
-  );
+  const entries = buildCanvasList({ canvases, folders, subjectsReady: props.subjectsReady ?? true });
+  const selectedKey = selectedEntryKey({ entries, page, canvasId: props.canvasId ?? null, subjectId: props.subjectId ?? null });
+  const customFolders = folders.filter((folder) => folder.key.startsWith("custom:"));
+  const minorFolders = folders.filter((folder) => folder.key === "past-control" || folder.key === "other");
+  const shownCustom = filtering ? filterFolders(customFolders, search.query) : customFolders;
+  const shownMinor = filtering ? filterFolders(minorFolders, search.query) : minorFolders;
+  const filteredEntries = filtering
+    ? filterCanvasList(entries, search.query, canvasStrings.untitled)
+    : entries.map((entry) => ({ entry, chats: [] }));
+  const { mainRef, more } = useSidebarMore(collapsed, search.query, entries, folders);
+  const folderByKey = new Map(folders.map((folder) => [folder.key, folder]));
+  const openCanvas = (id: string): void => props.onOpenCanvas?.(id);
+  const openSubject = (id: string): void => props.onOpenSubject?.(id);
+  const openSubjectPage = (id: string): void => props.onOpenSubjectPage?.(id);
+  const openEntry = (entry: SidebarEntry): void =>
+    openSidebarEntry(entry, folderByKey.get(entry.key), { onPage, onPickSession, onOpenCanvas: openCanvas, onOpenSubject: openSubject });
   return (
     <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
-      <div className="bear-side-chrome">
-        <button
-          type="button"
-          className="bear-side-toggle bear-btn bear-btn-icon"
-          aria-label={collapsed ? navStrings.expand : navStrings.collapse}
-          title="⌘B"
-          onClick={onToggle}
-        >
-          ◧
-        </button>
-      </div>
-      <div className="bear-side-brand">
-        <img className="bear-side-logo" src={logo} alt="" />
-        {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
-      </div>
-      <SidebarSearch collapsed={collapsed} search={search} />
-      <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
-        <Item
-          label={navStrings.today}
-          icon={<IconHome />}
-          active={page === "session" && view.todayActive}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "today")}
-          asking={view.controlWaiting}
-          disabled={view.onToday === null}
-          onClick={() => {
-            onPage("session");
-            view.onToday?.();
-          }}
+      <SidebarRail
+        view={view}
+        page={page}
+        onPage={onPage}
+        collapsed={collapsed}
+        onToggle={onToggle}
+        onOpenTool={onOpenTool}
+        tiles={tiles}
+        entries={entries}
+        selectedKey={selectedKey}
+        onOpenEntry={openEntry}
+        search={search}
+      />
+      {!collapsed && (
+        <SidebarPanel
+          search={search}
+          onToggle={onToggle}
+          mainRef={mainRef}
+          more={more}
+          filtering={filtering}
+          entries={filteredEntries}
+          folders={folders}
+          customFolders={shownCustom}
+          minorFolders={shownMinor}
+          selectedKey={selectedKey}
+          page={page}
+          trashCount={trashCount}
+          cycle={tiles.find((item) => item.key === "cycle")}
+          createSubject={createSubject}
+          customApi={customApi}
+          creating={creating}
+          onCreating={setCreating}
+          onCreateCanvas={(type) => props.onCreateCanvas?.(type)}
+          onPage={onPage}
+          onPickSession={onPickSession}
+          onOpenCanvas={openCanvas}
+          onOpenSubject={openSubject}
+          onOpenSubjectPage={openSubjectPage}
+          onRenameCanvas={(id, title) => props.onRenameCanvas?.(id, title)}
+          onTrashCanvas={(id) => props.onTrashCanvas?.(id)}
+          onChangeCanvasType={(id, type) => props.onChangeCanvasType?.(id, type)}
         />
-        <Item
-          label={navStrings.planbook}
-          icon={<IconCalendar />}
-          active={page === "planbook"}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "week", "本周 ")}
-          onClick={() => onPage("planbook")}
-        />
-        <Item
-          label={navStrings.map}
-          icon={<IconMap />}
-          active={page === "map"}
-          collapsed={collapsed}
-          onClick={() => onPage("map")}
-        />
-        <Item
-          label={navStrings.shelf}
-          icon={<IconBook />}
-          active={page === "shelf"}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "shelf")}
-          onClick={() => onPage("shelf")}
-        />
-        <Item
-          label={navStrings.routine}
-          icon={<IconRoutine />}
-          active={page === "routine"}
-          collapsed={collapsed}
-          badge={sidebarBadge(tiles, "routine")}
-          onClick={() => onPage("routine")}
-        />
-        {!collapsed && (
-          <SidebarCanvases
-            canvases={canvasList}
-            canvasId={props.canvasId ?? null}
-            active={page === "canvas"}
-            onOpen={(id) => props.onOpenCanvas?.(id)}
-            onCreate={() => props.onCreateCanvas?.()}
-            onRename={(id, title) => props.onRenameCanvas?.(id, title)}
-            onTrash={(id) => props.onTrashCanvas?.(id)}
-            onChangeType={(id, type) => props.onChangeCanvasType?.(id, type)}
-          />
-        )}
-        {collapsed && (
-          <Item
-            label={canvasStrings.groupTitle}
-            icon={<IconCanvas />}
-            collapsed={collapsed}
+      )}
+      {collapsed && (
+        <div className="bear-side-chrome">
+          <button
+            type="button"
+            className="bear-side-toggle bear-btn bear-btn-icon"
+            aria-label={navStrings.expand}
+            title="⌘B"
             onClick={onToggle}
-          />
-        )}
-        {collapsed && subjectTiles.length > 0 && (
-          <SubjectTiles folders={subjectTiles} subjectId={props.subjectId ?? null} onOpenSubject={props.onOpenSubject} onToggle={onToggle} />
-        )}
-        {!collapsed && (
-          <div className="bear-side-group">
-            <span className="bear-side-group-label">{navStrings.subjects}</span>
-            <button
-              type="button"
-              className="bear-side-newfolder"
-              aria-label={navStrings.newFolderLabel}
-              title={navStrings.newFolderLabel}
-              onClick={() => {
-                createSubject?.clearError();
-                setCreating(true);
-              }}
-            >
-              <IconPlus size={14} />
-            </button>
-          </div>
-        )}
-        {!collapsed && filtering && shown.length === 0 && canvasList.length === 0 && (
-          <p className="bear-side-empty">{navStrings.noMatch}</p>
-        )}
-        {!collapsed && creating && (
-          <SidebarSubjectInput createSubject={createSubject} onDone={() => setCreating(false)} />
-        )}
-        {!collapsed && primary.map(renderFolder)}
-        {!collapsed && (
-          <div className="bear-side-minor">
-            {minor.map(renderFolder)}
-            <button
-              type="button"
-              className={"bear-side-item bear-side-sub bear-side-trash" + (page === "trash" ? " is-on" : "")}
-              title={trashStrings.title}
-              onClick={() => onPage("trash")}
-            >
-              {trashStrings.nav(trashCount)}
-            </button>
-          </div>
-        )}
-      </div>
-      {!collapsed &&
-        cycle !== undefined &&
-        cycle.value !== "" &&
-        cycle.value !== strings.panel.tileNoCycle && (
-          <div className="bear-side-cycle">
-            <b>{cycle.value}</b> {cycle.sub}
-          </div>
-        )}
-      <div className="bear-side-foot">
-        <Item
-          label={navStrings.skills}
-          icon={<IconGear />}
-          collapsed={collapsed}
-          onClick={() => onOpenTool("skills")}
-        />
-      </div>
+          >
+            ◧
+          </button>
+        </div>
+      )}
     </nav>
   );
 }

@@ -24,6 +24,22 @@ function todayOf(): string {
   return todayOverride() ?? localDate(new Date());
 }
 
+function systemErrorCode(error: unknown): string | null {
+  if (typeof error !== "object" || error === null) return null;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && code !== "" ? code : null;
+}
+
+function canvasErrorMessage(error: unknown): string {
+  const code = systemErrorCode(error);
+  if (code === null) return error instanceof Error ? error.message : String(error);
+  if (code === "EACCES" || code === "EPERM" || code === "EROFS") {
+    return "画布文件写不进去，看看这个文件夹是不是只读";
+  }
+  if (code === "ENOSPC") return "磁盘满了";
+  return "画布文件现在读写不了";
+}
+
 export function canvasesRun(request: CanvasRequest | CanvasCourseRequest): DataResponse | Promise<DataResponse> {
   if (request.kind === "canvas.fromCourse" || request.kind === "canvas.fromCoursePreview" || request.kind === "canvas.openSubject" || request.kind === "canvas.startLesson" || request.kind === "canvas.sectionLessons" || request.kind === "canvas.assignSection" || request.kind === "canvas.unassignSection") {
     const vault = readVaultRoot();
@@ -79,7 +95,8 @@ export function canvasesRun(request: CanvasRequest | CanvasCourseRequest): DataR
         return { ok: false, code: "invalid-request", error: "未知的画布请求。" };
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, code: "invalid-request", error: message };
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("[main] 画布操作失败:", detail, error);
+    return { ok: false, code: "invalid-request", error: canvasErrorMessage(error) };
   }
 }

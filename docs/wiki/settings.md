@@ -129,7 +129,7 @@ order: 90
 
 ## 技能面板（安装、审核、开关）
 
-**在哪、怎么用**：从侧栏最底下的齿轮「技能与设置」（`navStrings.skills`）打开，`⌘5` 也是它；不管在总控还是其它会话，打开的都是同一个弹框，不再分两种入口（`apps/desktop/src/renderer/skins/bear/sidebar.tsx:292-300`、`skins/bear/shell.tsx:108-118`）。面板从上到下：Anki 卡片入口、今天学过勾选框、学根与检查更新、库检查、讲解偏好，最后才是「安装技能」（`strings.skills.installCaption`）输入框 +「获取」（`fetch`）、「已安装 · n」（`installed`）列表（每行开关 + 一句话，待审核行是「审核」钮），最底下一行说明（`footnote`）（`skins/bear/skills-panel.tsx:51-211`）。
+**在哪、怎么用**：从左边窄图标栏最底下的齿轮「技能与设置」（`navStrings.skills`）打开，`⌘5` 也是它；不管在总控还是其它会话，打开的都是同一个弹框，不再分两种入口（`apps/desktop/src/renderer/skins/bear/sidebar.tsx:292-300`、`skins/bear/shell.tsx:108-118`）。面板从上到下：Anki 卡片入口、今天学过勾选框、学根与检查更新、库检查、讲解偏好，最后才是「安装技能」（`strings.skills.installCaption`）输入框 +「获取」（`fetch`）、「已安装 · n」（`installed`）列表（每行开关 + 一句话，待审核行是「审核」钮），最底下一行说明（`footnote`）（`skins/bear/skills-panel.tsx:51-211`）。
 **会发生什么**：贴一个 https 仓库地址点「获取」，学根把仓库浅克隆下来，找到的每个 `SKILL.md` 各存成一个待审核技能，结果行写「已下载到待审核区：…」（`fetched`），这时还没启用。待审核行点「审核」弹框，列出来源与提交、文件清单（标出可执行脚本）、规范检查结果和 `SKILL.md` 全文，底部「启用 / 丢弃 / 以后再说」（`reviewEnable`/`reviewDiscard`/`reviewClose`）。「启用」把技能从待审核区搬到个人技能目录，「丢弃」只删待审核区那份副本。已安装技能的开关写进 `disabledSkills`。
 **规则与限制**：
 - 只收 `https://` 地址（`apps/desktop/src/main/data/skills.ts:144`）；浅克隆 `--depth 1`、不取子模块、仓库钩子关闭（`skills.ts:204-210`），在仓库三层目录内找 `SKILL.md`（`skills.ts:179-190`）。

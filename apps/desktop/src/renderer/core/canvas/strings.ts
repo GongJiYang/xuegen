@@ -10,7 +10,6 @@ export const canvasStrings = {
   newCanvas: "新建画布",
   untitled: "没有标题的画布",
   broken: "打不开",
-  more: (count: number): string => `更多 ${count} 张`,
   rename: "改名",
   moveToTrash: "移到回收站",
   moreActions: (title: string): string => `${title} 的更多操作`,
