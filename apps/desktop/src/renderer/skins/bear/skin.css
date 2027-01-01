@@ -5372,7 +5372,7 @@
 [data-skin="bear"] .bear-read .bear-section-count { margin-left:var(--sp-2); }
 
 /* 科目文件夹（总控改版 4/7）：科目分组、自建文件夹、拖放、更多。 */
-[data-skin="bear"] .bear-side-name-input { box-sizing:border-box; flex:1; min-width:0; height:24px; margin:0 0 0 -7px; padding:0 6px; border:1px solid var(--accent-9); border-radius:5px; background:var(--side-row-on); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1br); font-weight:inherit; }
+[data-skin="bear"] .bear-side-name-input { box-sizing:border-box; flex:1; min-width:0; height:24px; margin:0 0 0 -7px; padding:0 6px; border:1px solid var(--accent-9); border-radius:var(--r-1); background:var(--side-row-on); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1br); font-weight:inherit; }
 [data-skin="bear"] .bear-side-name-input:focus { outline:none; }
 [data-skin="bear"] .bear-side-name-input:focus-visible { outline:none; }
 [data-skin="bear"] .bear-side-name-input::placeholder { color:var(--faint); }

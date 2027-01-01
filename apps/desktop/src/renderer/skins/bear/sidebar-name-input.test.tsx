@@ -452,11 +452,11 @@ describe("改名输入框的按键和失焦", () => {
 describe("侧栏共用起名输入框样式", () => {
   const css = readBearCss();
 
-  it("字号 --fs-1b，高 24，圆角 5，1px 边，底色 --side-row-on，聚焦没有 outline，负外边距等于边加内边距", () => {
+  it("字号 --fs-1b，高 24，圆角 --r-1，1px 边，底色 --side-row-on，聚焦没有 outline，负外边距等于边加内边距", () => {
     const body = cssRule('[data-skin="bear"] .bear-side-name-input');
     expect(declaration(body, "font-size")).toBe("var(--fs-1b)");
     expect(declaration(body, "height")).toBe("24px");
-    expect(declaration(body, "border-radius")).toBe("5px");
+    expect(declaration(body, "border-radius")).toBe("var(--r-1)");
     expect(declaration(body, "background")).toBe("var(--side-row-on)");
     const border = declaration(body, "border");
     expect(border).toMatch(/^1px solid var\(--accent-9\)$/);
