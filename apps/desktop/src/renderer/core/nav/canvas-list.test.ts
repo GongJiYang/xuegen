@@ -18,13 +18,15 @@ import {
 import { navStrings } from "./strings.js";
 
 function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
+  const updated = over.updated ?? "2026-12-20T09:00:00.000Z";
   return {
     id,
     title: id,
     subject: null,
     type: "note",
     created: "2026-12-01T00:00:00.000Z",
-    updated: "2026-12-20T09:00:00.000Z",
+    updated,
+    worked: updated,
     nodes: 0,
     ...over,
   };
@@ -500,39 +502,123 @@ describe("buildCanvasList 合并列表", () => {
     expect(entries.find((item) => item.key === "subject:wait")?.waiting).toBe("new");
   });
 
-  it("排序：今天有课在前，其余按最近用过，坏时间排最后，一样时按名字再按 key", () => {
-    const entries = buildCanvasList({
-      canvases: [
-        canvas("three", { title: "X 三天前", updated: "2026-12-28T09:00:00.000Z" }),
-        canvas("bad", { title: "A 坏时间", updated: "not a date" }),
-        canvas("tie-z", { title: "B 同名", updated: "2026-12-27T09:00:00.000Z" }),
-        canvas("tie-a", { title: "B 同名", updated: "2026-12-27T09:00:00.000Z" }),
-      ],
-      folders: [
-        folder("subject:today", "Z 今天", { dot: "today" }),
-        folder("subject:yesterday", "Y 昨天", {
-          rows: [row("y1", { day: "2026-12-30", time: "09:00" })],
-        }),
-        folder("subject:bad", "坏时间", {
-          rows: [row("bad-row", { day: "2026-13-40", time: "99:99" })],
-        }),
-      ],
-      subjectsReady: true,
-    });
-    expect(entries.slice(0, 5).map((item) => item.key)).toEqual([
+  it("排序：没有文件时按原来那套（今天有课在前、最近用过的在前、名字）；有文件后按文件", () => {
+    const canvases = [
+      canvas("three", { title: "X 三天前", created: "2026-12-01T00:00:00.000Z", updated: "2026-12-28T09:00:00.000Z" }),
+      canvas("bad", { title: "A 坏时间", created: "2026-12-30T00:00:00.000Z", updated: "not a date" }),
+      canvas("tie-z", { title: "B 同名", created: "2026-12-27T09:00:00.000Z", updated: "2026-12-27T09:00:00.000Z" }),
+      canvas("tie-a", { title: "B 同名", created: "2026-12-27T09:00:00.000Z", updated: "2026-12-27T09:00:00.000Z" }),
+    ];
+    const folders = [
+      folder("subject:today", "Z 今天", { dot: "today" }),
+      folder("subject:yesterday", "Y 昨天", {
+        rows: [row("y1", { day: "2026-12-30", time: "09:00" })],
+      }),
+      folder("subject:bad", "坏时间", {
+        rows: [row("bad-row", { day: "2026-13-40", time: "99:99" })],
+      }),
+    ];
+    const fallback = buildCanvasList({ canvases, folders, subjectsReady: true });
+    expect(fallback.slice(0, 5).map((item) => item.key)).toEqual([
       "subject:today",
       "subject:yesterday",
       "canvas:three",
       "canvas:tie-a",
       "canvas:tie-z",
     ]);
-    expect(entries.find((item) => item.key === "subject:yesterday")?.usedAt).toBe(
+    expect(fallback.find((item) => item.key === "subject:yesterday")?.usedAt).toBe(
       new Date(2026, 11, 30, 9, 0).getTime(),
     );
-    expect(entries.slice(5).map((item) => item.key).sort()).toEqual(["canvas:bad", "subject:bad"]);
-    expect(entries.slice(5).every((item) => item.usedAt === null)).toBe(true);
+    expect(fallback.slice(5).map((item) => item.key).sort()).toEqual(["canvas:bad", "subject:bad"]);
+    expect(fallback.slice(5).every((item) => item.usedAt === null)).toBe(true);
+
+    const layout = {
+      version: 1 as const,
+      pins: [],
+      areas: [],
+      loose: ["subject:bad", "canvas:tie-z", "subject:yesterday", "canvas:three", "canvas:tie-a", "canvas:bad", "subject:today"],
+    };
+    const ordered = buildCanvasList({ canvases, folders, subjectsReady: true, layout });
+    expect(ordered.map((item) => item.key)).toEqual(layout.loose);
+    const later = buildCanvasList({
+      canvases: canvases.map((item) => ({
+        ...item,
+        updated: "2027-01-01T00:00:00.000Z",
+        worked: "2027-01-01T00:00:00.000Z",
+      })),
+      folders: folders.map((item) => ({ ...item, dot: item.key === "subject:bad" ? "today" as const : "none" as const })),
+      subjectsReady: true,
+      layout,
+    });
+    expect(later.map((item) => item.key)).toEqual(layout.loose);
+  });
+
+  it("科目删了画布还在用原来科目的位置；移到回收站再恢复回原位；文件里没有的项不丢", () => {
+    const layout = {
+      version: 1 as const,
+      pins: [],
+      areas: [],
+      loose: ["canvas:top", "subject:math", "canvas:bottom", "canvas:gone"],
+    };
+    const home = canvas("math-home", { subject: "math", home: true, title: "数学" });
+    const entries = buildCanvasList({
+      canvases: [canvas("bottom"), home, canvas("top")],
+      folders: [],
+      subjectsReady: true,
+      layout,
+    });
+    expect(entries.map((item) => item.key)).toEqual(["canvas:top", "canvas:math-home", "canvas:bottom"]);
+    const without = buildCanvasList({
+      canvases: [canvas("top"), home],
+      folders: [],
+      subjectsReady: true,
+      layout,
+    });
+    expect(without.map((item) => item.key)).toEqual(["canvas:top", "canvas:math-home"]);
+    const restored = buildCanvasList({
+      canvases: [canvas("top"), home, canvas("bottom")],
+      folders: [],
+      subjectsReady: true,
+      layout,
+    });
+    expect(restored.map((item) => item.key)).toEqual(["canvas:top", "canvas:math-home", "canvas:bottom"]);
+  });
+
+  it("科目还没读完时不列课程项；读失败当作读完，旧对话仍找得到", () => {
+    const folders = [
+      folder("course:old", "Old", { rows: [row("old1", { title: "旧对话" })] }),
+    ];
+    expect(buildCanvasList({ canvases: [], folders, subjectsReady: false })).toEqual([]);
+    const ready = buildCanvasList({ canvases: [], folders, subjectsReady: true });
+    expect(ready.map((item) => item.key)).toEqual(["course:old"]);
+    expect(ready[0]?.chats.map((chat) => chat.file)).toEqual(["old1"]);
   });
 });
+
+
+  it("第一次点开科目建出的画布 worked 是空的：列表时间只看对话，没有对话就是空", () => {
+    const withChat = buildCanvasList({
+      canvases: [canvas("home-a", { subject: "alpha", home: true, worked: "" })],
+      folders: [
+        folder("subject:alpha", "甲学科", {
+          rows: [
+            row("a1", { day: "2026-12-19", time: "09:00" }),
+            row("a2", { day: "2026-12-20", time: "10:30" }),
+          ],
+        }),
+      ],
+      subjectsReady: true,
+    });
+    expect(withChat.find((item) => item.key === "subject:alpha")?.usedAt).toBe(
+      new Date(2026, 11, 20, 10, 30).getTime(),
+    );
+    const noChat = buildCanvasList({
+      canvases: [canvas("home-b", { subject: "beta", home: true, worked: "" })],
+      folders: [folder("subject:beta", "乙学科")],
+      subjectsReady: true,
+    });
+    expect(noChat.find((item) => item.key === "subject:beta")?.usedAt).toBeNull();
+  });
 
 describe("selectedEntryKey 选中", () => {
   const entries = [

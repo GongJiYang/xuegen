@@ -5,6 +5,7 @@ import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import { useCreateSubject, type CreateSubjectApi } from "../../core/nav/use-create-subject.js";
+import { useSidebarLayout } from "../../core/nav/use-sidebar-layout.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasType } from "@shared/canvas-types.js";
 import type { ToolId } from "../contract.js";
@@ -33,6 +34,8 @@ export interface ShellSidebarWiringInput {
   trashCount: number;
   canvas: ReturnType<typeof useShellCanvas>;
   domains: DomainsSink | null;
+  subjectsReady: boolean;
+  ready: boolean;
 }
 
 export interface ShellSidebarWiringResult {
@@ -70,6 +73,15 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
         subjectCanvasId);
   const highlight =
     page === "subject" ? input.subjectId : page === "canvas" ? subjectCanvasId : null;
+  const assignedCourses = input.domains?.domains.flatMap((domain) => domain.courses ?? []) ?? [];
+  const sidebarLayout = useSidebarLayout({
+    canvases: canvas.sidebar.canvases,
+    folders: input.folders,
+    subjectsReady: input.subjectsReady,
+    ready: input.ready,
+    assignedCourses,
+    onNotice: canvas.showToast,
+  });
   const props: ShellSidebarProps = {
     view: input.view,
     page,
@@ -96,7 +108,8 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
       input.onOpenSubjectPage(id);
     },
     subjectId: highlight,
-    subjectsReady: domains !== null,
+    subjectsReady: input.subjectsReady,
+    layout: sidebarLayout.layout,
     trashCount: input.trashCount,
     canvas: {
       ...canvas.sidebar,

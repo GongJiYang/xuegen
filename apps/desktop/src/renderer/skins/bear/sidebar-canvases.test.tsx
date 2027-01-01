@@ -22,13 +22,15 @@ afterEach(() => {
 });
 
 function item(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
+  const updated = over.updated ?? "2026-12-22T09:00:00.000Z";
   return {
     id,
     title: id,
     subject: null,
     type: "note",
     created: "2026-12-01T00:00:00.000Z",
-    updated: "2026-12-22T09:00:00.000Z",
+    updated,
+    worked: updated,
     nodes: 0,
     ...over,
   };
@@ -107,7 +109,7 @@ describe("侧栏画布列表", () => {
     expect(onCreateCanvas).toHaveBeenCalledWith("note");
   });
 
-  it("按最近改动时间倒序，全部列出，不再有「更多 N 张」", () => {
+  it("没有顺序文件时按最近用过倒序，全部列出，不再有「更多 N 张」", () => {
     const items = Array.from({ length: 10 }, (_, index) =>
       item(`c${index + 1}`, {
         title: `画布 ${index + 1}`,

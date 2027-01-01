@@ -15,6 +15,7 @@ import { isLessonKey } from "./canvas-doc-types.js";
 import { isCanvasFreeSection, isCanvasLessonEntry } from "./canvas-doc-lesson.js";
 import { isFoldXuegen } from "./canvas-fold.js";
 import { isCanvasType } from "./canvas-types.js";
+import { isSidebarRequest } from "./sidebar-layout.js";
 
 const NODE_KINDS = ["material", "card", "answer", "note", "concept", "fold"];
 const EDGE_BYS = ["flow", "ai", "user"];
@@ -222,11 +223,15 @@ function isCanvasPatch(value: unknown): boolean {
   if (value.lessons !== undefined && !isLessonsPatch(value.lessons)) return false;
   if (value.learning !== undefined && !isLearningPatch(value.learning)) return false;
   if (value.free !== undefined && value.free !== null && !isCanvasFreeSection(value.free)) return false;
+  if (value.quiet !== undefined && value.quiet !== true) return false;
   return true;
 }
 
 export function isCanvasRequest(value: Record<string, unknown>): boolean {
   switch (value.kind) {
+    case "sidebar.read":
+    case "sidebar.update":
+      return isSidebarRequest(value);
     case "canvas.list":
     case "canvas.trashList":
       return hasOnlyKeys(value, ["kind"]);

@@ -125,6 +125,7 @@ describe("useCanvasPageCardHeight", () => {
         { id: "a1", height: 483 },
         { id: "a2", y: 515 },
       ]),
+      quiet: true,
     });
     rerender({
       sizes: new Map([
@@ -246,6 +247,6 @@ describe("useCanvasPageCardHeight", () => {
       ]),
     });
     expect(apply).toHaveBeenCalledTimes(2);
-    expect(apply.mock.calls[1]?.[0]).toEqual({ setNodes: [{ id: "f1", height: 200 }] });
+    expect(apply.mock.calls[1]?.[0]).toEqual({ setNodes: [{ id: "f1", height: 200 }], quiet: true });
   });
 });

@@ -76,6 +76,7 @@ export { applyCanvasPatch } from "./canvas-doc-patch.js";
 export { reuseNodes } from "./canvas-doc-reuse.js";
 export { emptyRest } from "./canvas-doc-types.js";
 export { isCanvasFreeSection } from "./canvas-doc-lesson.js";
+export type { SidebarRequest, SidebarResults } from "./sidebar-layout.js";
 
 export function emptyCanvasDoc(input: { title: string; subject: string | null; now: string }): CanvasDoc {
   return {

@@ -4,7 +4,9 @@
 
 | 文件 | 职责 |
 |---|---|
-| `patch-queue.ts` | 纯函数队列：补丁分类、连续移动合并、文字补丁合并、失败补丁回队首、未发补丁重放；读画布回来前攒下的改动重放到刚读到的文档上。 |
+| `patch-queue.ts` | 纯函数队列：补丁分类（忽略 `quiet`）、连续移动合并、文字补丁合并、失败补丁回队首、未发补丁重放；读画布回来前攒下的改动重放到刚读到的文档上。 |
+| `held-patches.ts` | 先留着不写的补丁纯函数：打开后第一次量到的高度（节点在打开时就有且内容没变过）和只点选浮上的 `raiseNodes` 留在本地；判断一个补丁该不该留、把留着的补丁叠到重读后的新文档上但不改 `xuegen` 时间（#678）。 |
+| `write-gate.ts` | 「先写完再发」的统一入口：`use-canvas-doc` 按画布登记写门，`sendAfterCanvasWrites` / `waitForCanvasWrites` 让讲课、提问、连线、找资料、拆目录、学这节、学完这些请求先等留着的画布改动写完再发；没有留着的改动时同步发（#678）。 |
 | `use-canvases.ts` | 画布列表：加载、新建（可带 `type`）、移入回收站、恢复、改名、换类型（`changeType`：先读存着的 `type` 和 `plugins`，一次补丁把 `type` 设成新的、把登记过的 `plugins` 键发 `null`，不认识的键不碰，成功返回 `{ ok: true, undo }`（`undo` 把 `type` 和 `plugins` 恢复成换之前的样子，返回是否成功），失败返回 `{ ok: false, error }` 并记 `error`；`type` 已是目标且没拨过登记过的开关时不发补丁）；库变化时重读，失败保留旧列表并给 `error`。 |
 | `canvas-study.ts` | 画布学习栏纯函数：只取 `xuegen.lesson` 等于在学课次的卡，按讲的顺序出术语（中英文合并去重、库里有的带英文定义、带第一次出现的卡 id）、这节课（按 `lessons[键].sections` 列讲课计划、讲过带卡 id 没讲为空、没对上原书的块、没有书按主题一块）和检查理解（每张带 `想一想` 的卡题目第一行、最近批改结果 还没答 / 对 / 再想想 与 n / m）。 |
 | `study-strings.ts` | 画布学习栏新增文案：空时的说明、没对上原书的那句、检查理解三种状态。 |
@@ -14,7 +16,7 @@
 | `undo-teach.ts` | 讲课进度随删卡保存和放回：`captureStoredTeach` / `removeNodePatch` 删卡时从课次或资料进度里拿掉这张卡，`restoreNodePatch` 放回时和这期间新写的进度合在一起（不覆盖新卡）；`mergeTeachCard` 按原位置插回。 |
 | `use-canvas-undo.ts` | 撤回重做接线：`applyStep` 应用补丁后按前后文档 `diffStep` 记一步；撤回和重做共用一条路，`revertStep` 补丁交给 `applyPatch` 后 `changed` 为 false 也报 `blocked`，成功才把反向改动记进另一侧；可按 id 撤回中间一步。 |
 | `undo-shortcut.ts` | 撤回重做快捷键纯函数：`undoShortcutOf` 认 ⌘Z / Ctrl+Z 为撤回、加 Shift 为重做、带 Alt 不算、字母大小写都认；`isTextTarget` 判断焦点是否在 `input` / `textarea` / `select` / `[contenteditable]` 里（`contenteditable="false"` 不算）。 |
-| `use-canvas-doc.ts` | 单张画布：加载状态（idle / loading / ready / missing / error）、本地立即应用补丁（读回来之前的改动先攒着，读回来叠加上去再写回）、一次一个按顺序发送、文字补丁 500ms 防抖、失败停在队首可重试、换 id / 卸载 / pagehide 立刻 flush、旧画布回应按 ticket 丢弃、两次读交错回来只认后发的那次；`reload()` 强制重读（放资料 / 拆目录成功后用）。 |
+| `use-canvas-doc.ts` | 单张画布：加载状态（idle / loading / ready / missing / error）、本地立即应用补丁（读回来之前的改动先攒着，读回来叠加上去再写回）、一次一个按顺序发送、文字补丁 500ms 防抖、失败停在队首可重试、换 id / 卸载 / pagehide 立刻 flush（打开后留着的高度和点选浮上丢掉不写）、旧画布回应按 ticket 丢弃、两次读交错回来只认后发的那次；打开画布不写文件，第一次量到的高度和只抬到最上的 `raiseNodes` 先留着只改眼前显示，下一次真的改动时按顺序一起写，重读时叠在新内容上不丢也不写，离开时丢掉；`reload()` 强制重读（放资料 / 拆目录成功后用）；注册 `write-gate` 让请求先等留着的写完（#678）。 |
 | `doc-view.ts` | 翻译层纯函数：`docToState` 把文档转成 `CanvasState`；`actionToPatch` 把 `CanvasAction` 转成 `CanvasPatch`（含测量尺寸写回）；随机 `note:` / `edge:` id。 |
 | `material-view.ts` | 资料卡纯函数：从节点读资料字段、按格式 / 页数 / 网址判断「书 / 论文 / 网页 / 文章」、节数与页数小字（单节 / `needs-model` / `no-text` 不写节数，网页写「网页」，PDF 只写页数）、三层小节分组、PDF 页码小字、占位卡标题。 |
 | `material-placement.ts` | 资料落点排布纯函数：从目标点起先往右找空位，一行最多 4 份，放不下换行往下 560，最多找 40 个位置；所有放资料的路共用。 |

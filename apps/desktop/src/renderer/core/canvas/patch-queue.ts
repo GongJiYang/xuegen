@@ -10,7 +10,7 @@ export interface QueuedPatch {
 }
 
 function onlySetNodes(patch: CanvasPatch): CanvasNodePatch[] | null {
-  const keys = Object.keys(patch).filter((key) => (patch as Record<string, unknown>)[key] !== undefined);
+  const keys = Object.keys(patch).filter((key) => key !== "quiet" && (patch as Record<string, unknown>)[key] !== undefined);
   if (keys.length !== 1 || keys[0] !== "setNodes") return null;
   const list = patch.setNodes;
   if (!Array.isArray(list) || list.length === 0) return null;

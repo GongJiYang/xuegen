@@ -102,6 +102,7 @@ function fakeDeps(initial: Array<[string, CanvasDoc]> = []) {
         id = `2026-12-22-${String(createdCounter).padStart(2, "0")}`;
       }
       const doc = emptyCanvasDoc({ title: input.title, subject: input.subject, now: input.now });
+      doc.xuegen.worked = input.worked ?? input.now;
       if (input.home === true) doc.xuegen.home = true;
       docs.set(id, doc);
       createdIds.push(id);
@@ -124,6 +125,7 @@ function fakeDeps(initial: Array<[string, CanvasDoc]> = []) {
       const result = applyCanvasPatch(
         doc,
         {
+          ...(input.quiet === true ? { quiet: true as const } : {}),
           addNodes: [
             {
               id: "m1",
@@ -259,6 +261,7 @@ describe("openSubject", () => {
       created: before.created,
       placed: before.placed,
       plugins: before.plugins,
+      worked: "2026-01-02T00:00:00.000Z",
     });
     expect(after.nodes).toEqual(before.nodes);
     expect(fake.docs.get("old-three")).toBe(three);
@@ -318,7 +321,7 @@ describe("openSubject", () => {
     expect(first.created).toBe(true);
     expect(first.title).toBe("天文学");
     const doc = fake.docs.get(first.canvasId)!;
-    expect(doc.xuegen).toMatchObject({ title: "天文学", subject: "astronomy", home: true });
+    expect(doc.xuegen).toMatchObject({ title: "天文学", subject: "astronomy", home: true, worked: "" });
     expect(doc.nodes.some((node) => node.xuegen.kind === "material")).toBe(true);
     expect(doc.nodes.filter((node) => node.xuegen.kind === "concept")).toHaveLength(2);
     expect(fake.backups).toEqual([]);
@@ -364,7 +367,7 @@ describe("openSubject", () => {
     const first = await openSubject(input({ subject: "empty", structure: empty, courseSlugs: [] }), fake.deps);
     expect(first).toEqual({ canvasId: "2026-12-22-01", title: "空科目", created: true });
     const doc = fake.docs.get("2026-12-22-01")!;
-    expect(doc.xuegen).toMatchObject({ title: "空科目", subject: "empty", home: true });
+    expect(doc.xuegen).toMatchObject({ title: "空科目", subject: "empty", home: true, worked: "" });
     expect(doc.nodes).toEqual([]);
     const second = await openSubject(input({ subject: "empty", structure: empty, courseSlugs: [] }), fake.deps);
     expect(second).toEqual({ canvasId: "2026-12-22-01", title: "空科目", created: false });

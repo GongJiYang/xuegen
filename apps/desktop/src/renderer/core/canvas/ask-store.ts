@@ -4,6 +4,7 @@ import { placeAnswerCard, type AnswerPlacementMove } from "@shared/canvas-answer
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import * as client from "../client.js";
 import { startLink } from "./link-store.js";
+import { sendAfterCanvasWrites } from "./write-gate.js";
 
 export const ASK_SKELETON_HEIGHT = 160;
 
@@ -98,7 +99,7 @@ function sendRequest(
     onReply(event);
   });
   activeUnsubs.add(cleanup);
-  client.send(request);
+  sendAfterCanvasWrites(request.canvasId, () => client.send(request));
 }
 
 function handleReply(key: string, reply: CanvasAskReply): void {

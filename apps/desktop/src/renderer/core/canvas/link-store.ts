@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { CanvasLinkReply, CanvasLinkRequest } from "@shared/canvas-link.js";
 import * as client from "../client.js";
+import { sendAfterCanvasWrites } from "./write-gate.js";
 
 export interface LinkArrival {
   canvasId: string;
@@ -57,7 +58,7 @@ function sendRequest(
     onReply(event);
   });
   activeUnsubs.add(cleanup);
-  client.send(request);
+  sendAfterCanvasWrites(request.canvasId, () => client.send(request));
 }
 
 export function startLink(input: { canvasId: string; nodeId: string }): void {

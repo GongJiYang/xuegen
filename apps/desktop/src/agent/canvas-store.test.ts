@@ -82,6 +82,7 @@ describe("canvas-store 生命周期", () => {
         type: "note",
         created: NOW,
         updated: "2026-12-22T10:00:00.000Z",
+        worked: "2026-12-22T10:00:00.000Z",
         nodes: 1,
       },
     ]);

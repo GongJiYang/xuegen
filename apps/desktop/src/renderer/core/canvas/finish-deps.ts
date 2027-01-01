@@ -2,6 +2,7 @@ import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { now, todayKey } from "../today.js";
 import * as client from "../client.js";
 import type { FinishDeps } from "./finish-store.js";
+import { sendAfterCanvasWrites, waitForCanvasWrites } from "./write-gate.js";
 
 let counter = 0;
 
@@ -16,45 +17,62 @@ async function readCanvas(canvasId: string): Promise<CanvasDoc> {
   return result.data;
 }
 
+function sendBackground(
+  input: Parameters<FinishDeps["background"]>[0],
+  requestId: string,
+  resolve: (value: Awaited<ReturnType<FinishDeps["background"]>>) => void,
+): void {
+  let unsubscribe = (): void => undefined;
+  const cleanup = (): void => {
+    unsubscribe();
+  };
+  unsubscribe = client.subscribe((event) => {
+    if (event.type === "canvas-finish-reply" && event.requestId === requestId) {
+      cleanup();
+      resolve(event.ok ? { ok: true, state: event.state } : { ok: false, error: event.error });
+      return;
+    }
+    if (event.type === "fatal" || (event.type === "agent-status" && event.status !== "ready")) {
+      cleanup();
+      resolve({ ok: false, error: "学根中途关掉了" });
+    }
+  });
+  client.send({
+    type: "canvas-finish",
+    requestId,
+    canvasId: input.canvasId,
+    lesson: input.key,
+    record: input.record,
+    action: input.action,
+  });
+}
+
 function backgroundOf(
   input: Parameters<FinishDeps["background"]>[0],
 ): Promise<Awaited<ReturnType<FinishDeps["background"]>>> {
   const requestId = nextRequestId();
   return new Promise((resolve) => {
-    let unsubscribe = (): void => undefined;
-    const cleanup = (): void => {
-      unsubscribe();
-    };
-    unsubscribe = client.subscribe((event) => {
-      if (event.type === "canvas-finish-reply" && event.requestId === requestId) {
-        cleanup();
-        resolve(event.ok ? { ok: true, state: event.state } : { ok: false, error: event.error });
-        return;
-      }
-      if (event.type === "fatal" || (event.type === "agent-status" && event.status !== "ready")) {
-        cleanup();
-        resolve({ ok: false, error: "学根中途关掉了" });
-      }
-    });
-    client.send({
-      type: "canvas-finish",
-      requestId,
-      canvasId: input.canvasId,
-      lesson: input.key,
-      record: input.record,
-      action: input.action,
-    });
+    if (input.action === "write") {
+      sendAfterCanvasWrites(input.canvasId, () => sendBackground(input, requestId, resolve));
+      return;
+    }
+    sendBackground(input, requestId, resolve);
   });
 }
 
 export function createFinishDeps(
   notify: (message: string) => void = () => undefined,
+  gateCanvasId?: string,
 ): FinishDeps {
+  const gate = async (canvasId: string | undefined): Promise<void> => {
+    if (canvasId !== undefined) await waitForCanvasWrites(canvasId);
+  };
   return {
     async readDoc(canvasId: string): Promise<CanvasDoc> {
       return readCanvas(canvasId);
     },
     async patchLesson(canvasId, key, change, extra) {
+      await gate(canvasId);
       const doc = await readCanvas(canvasId);
       const entry = doc.xuegen.lessons?.[key];
       if (entry === undefined) return;
@@ -69,6 +87,7 @@ export function createFinishDeps(
       if (!result.ok) throw new Error(result.error);
     },
     async assignSection(input) {
+      await gate(input.canvasId);
       const result = await client.data({
         kind: "canvas.assignSection",
         id: input.canvasId,
@@ -80,6 +99,7 @@ export function createFinishDeps(
       return { ok: true, key: result.data.key, from: result.data.from };
     },
     async unassignSection(input) {
+      await gate(input.canvasId);
       const result = await client.data({
         kind: "canvas.unassignSection",
         id: input.canvasId,
@@ -93,6 +113,7 @@ export function createFinishDeps(
       return result.ok ? { ok: true } : { ok: false, error: result.error };
     },
     async clearFree(canvasId) {
+      await gate(canvasId);
       const result = await client.data({
         kind: "canvas.patch",
         id: canvasId,
@@ -101,6 +122,7 @@ export function createFinishDeps(
       return result.ok ? { ok: true } : { ok: false, error: result.error };
     },
     async finish(input) {
+      await gate(gateCanvasId);
       const result = await client.data({
         kind: "course.finish",
         slug: input.slug,
@@ -114,6 +136,7 @@ export function createFinishDeps(
       return { ok: true, record: result.data.record, undoable: result.data.undoable };
     },
     async unfinish(input) {
+      await gate(gateCanvasId);
       const result = await client.data({
         kind: "course.unfinish",
         slug: input.slug,

@@ -70,15 +70,16 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
     try {
       text = readFileSync(file, "utf8");
     } catch {
-      entries.push({ id, title: "", subject: null, type: "note", created: "", updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, type: "note", created: "", updated: mtimeIso, worked: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const parsed = parseCanvasDoc(text);
     if (!parsed.ok) {
-      entries.push({ id, title: "", subject: null, type: "note", created: "", updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, type: "note", created: "", updated: mtimeIso, worked: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const updated = parsed.doc.xuegen.updated === "" ? mtimeIso : parsed.doc.xuegen.updated;
+    const worked = parsed.doc.xuegen.worked === undefined ? updated : parsed.doc.xuegen.worked;
     const hasMaterial = parsed.doc.nodes.some((node) => node.xuegen.kind === "material");
     const learningKey = parsed.doc.xuegen.learning;
     const lessons = parsed.doc.xuegen.lessons;
@@ -97,6 +98,7 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
       }),
       created: parsed.doc.xuegen.created,
       updated,
+      worked,
       nodes: parsed.doc.nodes.length,
       ...(parsed.doc.xuegen.home === true ? { home: true as const } : {}),
       ...(learningEntry === undefined
@@ -164,7 +166,7 @@ export function readCanvas(vault: string, id: string): CanvasDoc {
 
 export function createCanvas(
   vault: string,
-  input: { title: string; subject: string | null; today: string; now: string; home?: true; type?: CanvasType },
+  input: { title: string; subject: string | null; today: string; now: string; home?: true; type?: CanvasType; worked?: string },
   home: string,
 ): { id: string; doc: CanvasDoc } {
   if (!isRealDay(input.today)) throw new Error("画布日期不合法。");
@@ -180,6 +182,7 @@ export function createCanvas(
       withLock(dir, id, () => {
         if (existsSync(target)) throw new Error("__exists");
         const doc = emptyCanvasDoc({ title: input.title, subject: input.subject, now: input.now });
+        doc.xuegen.worked = input.worked ?? input.now;
         if (input.type !== undefined) doc.xuegen.type = input.type;
         if (input.home === true) doc.xuegen.home = true;
         writeAtomic(dir, target, serializeCanvasDoc(doc));

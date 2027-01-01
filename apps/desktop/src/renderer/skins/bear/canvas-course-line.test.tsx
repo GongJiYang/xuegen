@@ -161,6 +161,7 @@ function listItem(id: string, subject: string | null, home: boolean): CanvasList
     ...(home ? { home: true } : {}),
     created: NOW,
     updated: NOW,
+    worked: NOW,
     nodes: 0,
   };
 }

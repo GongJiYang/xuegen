@@ -19,6 +19,7 @@
 - `materials.ts`：`canvas.addMaterial` / `material.choices` / `material.open` —— 把资料收进库、拆目录并加进画布（同画布同文件或同网址复用节点；网址走主进程抓取）、列出学房可选资料，以及打开原文（主进程 `shell.openPath`）。
 - `material-open.ts`：`material.open` —— 只许打开库内 `raw/`、`clippings/` 下的相对路径，`realpath` 校验不逃出这两个目录，再交给系统默认程序。
 - `canvases.ts`：`canvas.list` / `canvas.read` / `canvas.create` / `canvas.patch` / `canvas.trash` / `canvas.trashList` / `canvas.restore` —— 转发到 `agent/canvas-store.ts`（`wiki/canvases/<id>.canvas` 的读写、补丁合并、回收站；日期取 `todayOverride()` 同一规则）。
+- `sidebar.ts`：`sidebar.read` / `sidebar.update`（`seed` / `insert`）—— 转发到 `agent/sidebar-store.ts`，读写 `wiki/canvases/sidebar.json`；系统错误用画布那套大白话。
 - `session-trash.ts`：`sessions.trash` / `sessions.trashList` / `sessions.restore` —— 会话回收站：会话文件移进 `<会话目录>/.trash/`，旁边写一份 `{ trashedAt, from }` 记录；可列出、可恢复（同名时加 `-restored`），`purgeTrash` 删 30 天前的（`main/index.ts` 启动时跑一次）。`listSessions` / `listOtherSessions` 不列回收站。
 
 不负责：模型调用、界面渲染、课程与阅读状态的解析逻辑（那些在 skill 脚本里）。

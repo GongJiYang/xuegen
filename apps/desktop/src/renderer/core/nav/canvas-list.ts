@@ -1,4 +1,5 @@
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import { applyLayout, type SidebarLayout } from "@shared/sidebar-layout.js";
 import type { CanvasType } from "@shared/canvas-types.js";
 import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import { compareText } from "../../../shared/text-order.js";
@@ -110,7 +111,7 @@ function subjectEntry(folder: Folder, canvases: readonly CanvasListItem[]): Side
   const subjectId = folder.key.slice("subject:".length);
   const canvas = pickSubjectHomeCanvas(canvases, subjectId);
   const usedAt = laterTime(
-    canvas === null ? null : parseCanvasTime(canvas.updated),
+    canvas === null ? null : parseCanvasTime(canvas.worked),
     latestChatTime(folder.rows),
   );
   return {
@@ -155,7 +156,7 @@ function canvasEntry(canvas: CanvasListItem): SidebarEntry {
     canvasId: canvas.id,
     subjectId: canvas.subject,
     broken: canvas.broken === true,
-    usedAt: parseCanvasTime(canvas.updated),
+    usedAt: parseCanvasTime(canvas.worked),
     today: false,
     waiting: null,
     busy: false,
@@ -184,19 +185,21 @@ export function buildCanvasList(input: {
   canvases: readonly CanvasListItem[];
   folders: Folder[];
   subjectsReady: boolean;
+  layout?: SidebarLayout | null;
 }): SidebarEntry[] {
-  const { canvases, folders, subjectsReady } = input;
+  const { canvases, folders, subjectsReady, layout } = input;
   const subjectIds = folders
     .filter((folder) => folder.key.startsWith("subject:"))
     .map((folder) => folder.key.slice("subject:".length));
   const entries: SidebarEntry[] = [];
   for (const folder of folders) {
     if (folder.key.startsWith("subject:")) entries.push(subjectEntry(folder, canvases));
-    else if (folder.key.startsWith("course:")) entries.push(courseEntry(folder));
+    else if (folder.key.startsWith("course:") && subjectsReady) entries.push(courseEntry(folder));
   }
   const rest = sidebarCanvasItems(canvases, subjectsReady ? subjectIds : null);
   for (const canvas of rest) entries.push(canvasEntry(canvas));
-  return entries.sort(compareEntries);
+  const ordered = [...entries].sort(compareEntries);
+  return layout === undefined || layout === null ? ordered : applyLayout(ordered, layout);
 }
 
 export function selectedEntryKey(input: {

@@ -1,6 +1,6 @@
 // ShellWithSidebar：普通模式多一条侧栏并把标签移进去，专注模式照旧。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useContext, useEffect, type ReactElement } from "react";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
@@ -12,7 +12,7 @@ import { strings } from "../../core/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
-import { CourseLessonContext, CourseSubjectContext, DomainsSinkContext } from "./tiles-context.js";
+import { CourseLessonContext, CourseSubjectContext, DomainsSinkContext, type DomainsSink } from "./tiles-context.js";
 import * as client from "../../core/client.js";
 import type { AgentToHostMessage } from "@shared/protocol.js";
 
@@ -88,6 +88,14 @@ function baseProps(overrides: Partial<ShellProps> = {}): ShellProps {
   };
 }
 
+function DomainsGate({ sink }: { sink: DomainsSink | null }): null {
+  const setDomains = useContext(DomainsSinkContext);
+  useEffect(() => {
+    if (sink !== null) setDomains?.(sink);
+  }, [sink, setDomains]);
+  return null;
+}
+
 describe("ShellWithSidebar", () => {
   it("专注模式不显示侧栏", () => {
     const { container } = render(<ShellWithSidebar {...baseProps({ focusMode: true })} />);
@@ -132,6 +140,7 @@ describe("ShellWithSidebar", () => {
         {...baseProps({
           tabs: courseTabs,
           control: { mood: "idle" },
+          planbook: <DomainsGate sink={{ domains: [], open: vi.fn(), bookSubjects: {} }} />,
           sessions: {
             open: false,
             onOpenChange: vi.fn(),
@@ -149,6 +158,41 @@ describe("ShellWithSidebar", () => {
     });
     const row = container.querySelector('.bear-side-row[data-key="course:ctm"]');
     expect(row?.querySelector(".bear-side-pulse")?.getAttribute("aria-label")).toBe(navStrings.busy);
+  });
+
+  it("外壳的 domains 还没到时先不列课程的英文代号；到了以后旧对话找得到", async () => {
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: true, busy: false },
+        { key: "course:ctm", label: "CTM", active: false, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    const sessions = {
+      open: false,
+      onOpenChange: vi.fn(),
+      status: "ready" as const,
+      groups: [],
+      courseFiles: { ctm: "/sessions/ctm.jsonl" },
+      onPick: vi.fn(),
+      onNew: vi.fn(),
+    };
+    const loading = render(
+      <ShellWithSidebar {...baseProps({ tabs: courseTabs, planbook: <DomainsGate sink={null} />, sessions })} />,
+    );
+    expect(loading.container.querySelector('.bear-side-row[data-key="course:ctm"]')).toBeNull();
+    loading.rerender(
+      <ShellWithSidebar
+        {...baseProps({
+          tabs: courseTabs,
+          planbook: <DomainsGate sink={{ domains: [], open: vi.fn(), bookSubjects: {} }} />,
+          sessions,
+        })}
+      />,
+    );
+    await waitFor(() =>
+      expect(loading.container.querySelector('.bear-side-row[data-key="course:ctm"]')).not.toBeNull(),
+    );
   });
 
   it("课程会话时标题用传入的 sessionTitle", () => {

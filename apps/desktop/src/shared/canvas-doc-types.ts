@@ -93,6 +93,7 @@ export interface CanvasDocXuegen {
   subject: string | null;
   created: string;
   updated: string;
+  worked?: string;
   placed?: string[];
   plugins?: Record<string, boolean>;
   type?: CanvasType;
@@ -147,6 +148,7 @@ export interface CanvasPatch {
   lessons?: Record<string, CanvasLessonEntry | null>;
   learning?: string | null;
   free?: CanvasFreeSection | null;
+  quiet?: true;
 }
 
 export interface CanvasListItem {
@@ -156,6 +158,7 @@ export interface CanvasListItem {
   type: CanvasType;
   created: string;
   updated: string;
+  worked: string;
   nodes: number;
   home?: true;
   learning?: CanvasLearningRef;
@@ -195,10 +198,10 @@ export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer
 export const CANVAS_EDGE_BYS: readonly string[] = ["flow", "ai", "user"];
 export const CANVAS_NODE_TYPES: readonly string[] = ["text", "file", "link"];
 export const CANVAS_TOP_KEYS = ["nodes", "edges", "xuegen"];
-export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated", "placed", "plugins", "type", "home", "lessons", "learning", "free"];
+export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated", "worked", "placed", "plugins", "type", "home", "lessons", "learning", "free"];
 export const CANVAS_NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
 export const CANVAS_EDGE_KEYS = ["id", "fromNode", "toNode", "label", "color", "xuegen"];
-export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed", "plugins", "type", "home", "lessons", "learning", "free"];
+export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed", "plugins", "type", "home", "lessons", "learning", "free", "quiet"];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

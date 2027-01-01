@@ -24,8 +24,8 @@ export function writeCurrentCanvasId(id: string | null): void {
 export function recentCanvasId(items: readonly CanvasListItem[]): string | null {
   if (items.length === 0) return null;
   const sorted = [...items].sort((left, right) => {
-    const leftTime = Date.parse(left.updated);
-    const rightTime = Date.parse(right.updated);
+    const leftTime = Date.parse(typeof left.worked === "string" ? left.worked : left.updated);
+    const rightTime = Date.parse(typeof right.worked === "string" ? right.worked : right.updated);
     const a = Number.isNaN(leftTime) ? 0 : leftTime;
     const b = Number.isNaN(rightTime) ? 0 : rightTime;
     if (a !== b) return b - a;

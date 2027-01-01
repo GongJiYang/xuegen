@@ -31,7 +31,7 @@ import type { RouteDraftRequest, RouteDraftResponseMap } from "./route-draft.js"
 import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
 import type { LecturesRequest, LecturesResponseMap } from "./lectures.js";
 import type { UpdateStatus } from "./update.js";
-import type { CanvasRequest, CanvasResults } from "./canvas-doc.js";
+import type { CanvasRequest, CanvasResults, SidebarRequest, SidebarResults } from "./canvas-doc.js";
 import type { MaterialRequest, MaterialResults } from "./material.js";
 import type { CanvasCourseRequest, CanvasCourseResults } from "./canvas-course.js";
 
@@ -716,10 +716,10 @@ export type DataRequest =
   | { kind: "skills.discard"; name: string }
   | { kind: "update.check" }
   | { kind: "update.download" }
-  | { kind: "update.install" } | { kind: "agent.restart" } | CanvasRequest | MaterialRequest | CanvasCourseRequest;
+  | { kind: "update.install" } | { kind: "agent.restart" } | CanvasRequest | MaterialRequest | CanvasCourseRequest | SidebarRequest;
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, CourseTodayResponseMap, PlanDraftResponseMap, SubjectCreateResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap, CanvasResults, CanvasCourseResults, MaterialResults {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, CourseTodayResponseMap, PlanDraftResponseMap, SubjectCreateResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap, CanvasResults, CanvasCourseResults, MaterialResults, SidebarResults {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

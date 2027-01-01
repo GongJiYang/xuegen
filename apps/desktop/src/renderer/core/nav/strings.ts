@@ -46,4 +46,5 @@ export const navStrings = {
   agoDays: (count: number): string => `${count} 天`,
   agoMonths: (count: number): string => `${count} 个月`,
   agoYears: (count: number): string => `${count} 年`,
+  sidebarLayoutBad: "侧栏的顺序文件坏了，已另存一份，顺序重新排过",
 } as const;

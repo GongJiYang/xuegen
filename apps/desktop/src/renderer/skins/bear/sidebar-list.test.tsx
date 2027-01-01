@@ -1,8 +1,10 @@
 import "./test-element-animate.js";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { SidebarLayout } from "@shared/sidebar-layout.js";
 import { CANVAS_TYPES } from "@shared/canvas-types.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { Folder, FolderRow } from "../../core/nav/folders.js";
@@ -63,6 +65,7 @@ function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem 
     type: "note",
     created: "2026-12-01T00:00:00.000Z",
     updated: "2026-12-20T09:00:00.000Z",
+    worked: "2026-12-20T09:00:00.000Z",
     nodes: 0,
     ...over,
   };
@@ -103,6 +106,7 @@ function renderSidebar({
   sidebarView = view(),
   tiles = [] as PanelTile[],
   subjectsReady = true,
+  layout = null as SidebarLayout | null,
 }: {
   page?: NavPage;
   collapsed?: boolean;
@@ -124,6 +128,7 @@ function renderSidebar({
   sidebarView?: SidebarView;
   tiles?: PanelTile[];
   subjectsReady?: boolean;
+  layout?: SidebarLayout | null;
 } = {}) {
   return render(
     <BearSidebar
@@ -143,6 +148,7 @@ function renderSidebar({
       subjectId={subjectId}
       canvases={canvases}
       subjectsReady={subjectsReady}
+      layout={layout}
       canvasId={canvasId}
       onOpenCanvas={onOpenCanvas}
       onCreateCanvas={onCreateCanvas}
@@ -453,6 +459,56 @@ describe("侧栏一个列表", () => {
     expect(tiles[1]?.getAttribute("aria-label")).toBe("😀数学");
     await userEvent.click(tiles[1]!);
     expect(onOpenCanvas).toHaveBeenCalledWith("b");
+  });
+
+  it("顺序按文件固定：点开、改画布时间、今天有课变了都不改顺序，窄栏六个方块也按这个顺序", async () => {
+    const keys = ["c", "a", "b", "e", "d", "g", "f"];
+    const layout: SidebarLayout = {
+      version: 1,
+      pins: [],
+      areas: [],
+      loose: ["canvas:c", "subject:math", ...keys.filter((key) => key !== "c").map((key) => `canvas:${key}`)],
+    };
+    const canvases = (stamp: string): CanvasListItem[] =>
+      keys.map((key) => canvas(key, { title: key.toUpperCase(), created: `2026-12-0${keys.indexOf(key) + 1}T00:00:00.000Z`, updated: stamp, worked: stamp }));
+    const folders = (dot: "none" | "today"): Folder[] => [
+      folder({ key: "subject:math", name: "数学", dot }),
+    ];
+    const onOpenCanvas = vi.fn();
+    const onPickSession = vi.fn();
+    const element = (cans: CanvasListItem[], folds: Folder[], collapsed = false): ReactElement => (
+      <BearSidebar
+        view={view()}
+        page="session"
+        onPage={vi.fn()}
+        collapsed={collapsed}
+        onToggle={vi.fn()}
+        onOpenTool={vi.fn() as never}
+        tiles={[]}
+        folders={folds}
+        customApi={customApi()}
+        createSubject={createSubjectApi()}
+        onPickSession={onPickSession}
+        canvases={cans}
+        layout={layout}
+        canvasId={null}
+        onOpenCanvas={onOpenCanvas}
+      />
+    );
+    const { container, rerender } = render(element(canvases("2026-12-20T09:00:00.000Z"), folders("none")));
+    const rowKeys = (): (string | null)[] =>
+      [...container.querySelectorAll(".bear-side-row")].map((el) => el.getAttribute("data-key"));
+    const expected = ["canvas:c", "subject:math", ...keys.filter((key) => key !== "c").map((key) => `canvas:${key}`)];
+    expect(rowKeys()).toEqual(expected);
+    await userEvent.click(screen.getByTitle("A · 画布笔记"));
+    expect(onOpenCanvas).toHaveBeenCalledWith("a");
+    expect(rowKeys()).toEqual(expected);
+    rerender(element(canvases("2027-01-01T12:00:00.000Z"), folders("today")));
+    expect(rowKeys()).toEqual(expected);
+
+    const narrow = render(element(canvases("2026-12-20T09:00:00.000Z"), folders("none"), true));
+    const tiles = [...narrow.container.querySelectorAll<HTMLButtonElement>(".bear-side-tile")];
+    expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual(["C", "数学", "A", "B", "E", "D"]);
   });
 
   it("收起时方块显示今天有课的蓝点和待答点，选中带描边和 aria-current", () => {

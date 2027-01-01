@@ -199,7 +199,7 @@ export function useCanvasPageCanvasSetup({
     getView: live.get,
     revealNode,
   });
-  const foldDeps = useMemo(() => createFinishDeps(showToast), [showToast]);
+  const foldDeps = useMemo(() => createFinishDeps(showToast, canvasId), [showToast, canvasId]);
   const retryFold = useCallback(
     (key: string): Promise<void> => retryFinish(canvasId, key, foldDeps),
     [canvasId, foldDeps],

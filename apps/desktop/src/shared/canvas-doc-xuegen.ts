@@ -16,6 +16,7 @@ export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocR
     created: typeof rawXuegen.created === "string" ? rawXuegen.created : "",
     updated: typeof rawXuegen.updated === "string" ? rawXuegen.updated : "",
   };
+  if (typeof rawXuegen.worked === "string") xuegen.worked = rawXuegen.worked;
   if (
     Array.isArray(rawXuegen.placed) &&
     rawXuegen.placed.every((item) => typeof item === "string" && item.length > 0)
@@ -45,6 +46,7 @@ export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocR
     if (!CANVAS_XUEGEN_KEYS.includes(key)) rest.xuegen[key] = value;
     else if (key === "placed" && xuegen.placed === undefined) rest.xuegen[key] = value;
     else if (key === "plugins" && xuegen.plugins === undefined) rest.xuegen[key] = value;
+    else if (key === "worked" && xuegen.worked === undefined) rest.xuegen[key] = value;
     else if (key === "type" && xuegen.type === undefined) rest.xuegen[key] = value;
     else if (key === "home" && xuegen.home === undefined) rest.xuegen[key] = value;
     else if (key === "lessons" && xuegen.lessons === undefined) rest.xuegen[key] = value;
@@ -62,6 +64,7 @@ export function xuegenRecord(xuegen: CanvasDocXuegen, restXuegen: Record<string,
     created: xuegen.created,
     updated: xuegen.updated,
   };
+  if (xuegen.worked !== undefined) out.worked = xuegen.worked;
   if (xuegen.placed !== undefined) out.placed = xuegen.placed;
   if (xuegen.plugins !== undefined) out.plugins = xuegen.plugins;
   if (xuegen.type !== undefined) out.type = xuegen.type;

@@ -14,6 +14,7 @@ import {
 import { sectionCards } from "../../core/canvas/teach-view.js";
 import { lessonProgressOf } from "../../core/canvas/lesson-progress.js";
 import { clearFinishState } from "../../core/canvas/finish-store.js";
+import { waitForCanvasWrites } from "../../core/canvas/write-gate.js";
 import { courseLineStrings } from "../../core/canvas/course-line.js";
 import { useStudyRouteView } from "./study-route.js";
 
@@ -102,6 +103,7 @@ export function useCanvasPageLesson({
       const ticket = ticketRef.current;
       void (async () => {
         try {
+          await waitForCanvasWrites(id);
           const result = await client.data({
             kind: "canvas.startLesson",
             id,

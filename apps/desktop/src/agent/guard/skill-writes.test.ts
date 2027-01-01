@@ -88,6 +88,7 @@ const SKILL_PATHS: Record<SkillName, readonly SkillEntry[]> = {
     ["wiki/shelf/.drafts/<x>.md", "write"],
   ],
   "wiki-save": [
+    ["wiki/canvases", "read"],
     ["wiki/index.md", "write"],
     ["wiki/knowledge/concepts/<x>", "write", ["free", "book"]],
     ["wiki/knowledge/concepts/<x>/<x>.md", "write", ["free", "book"]],

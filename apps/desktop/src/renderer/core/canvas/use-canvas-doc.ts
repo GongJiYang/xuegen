@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { applyCanvasPatch, reuseNodes, type CanvasDoc, type CanvasPatch } from "@shared/canvas-doc.js";
+import { reuseNodes, type CanvasDoc, type CanvasPatch } from "@shared/canvas-doc.js";
 import type { DataResultFor } from "@shared/data-protocol.js";
 import * as client from "../client.js";
 import { useVaultReload } from "../board/reload-registry.js";
 import { realNowIso } from "../today.js";
 import { isMissingCanvasError, reasonOf } from "./doc-error.js";
-import {
-  applyPendingPatches,
-  classifyPatch,
-  enqueuePatch,
-  prependPatch,
-  replayPatches,
-} from "./patch-queue.js";
-import { armSession, type Session } from "./canvas-doc-session.js";
+import { applyPendingPatches, prependPatch, replayPatches } from "./patch-queue.js";
+import { armSession, createSession, type Session } from "./canvas-doc-session.js";
+import { snapshotNodeContent } from "./held-patches.js";
+import { applyLocalPatch, enqueueAccepted, flushForSend as startFlushForSend, maybeReleaseWaiters, overlayHeld, releaseWaiters } from "./canvas-doc-held.js";
+import { registerCanvasWriteGate } from "./write-gate.js";
 import { useCanvasUndo, type UndoOutcome } from "./use-canvas-undo.js";
 import type { StepKind } from "./undo-step.js";
 
@@ -41,6 +38,12 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
   const ticketRef = useRef(0);
   const pumpRef = useRef<(session: Session) => void>(() => undefined);
   const reloadRef = useRef<(session: Session, force: boolean) => Promise<CanvasDoc | null>>(() => Promise.resolve(null));
+
+  const flushForSend = useCallback(
+    (session: Session): Promise<void> | null =>
+      startFlushForSend(session, () => armSession(session, pumpRef.current, true)),
+    [],
+  );
 
   const reloadDoc = useCallback((session: Session, force = false): Promise<CanvasDoc | null> => {
     const ticket = session.ticket;
@@ -74,30 +77,28 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
             setStatus("missing");
           }
           setError(result.error);
+          releaseWaiters(session);
           return null;
         }
         if (!force && current !== null && result.data.xuegen.updated === current.xuegen.updated) return current;
         let nextDoc: CanvasDoc;
         let problem: string | null = null;
         if (current === null) {
+          session.initialContent = snapshotNodeContent(result.data);
           const applied = applyPendingPatches(result.data, session.pending, realNowIso());
           session.pending = [];
           nextDoc = applied.doc;
           problem = applied.problem;
-          for (const entry of applied.accepted) {
-            session.lastChangeAt = Date.now();
-            session.waiting = enqueuePatch(session.waiting, entry.patch);
-            if (session.failed || entry.kind !== "text") session.forceHead = true;
-            session.failed = false;
-          }
+          enqueueAccepted(session, applied.accepted);
         } else {
-          nextDoc = reuseNodes(current, result.data);
+          nextDoc = overlayHeld(reuseNodes(current, result.data), session);
         }
         docRef.current = nextDoc;
         setDoc(nextDoc);
         setStatus("ready");
         setError(problem);
         if (session.waiting.length > 0) armSession(session, pumpRef.current, true);
+        maybeReleaseWaiters(session);
         return nextDoc;
       })
       .catch((reason: unknown) => {
@@ -105,6 +106,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         if (readSeq !== session.readSeq) return null;
         if (docRef.current === null) setStatus("error");
         setError(reasonOf(reason));
+        releaseWaiters(session);
         return null;
       });
   }, []);
@@ -128,6 +130,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
           session.waiting = prependPatch(session.waiting, item.patch);
           session.failed = true;
           if (current) setError(result.error);
+          maybeReleaseWaiters(session);
           return;
         }
         session.failed = false;
@@ -135,7 +138,8 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         const remaining = session.waiting.map((entry) => entry.patch);
         const currentDoc = docRef.current;
         const serverDoc = currentDoc === null ? result.data.doc : reuseNodes(currentDoc, result.data.doc);
-        const nextDoc = remaining.length === 0 ? serverDoc : replayPatches(serverDoc, remaining, realNowIso());
+        const baseDoc = remaining.length === 0 ? serverDoc : replayPatches(serverDoc, remaining, realNowIso());
+        const nextDoc = overlayHeld(baseDoc, session);
         if (current) {
           docRef.current = nextDoc;
           setDoc(nextDoc);
@@ -152,6 +156,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
             session.skipOwnReload = false;
             reloadDoc(session, force);
           }
+          maybeReleaseWaiters(session);
           return;
         }
         armSession(session, runPump, false);
@@ -173,8 +178,10 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
 
   const flushSession = useCallback(
     (session: Session): void => {
+      session.held = [];
       session.forceAll = true;
       armSession(session, pump, true);
+      if (session.waiting.length === 0 && session.inFlight === null) releaseWaiters(session);
     },
     [pump],
   );
@@ -188,21 +195,18 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         session.pending.push(patch);
         return { changed: false, doc: null };
       }
-      const result = applyCanvasPatch(current, patch, realNowIso());
-      if (!result.ok) {
-        setError(result.reason);
+      const result = applyLocalPatch(session, current, patch, realNowIso());
+      if (result.error !== undefined) {
+        setError(result.error);
         return { changed: false, doc: current };
       }
       if (!result.changed) return { changed: false, doc: current };
       docRef.current = result.doc;
       setDoc(result.doc);
       setError(null);
-      const kind = classifyPatch(patch);
-      session.lastChangeAt = Date.now();
-      session.waiting = enqueuePatch(session.waiting, patch);
-      if (session.failed || kind !== "text") session.forceHead = true;
-      session.failed = false;
+      if (result.held === true) return { changed: true, doc: result.doc };
       if (session.inFlight === null) armSession(session, pump, session.forceHead);
+      maybeReleaseWaiters(session);
       return { changed: true, doc: result.doc };
     },
     [pump],
@@ -260,26 +264,14 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       return;
     }
     setStatus("loading");
-    const session: Session = {
-      id,
-      ticket,
-      waiting: [],
-      pending: [],
-      inFlight: null,
-      timer: null,
-      forceAll: false,
-      forceHead: false,
-      failed: false,
-      reloadPending: false,
-      reloadPendingForce: false,
-      skipOwnReload: false,
-      lastChangeAt: 0,
-      readSeq: 0,
-      savedSeq: 0,
-    };
+    const session = createSession(id, ticket);
     sessionRef.current = session;
+    const unregister = registerCanvasWriteGate(id, () =>
+      sessionRef.current === session ? flushForSend(session) : null,
+    );
     void reloadDoc(session, true);
     return () => {
+      unregister();
       ticketRef.current += 1;
       const current = sessionRef.current;
       if (current !== null) {
@@ -287,7 +279,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         sessionRef.current = null;
       }
     };
-  }, [id, attempt, flushSession, reloadDoc]);
+  }, [id, attempt, flushSession, reloadDoc, flushForSend]);
 
   const onVaultReload = useCallback((scope?: "canvas"): void => {
     const session = sessionRef.current;

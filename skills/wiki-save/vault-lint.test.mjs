@@ -529,3 +529,29 @@ test("lintTree / lintCanvasFiles：wiki/canvases 只许合规 .canvas 文件，�
     await rm(vault, { recursive: true, force: true });
   }
 });
+
+test("lintTree / lintCanvasFiles：画布目录允许 sidebar.json 和 sidebar.bad-*.json，并查 sidebar.json 是合法 JSON", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFileAt(vault, "wiki/canvases/sidebar.json", '{"version":1,"pins":[],"areas":[],"loose":[]}\n');
+    await writeFileAt(vault, "wiki/canvases/sidebar.bad-2027-01-01T00-00-00-000Z.json", "{ not json");
+    await writeFileAt(vault, "wiki/canvases/sidebar.other.json", "{}");
+    const entries = await collectEntries(vault);
+    const treeProblems = lintTree(entries);
+    const canvasNamePaths = treeProblems
+      .filter((item) => item.kind === "name" && item.path.startsWith("wiki/canvases/"))
+      .map((item) => item.path)
+      .sort();
+    assert.deepEqual(canvasNamePaths, ["wiki/canvases/sidebar.other.json"]);
+    const ok = await lint([vault, "--json"]);
+    assert.equal(JSON.parse(ok.stdout).problems.filter((item) => item.path === "wiki/canvases/sidebar.json").length, 0);
+
+    await writeFileAt(vault, "wiki/canvases/sidebar.json", "{ broken");
+    const broken = await lint([vault, "--json"]);
+    const bad = JSON.parse(broken.stdout).problems.filter((item) => item.path === "wiki/canvases/sidebar.json");
+    assert.equal(bad.length, 1);
+    assert.equal(bad[0].kind, "canvas-json");
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

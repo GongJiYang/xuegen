@@ -109,6 +109,7 @@ describe("canvas.* 数据通道", () => {
     ) as { xuegen: Record<string, unknown> };
     expect(plainRaw.xuegen).not.toHaveProperty("type");
     expect(plainRaw.xuegen).not.toHaveProperty("plugins");
+    expect(plainRaw.xuegen.worked).toBe(plainRaw.xuegen.updated);
   });
 
   it("库未配置返回 vault-missing；坏文件返回失败原因", async () => {

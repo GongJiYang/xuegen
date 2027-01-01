@@ -34,6 +34,7 @@ import { todayOverride } from "../today.js";
 import { scriptCallFor, type ScriptCallKind } from "./script-args.js";
 import { keysRunHosted } from "../keys/keys-run.js";
 import { canvasesRun } from "./canvases.js";
+import { sidebarRun } from "./sidebar.js";
 import { materialsRun } from "./materials.js";
 
 /**
@@ -75,6 +76,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
       return keysRunHosted(resolveHome(), request);
     case "skills.list": case "skills.setEnabled": case "skills.fetch": case "skills.review": case "skills.discard": return skillsRequest(request);
     case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore": case "canvas.fromCourse": case "canvas.fromCoursePreview": case "canvas.openSubject": case "canvas.startLesson": case "canvas.sectionLessons": case "canvas.assignSection": case "canvas.unassignSection": return canvasesRun(request);
+    case "sidebar.read": case "sidebar.update": return sidebarRun(request);
     case "canvas.addMaterial": case "material.choices": case "material.open": return materialsRun(request);
     case "shelf.pageText": {
       const vault = requireVault();
@@ -103,7 +105,7 @@ type HandlerOnlyKind =
   | "skills.review"
   | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily" | "keys.exa"
   | "update.check" | "update.download" | "update.install" | "agent.restart"
-  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.fromCourse" | "canvas.fromCoursePreview" | "canvas.openSubject" | "canvas.startLesson" | "canvas.sectionLessons" | "canvas.assignSection" | "canvas.unassignSection" | "canvas.addMaterial" | "material.choices" | "material.open";
+  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.fromCourse" | "canvas.fromCoursePreview" | "canvas.openSubject" | "canvas.startLesson" | "canvas.sectionLessons" | "canvas.assignSection" | "canvas.unassignSection" | "canvas.addMaterial" | "material.choices" | "material.open" | "sidebar.read" | "sidebar.update";
 
 /** Requests that call a skill script and need a configured vault. */
 type ScriptRequest = Exclude<DataRequest, { kind: HandlerOnlyKind }>;

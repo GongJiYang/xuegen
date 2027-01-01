@@ -18,6 +18,7 @@ import { lessonProgressOf } from "../../core/canvas/lesson-progress.js";
 import { materialNodeById } from "./canvas-page-teach-helpers.js";
 import { choiceForSection, freeSectionOf } from "./canvas-page-teach-free.js";
 import { lessonKeyForSection, placementOf } from "./canvas-page-teach-lesson-target.js";
+import { waitForCanvasWrites } from "../../core/canvas/write-gate.js";
 
 export function useTeachLessonActions({
   canvasId,
@@ -174,14 +175,16 @@ export function useTeachLessonActions({
           return;
         }
         const exact = choice.exact;
-        void client
-          .data({
-            kind: "canvas.startLesson",
-            id: canvasId,
-            course: exact.course,
-            lesson: exact.lesson,
-            today: todayKey(),
-          })
+        void waitForCanvasWrites(canvasId)
+          .then(() =>
+            client.data({
+              kind: "canvas.startLesson",
+              id: canvasId,
+              course: exact.course,
+              lesson: exact.lesson,
+              today: todayKey(),
+            }),
+          )
           .then((result) => {
             if (!result.ok) {
               showToast(result.error);

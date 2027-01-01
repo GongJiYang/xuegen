@@ -362,6 +362,7 @@ function renderPageWithSlot(id: string, doc: CanvasDoc) {
     ...(doc.xuegen.home === true ? { home: true as const } : {}),
     created: NOW,
     updated: NOW,
+    worked: NOW,
     nodes: doc.nodes.length,
     ...(doc.xuegen.learning === undefined
       ? {}

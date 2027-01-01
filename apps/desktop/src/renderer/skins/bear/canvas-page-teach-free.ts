@@ -5,6 +5,7 @@ import * as client from "../../core/client.js";
 import { materialOf } from "../../core/canvas/material-view.js";
 import { realNowIso, todayKey } from "../../core/today.js";
 import { materialNodeById } from "./canvas-page-teach-helpers.js";
+import { waitForCanvasWrites } from "../../core/canvas/write-gate.js";
 
 export const SECTION_LESSONS_TIMEOUT_MS = 3000;
 
@@ -43,6 +44,7 @@ export async function choiceForSection(
     timer = setTimeout(() => resolve(null), SECTION_LESSONS_TIMEOUT_MS);
   });
   try {
+    await waitForCanvasWrites(canvasId);
     const reply = await Promise.race([
       client.data({
         kind: "canvas.sectionLessons",

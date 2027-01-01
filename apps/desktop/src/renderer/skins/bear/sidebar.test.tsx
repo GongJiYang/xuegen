@@ -79,6 +79,7 @@ function canvas(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem 
     type: "note",
     created: "2026-12-01T00:00:00.000Z",
     updated: "2026-12-20T09:00:00.000Z",
+    worked: "2026-12-20T09:00:00.000Z",
     nodes: 0,
     ...over,
   };

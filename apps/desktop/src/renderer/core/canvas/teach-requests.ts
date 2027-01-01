@@ -1,5 +1,6 @@
 import type { CanvasTeachReply, CanvasTeachRequest } from "@shared/canvas-teach.js";
 import * as client from "../client.js";
+import { sendAfterCanvasWrites } from "./write-gate.js";
 
 const activeUnsubs = new Set<() => void>();
 let counter = 0;
@@ -14,7 +15,7 @@ export function sendTeachRequest(
   onReply?: (reply: CanvasTeachReply) => void,
 ): void {
   if (onReply === undefined) {
-    client.send(request);
+    sendAfterCanvasWrites(request.canvasId, () => client.send(request));
     return;
   }
   let unsubscribe = (): void => undefined;
@@ -28,7 +29,7 @@ export function sendTeachRequest(
     onReply(event);
   });
   activeUnsubs.add(cleanup);
-  client.send(request);
+  sendAfterCanvasWrites(request.canvasId, () => client.send(request));
 }
 
 export function resetTeachRequests(): void {

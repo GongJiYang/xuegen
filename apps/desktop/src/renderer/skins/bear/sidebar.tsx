@@ -9,6 +9,7 @@ import type { CreateSubjectApi } from "../../core/nav/use-create-subject.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { CanvasType } from "@shared/canvas-types.js";
+import type { SidebarLayout } from "@shared/sidebar-layout.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -34,6 +35,7 @@ export function BearSidebar(props: {
   trashCount?: number;
   canvases?: readonly CanvasListItem[];
   subjectsReady?: boolean;
+  layout?: SidebarLayout | null;
   canvasId?: string | null;
   onOpenCanvas?: (id: string) => void;
   onCreateCanvas?: (type?: CanvasType) => void;
@@ -46,7 +48,7 @@ export function BearSidebar(props: {
   const [creating, setCreating] = useState(false);
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
-  const entries = buildCanvasList({ canvases, folders, subjectsReady: props.subjectsReady ?? true });
+  const entries = buildCanvasList({ canvases, folders, subjectsReady: props.subjectsReady ?? true, layout: props.layout ?? null });
   const selectedKey = selectedEntryKey({ entries, page, canvasId: props.canvasId ?? null, subjectId: props.subjectId ?? null });
   const customFolders = folders.filter((folder) => folder.key.startsWith("custom:"));
   const minorFolders = folders.filter((folder) => folder.key === "past-control" || folder.key === "other");
