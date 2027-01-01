@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { CanvasType } from "@shared/canvas-types.js";
 import type { SidebarLayout, SidebarLayoutOp } from "@shared/sidebar-layout.js";
 import type { Folder } from "../../core/nav/folders.js";
@@ -16,6 +16,8 @@ export interface SidebarEntryActionInput {
   onOpenSubjectPage(id: string): void;
   onRenameCanvas(id: string, title: string): void;
   onTrashCanvas(id: string): void;
+  onRenameSubject?: ((id: string, title: string) => Promise<unknown> | void) | undefined;
+  onTrashSubject?: ((id: string, name: string) => boolean | void) | undefined;
   onChangeCanvasType(id: string, type: CanvasType): void;
   onLayoutOp?: ((op: SidebarLayoutOp) => Promise<SidebarUpdateOutcome>) | undefined;
   onToast?: ((message: string, undo?: () => void) => void) | undefined;
@@ -70,6 +72,29 @@ export function useSidebarEntryActions(input: SidebarEntryActionInput): {
     void step(0);
   };
   const openArea = (areaId: string | null): void => closed.open(areaId ?? LOOSE_AREA_ID);
+  const pendingSubjectsRef = useRef(new Set<string>());
+  const [, bumpPending] = useState(0);
+  const renameSubject = (id: string, title: string): void => {
+    if (pendingSubjectsRef.current.has(id)) return;
+    pendingSubjectsRef.current.add(id);
+    bumpPending((value) => value + 1);
+    const done = (): void => {
+      pendingSubjectsRef.current.delete(id);
+      bumpPending((value) => value + 1);
+    };
+    let result: Promise<unknown> | void;
+    try {
+      result = input.onRenameSubject?.(id, title);
+    } catch {
+      done();
+      return;
+    }
+    if (result !== undefined && typeof (result as Promise<unknown>).then === "function") {
+      void Promise.resolve(result).then(done, done);
+      return;
+    }
+    done();
+  };
   const actions: EntryActions = {
     onOpen: (entry) => openSidebarEntry(entry, folderByKey.get(entry.key), handlers),
     onOpenWaiting: (file) => {
@@ -83,6 +108,13 @@ export function useSidebarEntryActions(input: SidebarEntryActionInput): {
     onOpenSubjectPage: input.onOpenSubjectPage,
     onRename: input.onRenameCanvas,
     onTrash: input.onTrashCanvas,
+    onRenameSubject: renameSubject,
+    onTrashSubject: (entry) => {
+      if (entry.subjectId === null) return;
+      if (input.onTrashSubject?.(entry.subjectId, entry.name) === false) return;
+      perform([{ op: "trashItem", key: entry.key }], navStrings.subjectTrashed);
+    },
+    canRenameSubject: (id) => !pendingSubjectsRef.current.has(id),
     onChangeType: input.onChangeCanvasType,
     onPin: (entry) => perform([{ op: "pinItem", key: entry.key, before: null }], navStrings.pinnedToast),
     onUnpin: (entry) => perform([{ op: "unpinItem", key: entry.key }], navStrings.unpinnedToast),

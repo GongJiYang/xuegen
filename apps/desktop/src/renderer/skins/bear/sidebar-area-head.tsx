@@ -4,6 +4,8 @@ import { navStrings } from "../../core/nav/strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconAreas, IconChevron } from "./side-icons.js";
 import { SidebarNameInput } from "./sidebar-name-input.js";
+import { SidebarAreaContextMenu, type SidebarAreaMenuProps } from "./sidebar-area-menu.js";
+import { openContextMenuOnKey } from "./sidebar-context-key.js";
 
 export function SidebarAreaHead(props: {
   kind: "pinned" | "area" | "loose";
@@ -17,6 +19,7 @@ export function SidebarAreaHead(props: {
   busy?: boolean;
   dropMark?: SidebarDropMark | null;
   menu?: ReactNode;
+  contextMenu?: SidebarAreaMenuProps | undefined;
   addMenu?: ReactNode;
   menuOpen?: boolean;
   onToggle?: (() => void) | undefined;
@@ -32,7 +35,7 @@ export function SidebarAreaHead(props: {
   const pinned = kind === "pinned";
   const loose = kind === "loose";
   const actions = !pinned && props.onToggle !== undefined;
-  return (
+  const head = (
     <div
       className={
         "bear-side-area-head" +
@@ -53,7 +56,11 @@ export function SidebarAreaHead(props: {
       onDragOver={props.onDragOver}
       onDrop={props.onDrop}
       onDragEnd={props.onDragEnd}
-      onKeyDown={props.onKeyDown}
+      onKeyDown={(event) => {
+        props.onKeyDown?.(event);
+        if (event.defaultPrevented) return;
+        if (props.contextMenu !== undefined) openContextMenuOnKey(event);
+      }}
       onClick={(event) => {
         const target = event.target as Node;
         if (!event.currentTarget.contains(target)) return;
@@ -110,6 +117,8 @@ export function SidebarAreaHead(props: {
       )}
     </div>
   );
+  if (props.contextMenu === undefined) return head;
+  return <SidebarAreaContextMenu {...props.contextMenu}>{head}</SidebarAreaContextMenu>;
 }
 
 export function SidebarAreaEditHead({

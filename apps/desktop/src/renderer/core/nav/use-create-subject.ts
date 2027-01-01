@@ -11,7 +11,7 @@ export interface CreateSubjectApi {
 
 export const CreateSubjectContext = createContext<CreateSubjectApi | null>(null);
 
-function plainReason(message: string): string {
+export function plainReason(message: string): string {
   return message
     .replace(/^脚本 [^\n]*?执行失败：/, "")
     .replace(/^subjects:\s*/, "")

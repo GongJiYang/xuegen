@@ -5,10 +5,11 @@ import { askStrings } from "../domain/ask-strings.js";
 import { bookStrings } from "../shelf-book/strings.js";
 import type { SessionGroup } from "./session-list.js";
 import type { CourseTodayMap } from "./course-today.js";
-import { lessonDoneOf } from "./course-today.js";
+import { lessonContentOf, lessonDoneOf, shortTopic } from "./course-today.js";
 import { currentSessionLessonId } from "./session-lesson.js";
 import { courseRowLesson } from "./lesson-session-file.js";
 import { subjectFor } from "../nav/folders.js";
+import { courseChatName, shortName } from "../nav/folders-subjects.js";
 
 /** What the open transcript is, in the order the composer and title prefer it. */
 export type SessionKindName = "book" | "domain" | "course" | "other";
@@ -93,8 +94,18 @@ export function sessionHeaderOf(input: SessionHeaderInput): SessionHeader {
   let oldCourseTitle: string | null = null;
   if (row !== null && course !== null && input.activeCourse === null) {
     const rowLesson = courseRowLesson(row, group?.date ?? "", input.courseLessonSessions);
-    if (rowLesson.id !== null) oldCourseTitle = row.title;
-    else {
+    if (rowLesson.id !== null) {
+      const subject = subjectFor(
+        course,
+        shortName(input.courseTitles[course] ?? course),
+        input.subjects === null ? null : { domains: input.subjects },
+      );
+      if (subject === null) oldCourseTitle = row.title;
+      else {
+        const content = lessonContentOf(input.courseToday, course, rowLesson.id) ?? rowLesson.parsed?.content ?? "";
+        oldCourseTitle = courseChatName(subject.title, rowLesson.id, shortTopic(content));
+      }
+    } else {
       const subject = subjectFor(course, input.courseTitles[course] ?? course, input.subjects === null ? null : { domains: input.subjects });
       oldCourseTitle = subject?.title ?? row.title;
     }

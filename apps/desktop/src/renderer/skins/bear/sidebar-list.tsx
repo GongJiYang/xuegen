@@ -43,6 +43,8 @@ export function SidebarPanel({
   perform,
   actions,
   onCreateCanvas,
+  autoRenameKey,
+  onAutoRenameStarted,
   onPage,
   onPickSession,
 }: {
@@ -66,6 +68,8 @@ export function SidebarPanel({
   perform(ops: SidebarLayoutOp[], notice?: string): void;
   actions: EntryActions;
   onCreateCanvas?: ((type?: CanvasType) => Promise<string | null> | void) | undefined;
+  autoRenameKey?: string | null | undefined;
+  onAutoRenameStarted?: (() => void) | undefined;
   onPage(page: NavPage): void;
   onPickSession(file: string): void;
 }): ReactElement {
@@ -178,6 +182,8 @@ export function SidebarPanel({
             }}
             onStartBook={startBook}
             onCreateCanvasIn={onCreateCanvasIn}
+            autoRenameKey={autoRenameKey ?? null}
+            onAutoRenameStarted={onAutoRenameStarted}
           />
         )}
         {filtering && entries.length === 0 && minorFolders.length === 0 && (

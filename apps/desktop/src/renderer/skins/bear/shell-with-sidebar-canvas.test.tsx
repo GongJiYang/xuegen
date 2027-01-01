@@ -375,8 +375,11 @@ describe("ShellWithSidebar 画布页", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(CANVAS_TYPES[0]!.name) }));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.create", type: "note" }));
-    const input = await screen.findByPlaceholderText(canvasStrings.titlePlaceholder);
+    await waitFor(() => expect(container.querySelector('.bear-side-row[data-key="canvas:new-1"]')).not.toBeNull());
+    const input = await screen.findByRole("textbox", { name: navStrings.nameLabel });
     await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input.closest('.bear-side-row')?.getAttribute("data-key")).toBe("canvas:new-1");
+    expect(container.querySelector(".bear-canvas-page-title input")).toBeNull();
   });
 
   it("没有画布时中间的新建画布按钮也传 type: note 并聚焦标题", async () => {

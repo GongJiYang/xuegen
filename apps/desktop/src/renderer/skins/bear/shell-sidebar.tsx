@@ -25,6 +25,10 @@ export interface ShellSidebarProps {
   onPickSession(file: string): void;
   onOpenSubject(id: string): void;
   onOpenSubjectPage(id: string): void;
+  onRenameSubject?: (id: string, title: string) => Promise<unknown> | void;
+  onTrashSubject?: (id: string, name: string) => boolean | void;
+  autoRenameKey?: string | null | undefined;
+  onAutoRenameStarted?: (() => void) | undefined;
   subjectId: string | null;
   subjectsReady: boolean;
   layout: SidebarLayout | null;
@@ -107,6 +111,10 @@ export function ShellSidebar(props: ShellSidebarProps): ReactElement {
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
       onOpenSubjectPage={onOpenSubjectPage}
+      {...(props.onRenameSubject === undefined ? {} : { onRenameSubject: props.onRenameSubject })}
+      {...(props.onTrashSubject === undefined ? {} : { onTrashSubject: props.onTrashSubject })}
+      {...(props.autoRenameKey === undefined ? {} : { autoRenameKey: props.autoRenameKey })}
+      {...(props.onAutoRenameStarted === undefined ? {} : { onAutoRenameStarted: props.onAutoRenameStarted })}
       subjectId={props.subjectId}
       subjectsReady={props.subjectsReady}
       layout={props.layout}

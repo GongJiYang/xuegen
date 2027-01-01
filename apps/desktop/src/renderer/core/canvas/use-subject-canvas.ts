@@ -15,6 +15,7 @@ export interface SubjectCanvasOptions {
   page: NavPage;
   openCanvas(id: string, fitAll?: boolean): void;
   showToast(message: string): void;
+  guardOpen?: ((subjectId: string, proceed: () => void) => void) | undefined;
 }
 
 export interface SubjectCanvasController {
@@ -56,41 +57,46 @@ export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasCo
     pendingRef.current = null;
   }, []);
 
+  const guardOpen = options.guardOpen;
   const open = useCallback(
     (subjectId: string): void => {
-      const home = pickSubjectHomeCanvas(items, subjectId);
-      if (home !== null) {
-        tokenRef.current += 1;
-        pendingRef.current = null;
-        setOpened({ canvasId: home.id, subject: subjectId });
-        openCanvas(home.id);
-        return;
-      }
-      if (pendingRef.current === subjectId) return;
-      pendingRef.current = subjectId;
-      const token = (tokenRef.current += 1);
-      void client
-        .data({ kind: "canvas.openSubject", subject: subjectId, today: todayKey() })
-        .then((result) => {
-          if (token !== tokenRef.current) return;
+      const proceed = (): void => {
+        const home = pickSubjectHomeCanvas(items, subjectId);
+        if (home !== null) {
+          tokenRef.current += 1;
           pendingRef.current = null;
-          if (!result.ok) {
+          setOpened({ canvasId: home.id, subject: subjectId });
+          openCanvas(home.id);
+          return;
+        }
+        if (pendingRef.current === subjectId) return;
+        pendingRef.current = subjectId;
+        const token = (tokenRef.current += 1);
+        void client
+          .data({ kind: "canvas.openSubject", subject: subjectId, today: todayKey() })
+          .then((result) => {
+            if (token !== tokenRef.current) return;
+            pendingRef.current = null;
+            if (!result.ok) {
+              fail(subjectId);
+              showToast(canvasStrings.subjectOpenFailed(result.error));
+              return;
+            }
+            setOpened({ canvasId: result.data.canvasId, subject: subjectId });
+            reload();
+            openCanvas(result.data.canvasId, result.data.created);
+          })
+          .catch((reason: unknown) => {
+            if (token !== tokenRef.current) return;
+            pendingRef.current = null;
             fail(subjectId);
-            showToast(canvasStrings.subjectOpenFailed(result.error));
-            return;
-          }
-          setOpened({ canvasId: result.data.canvasId, subject: subjectId });
-          reload();
-          openCanvas(result.data.canvasId, result.data.created);
-        })
-        .catch((reason: unknown) => {
-          if (token !== tokenRef.current) return;
-          pendingRef.current = null;
-          fail(subjectId);
-          showToast(canvasStrings.subjectOpenFailed(reasonOf(reason)));
-        });
+            showToast(canvasStrings.subjectOpenFailed(reasonOf(reason)));
+          });
+      };
+      if (guardOpen === undefined) proceed();
+      else guardOpen(subjectId, proceed);
     },
-    [items, openCanvas, reload, showToast, fail],
+    [items, openCanvas, reload, showToast, fail, guardOpen],
   );
 
   return { open, cancel, opened, failure };
