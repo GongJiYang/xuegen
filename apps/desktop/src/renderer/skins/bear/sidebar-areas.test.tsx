@@ -1080,7 +1080,7 @@ describe("侧栏按领域分组：第一次的建议、旧对话、搜索和样�
     expect(name).toContain("text-overflow:ellipsis");
     expect(name).toContain("white-space:nowrap");
     const chip = body('[data-skin="bear"] .bear-side-area-chip');
-    expect(chip).toContain("max-width:72px");
+    expect(chip).toContain("max-width:48px");
     expect(chip).toContain("background:var(--gray-4)");
     expect(chip).toContain("color:var(--soft)");
     const start = css.indexOf('[data-skin="bear"] .bear-side-areas');

@@ -1,3 +1,4 @@
+import { compareText } from "./text-order.js";
 import type { SidebarArea, SidebarLayout, SidebarLayoutEntry } from "./sidebar-layout.js";
 import { layoutAnchorOf, layoutItemKeys, normalizeSidebarLayout } from "./sidebar-layout-core.js";
 
@@ -39,7 +40,7 @@ export function suggestAreas(
   if (layout !== undefined && layout !== null && layout.hint === "done") return [];
   const looseSet = layout === undefined || layout === null ? null : new Set(layout.loose);
   const layerOrder: string[] = [];
-  for (const raw of Object.values(layers)) {
+  for (const raw of Object.values(layers).sort(compareText)) {
     const name = cleanLayerName(raw);
     if (name === "" || layerOrder.includes(name)) continue;
     layerOrder.push(name);

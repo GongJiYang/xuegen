@@ -669,3 +669,13 @@ describe("随机操作 200 步再逐步撤销", () => {
     expect(layout).toEqual(initial);
   });
 });
+
+describe("suggestAreas 的领域顺序", () => {
+  it("按知识地图的层排，不看科目读进来的先后", () => {
+    const areas = suggestAreas(
+      [{ key: "subject:sys" }, { key: "subject:math" }],
+      { sys: "B 系统", math: "A 基础" },
+    );
+    expect(areas.map((area) => area.name)).toEqual(["基础", "系统"]);
+  });
+});
