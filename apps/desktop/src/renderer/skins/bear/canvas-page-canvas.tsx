@@ -12,6 +12,7 @@ import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { CanvasPageWorld } from "./canvas-page-world.js";
 import { CanvasPageOverlays } from "./canvas-page-overlays.js";
 import { CanvasPageMulti } from "./canvas-page-multi.js";
+import { CanvasPageBoxSelect } from "./canvas-page-box-select.js";
 import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
 import { useCanvasPageEditingReset } from "./canvas-page-focus.js";
 import { useCanvasPageAskWiring } from "./canvas-page-ask-wiring.js";
@@ -245,6 +246,7 @@ export function CanvasPageCanvas({
         viewOnly={viewOnly}
       />
       <CanvasPageMulti canvasId={canvasId} doc={doc} store={store} setup={setup} viewOnly={viewOnly} />
+      <CanvasPageBoxSelect canvasId={canvasId} setup={setup} viewOnly={viewOnly} />
       <CanvasPageOverlays
         canvasId={canvasId}
         doc={doc}

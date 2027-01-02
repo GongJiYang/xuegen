@@ -1302,6 +1302,67 @@ describe("画布全关守卫", () => {
     expect(clientMock.send).not.toHaveBeenCalled();
   });
 
+  it("插件全关、没有模型、没有科目时，框选、一起拖、撤回能走通", async () => {
+    const id = "box-select-base";
+    clearUndoStore(id);
+    docs.set(
+      id,
+      withPlugins(
+        makeDoc("", [
+          node("n1", { x: 0, y: 0, text: "笔记" }),
+          lessonCard("c1", {}, 400, 0),
+          materialNode("m1", {}, 900, 0),
+        ]),
+        allCanvasPluginsOff(),
+      ),
+    );
+    setView(id);
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement): DOMRect {
+      if (this.classList.contains("bear-canvas")) {
+        return { left: 0, top: 0, right: 4000, bottom: 3000, width: 4000, height: 3000, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      const slot = this.closest<HTMLElement>("[data-node-slot]");
+      if (slot !== null && this.classList.contains("bear-node")) {
+        const left = Number.parseFloat(slot.style.left) || 0;
+        const top = Number.parseFloat(slot.style.top) || 0;
+        const parsedWidth = Number.parseFloat(slot.style.width);
+        const width = Number.isFinite(parsedWidth) && parsedWidth > 0 ? parsedWidth : 340;
+        const height = this.offsetHeight > 0 ? this.offsetHeight : 80;
+        return { left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+      }
+      return originalRect.call(this);
+    });
+    const view = renderPage(id, { agentReady: false });
+    await waitSlotsVisible(view.container, 3);
+    const canvas = view.container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 601, clientX: 10, clientY: 300, shiftKey: true });
+    fireEvent.pointerMove(canvas, { pointerId: 601, clientX: 1000, clientY: 20, shiftKey: true });
+    fireEvent.pointerUp(canvas, { pointerId: 601, clientX: 1000, clientY: 20, shiftKey: true });
+    await waitFor(() =>
+      expect(view.container.querySelectorAll(".bear-node[data-selected]")).toHaveLength(3),
+    );
+    const head = view.container.querySelector<HTMLElement>('[data-node-slot="n1"] .bear-node-head')!;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 502, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(head, { pointerId: 502, clientX: 30, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 502, clientX: 30, clientY: 20 });
+    await waitFor(() => {
+      const nodes = docs.get(id)?.nodes ?? [];
+      expect(nodes.find((item) => item.id === "n1")).toMatchObject({ x: 30, y: 20 });
+      expect(nodes.find((item) => item.id === "c1")).toMatchObject({ x: 430, y: 20 });
+      expect(nodes.find((item) => item.id === "m1")).toMatchObject({ x: 930, y: 20 });
+    });
+    assertControlsAllowed("框选一起拖后");
+    fireEvent.keyDown(window, { key: "z", metaKey: true });
+    await waitFor(() => {
+      const nodes = docs.get(id)?.nodes ?? [];
+      expect(nodes.find((item) => item.id === "n1")).toMatchObject({ x: 0, y: 0 });
+      expect(nodes.find((item) => item.id === "c1")).toMatchObject({ x: 400, y: 0 });
+      expect(nodes.find((item) => item.id === "m1")).toMatchObject({ x: 900, y: 0 });
+    });
+    expect(clientMock.send).not.toHaveBeenCalled();
+  });
+
   it("插件全关、没有模型、没有科目时，新建笔记写粗体、点别处排好、重新打开还在", async () => {
     docs.set("a", withPlugins(makeDoc("", []), allCanvasPluginsOff()));
     setView("a");

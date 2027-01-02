@@ -55,7 +55,7 @@ export function useLiveView(initial: CanvasView, settleMs = VIEW_SETTLE_MS): Liv
 
   const clearMoving = useCallback(() => {
     const viewport = viewportRef.current;
-    if (viewport !== null) delete viewport.dataset.moving;
+    if (viewport !== null && viewport.dataset.boxing === undefined) delete viewport.dataset.moving;
   }, []);
 
   const markMoving = useCallback(() => {
