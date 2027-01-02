@@ -211,7 +211,7 @@ export function useCanvasPageCanvasSetup({
   );
   useCanvasPageCardHeight({ doc: folded, sizes, apply, far });
 
-  const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
+  const { title, dispatch, moveNodes, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
     doc: folded,
     applyStep,
@@ -292,7 +292,7 @@ export function useCanvasPageCanvasSetup({
     setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
     zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
-    title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
+    title, dispatch, moveNodes, removeNode, onNewNote, saveTitle, stackActions,
     fold, revealNode,
   };
 }

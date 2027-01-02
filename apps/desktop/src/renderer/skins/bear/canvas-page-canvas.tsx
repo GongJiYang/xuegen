@@ -88,7 +88,7 @@ export function CanvasPageCanvas({
     setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
     zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
-    title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
+    title, dispatch, moveNodes, removeNode, onNewNote, saveTitle, stackActions,
     fold, revealNode,
   } = setup;
   useCanvasCourseLineOffset({ viewportRef, hasCourseLine, live });
@@ -105,6 +105,7 @@ export function CanvasPageCanvas({
       setView,
       reload,
       selected,
+      selectedIds,
       setSelected,
       setSelectedLink,
       learningId: learning.learningId,
@@ -116,7 +117,7 @@ export function CanvasPageCanvas({
       clearToast,
       positions,
       dispatch,
-      moveNode,
+      moveNodes,
       stackActions,
       material,
       revealNode,
@@ -158,12 +159,7 @@ export function CanvasPageCanvas({
     visibleInsets,
   });
   const studyPanel = useCanvasPageStudy({
-    canvasId,
-    doc,
-    courseOn,
-    viewOnly,
-    focusLessonCard: revealNode,
-    revealAnswerBlock,
+    canvasId, doc, courseOn, viewOnly, focusLessonCard: revealNode, revealAnswerBlock,
   });
 
   return (
@@ -203,6 +199,8 @@ export function CanvasPageCanvas({
       onPointerDown={pointer.onPointerDown}
       onPointerMove={pointer.onPointerMove}
       onPointerUp={pointer.onPointerUp}
+      onPointerCancel={pointer.onPointerCancel}
+      onLostPointerCapture={pointer.onLostPointerCapture}
       onKeyDown={pointer.onKeyDown}
       onFocus={onFocus}
       onDragOver={material.onDragOver}

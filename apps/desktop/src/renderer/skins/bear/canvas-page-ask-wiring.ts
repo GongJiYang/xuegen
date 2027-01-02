@@ -14,6 +14,7 @@ import { useCanvasPageLinks, type CanvasPageLinks } from "./canvas-page-links.js
 import { useCanvasPageFind, type CanvasPageFind } from "./canvas-page-find.js";
 import { useCanvasPageGradeReload } from "./canvas-page-grade.js";
 import type { MaterialAddController } from "./canvas-material-add.js";
+import type { DragMove } from "./canvas-fast-drag.js";
 
 export interface CanvasPageAskWiring {
   ask: CanvasPageAsk;
@@ -36,6 +37,7 @@ export function useCanvasPageAskWiring({
   setView,
   reload,
   selected,
+  selectedIds,
   setSelected,
   setSelectedLink,
   learningId,
@@ -47,7 +49,7 @@ export function useCanvasPageAskWiring({
   clearToast,
   positions,
   dispatch,
-  moveNode,
+  moveNodes,
   stackActions,
   material,
   revealNode,
@@ -61,6 +63,7 @@ export function useCanvasPageAskWiring({
   setView: (view: CanvasView) => void;
   reload: () => Promise<CanvasDoc | null>;
   selected: string | null;
+  selectedIds: readonly string[];
   setSelected: (id: string | null) => void;
   setSelectedLink: (id: string | null) => void;
   learningId: string | null;
@@ -72,7 +75,7 @@ export function useCanvasPageAskWiring({
   clearToast: () => void;
   positions: ReadonlyMap<string, CanvasPoint>;
   dispatch: (action: CanvasAction) => void;
-  moveNode: (id: string, to: CanvasPoint) => void;
+  moveNodes: (moves: readonly DragMove[]) => void;
   stackActions: CanvasPageStackActions;
   material: MaterialAddController;
   revealNode: (nodeId: string) => boolean;
@@ -127,9 +130,10 @@ export function useCanvasPageAskWiring({
     positions,
     dispatch,
     selected,
+    selectedIds,
     setSelected,
     applyPatch,
-    moveNode,
+    moveNodes,
     stackActions,
     viewOnly,
   });
