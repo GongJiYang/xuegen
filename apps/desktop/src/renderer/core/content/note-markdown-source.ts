@@ -3,6 +3,13 @@ import { inlineMathAt } from "../../../shared/math-segments.js";
 type SourceChunk = { text: string; code: boolean };
 type Piece = { text: string; next: number };
 
+const URL_RUN = /https?:\/\/[^\s<`]*/uy;
+
+function urlAt(text: string, index: number): string | null {
+  URL_RUN.lastIndex = index;
+  return URL_RUN.exec(text)?.[0] ?? null;
+}
+
 function hasRawDollar(value: string): boolean {
   let index = 0;
   while (index < value.length) {
@@ -58,7 +65,7 @@ function dollarPiece(text: string, index: number): Piece {
     return { text: "\\$\\$", next: index + 2 };
   }
   const value = inlineMathAt(text, index);
-  if (value === null || hasRawDollar(value)) {
+  if (value === null || value.includes("`") || hasRawDollar(value)) {
     return { text: "\\$", next: index + 1 };
   }
   return { text: text.slice(index, index + value.length + 2), next: index + value.length + 2 };
@@ -86,8 +93,9 @@ function processProse(text: string, singleLine: boolean): string {
       index = piece.next;
       continue;
     }
-    out += char;
-    index += 1;
+    const url = char === "h" ? urlAt(text, index) : null;
+    out += url ?? char;
+    index += url?.length ?? 1;
   }
   return out;
 }

@@ -246,6 +246,17 @@ describe("parseNote — safety", () => {
       expect(String(element.properties?.href ?? "")).not.toContain("javascript:");
     }
   });
+
+  it("网址里的 $ 不多出反斜杠", () => {
+    const url = "https://a.example/c_d?x=$5&y=$6";
+    expect(parseNote(url, false).plain).toBe(url);
+    expect(JSON.stringify(parseNote(url, false).tree)).not.toContain("%5C");
+    expect(parseNote(`${url} 花了 $5`, true).plain).toBe(`${url} 花了 $5`);
+  });
+
+  it("钱数不和后面行内代码里的 $ 配成公式", () => {
+    expect(parseNote("`$a` 和 $5 `$b`", false).plain).toBe("$a 和 $5 $b");
+  });
 });
 
 function plainText(tree: unknown): string {
