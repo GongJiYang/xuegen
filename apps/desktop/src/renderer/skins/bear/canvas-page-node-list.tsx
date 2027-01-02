@@ -104,7 +104,7 @@ export function CanvasPageNodeList({
 }: {
   nodes: readonly CanvasPageNode[];
   sizes: ReadonlyMap<string, CanvasSize>;
-  selectedIds: readonly string[];
+  selectedIds: ReadonlySet<string>;
   measure: (id: string, element: HTMLElement) => void;
   onSlotClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onEditNote: (id: string, text: string) => void;
@@ -224,9 +224,9 @@ export function CanvasPageNodeList({
             farTitleSmall={farTitleSmall}
             farBodyLines={farBodyLines}
             farMetaText={farMetaText}
-            selected={selectedIds.includes(entry.id)}
+            selected={selectedIds.has(entry.id)}
             color={entry.color}
-            zIndex={selectedIds.includes(entry.id) ? selectedZ : (zState.map.get(entry.id) ?? 1)}
+            zIndex={selectedIds.has(entry.id) ? selectedZ : (zState.map.get(entry.id) ?? 1)}
             moving={movingIds.has(entry.id)}
             hidden={!sizes.has(entry.id)}
             stackBelow={below}

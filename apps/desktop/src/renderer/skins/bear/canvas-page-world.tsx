@@ -95,6 +95,7 @@ export function CanvasPageWorld({
   const findOn = useCanvasPlugin("find");
   const viewScale = findView.view.scale;
   const docNodes = nodes.map((entry) => entry.doc);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleEdges = useMemo(
     () =>
       movingIds.size === 0
@@ -117,7 +118,7 @@ export function CanvasPageWorld({
       <CanvasPageNodeList
         nodes={nodes}
         sizes={sizes}
-        selectedIds={selectedIds}
+        selectedIds={selectedSet}
         measure={measure}
         onSlotClick={onSlotClick}
         onEditNote={onEditNote}

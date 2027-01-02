@@ -18,7 +18,6 @@ import { isInteractiveTarget } from "./canvas-events.js";
 
 const MARGIN = 8;
 const GAP = 8;
-const DOUBLE_CLICK_WINDOW_MS = 600;
 
 export interface MultiLatest {
   doc: CanvasDoc;
@@ -147,7 +146,6 @@ export function useCanvasMultiEvents({
   deleteSelected: () => void;
 }): void {
   const shiftGestureRef = useRef(false);
-  const lastShiftAtRef = useRef(0);
   useEffect(() => {
     const element = viewportRef.current;
     if (element === null) return;
@@ -172,7 +170,6 @@ export function useCanvasMultiEvents({
       event.preventDefault();
       event.stopPropagation();
       shiftGestureRef.current = true;
-      lastShiftAtRef.current = Date.now();
       stopNoteEdit();
       element.focus({ preventScroll: true });
       latest.setSelectedIds(toggleSelectedId(latest.selectedIds, id));
@@ -214,17 +211,6 @@ export function useCanvasMultiEvents({
       event.preventDefault();
       event.stopPropagation();
       shiftGestureRef.current = false;
-      lastShiftAtRef.current = Date.now();
-    };
-    const onDoubleClick = (event: MouseEvent): void => {
-      if (latestRef.current.viewOnly) return;
-      const target = event.target;
-      if (!(target instanceof Node) || !(target === element || element.contains(target))) return;
-      const recent = Date.now() - lastShiftAtRef.current < DOUBLE_CLICK_WINDOW_MS;
-      if (!event.shiftKey && !recent) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       const latest = latestRef.current;
@@ -265,7 +251,6 @@ export function useCanvasMultiEvents({
     element.addEventListener("pointercancel", onPointerCancel, true);
     element.addEventListener("focusin", onFocusIn, true);
     element.addEventListener("click", onClick, true);
-    window.addEventListener("dblclick", onDoubleClick, true);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
       if (gestureTimer !== null) clearTimeout(gestureTimer);
@@ -275,7 +260,6 @@ export function useCanvasMultiEvents({
       element.removeEventListener("pointercancel", onPointerCancel, true);
       element.removeEventListener("focusin", onFocusIn, true);
       element.removeEventListener("click", onClick, true);
-      window.removeEventListener("dblclick", onDoubleClick, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [canvasId, deleteSelected, latestRef, openRef, setOpen, viewportRef]);
