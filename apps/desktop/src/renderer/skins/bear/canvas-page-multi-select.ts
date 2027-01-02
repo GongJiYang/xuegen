@@ -213,6 +213,7 @@ export function useCanvasMultiEvents({
       shiftGestureRef.current = false;
     };
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (element.hasAttribute("data-boxing")) return;
       const latest = latestRef.current;
       if (latest.viewOnly || event.isComposing) return;
       if (isTextTarget(event.target) || isTextTarget(document.activeElement)) return;

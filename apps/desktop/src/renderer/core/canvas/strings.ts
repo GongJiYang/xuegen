@@ -78,6 +78,8 @@ export const canvasStrings = {
   multiSelected: (count: number): string => `已选 ${count} 张`,
   multiSelectedMore: (count: number): string => `已选 ${count} 张 ⋯`,
   multiRemoved: (count: number): string => `删了 ${count} 张`,
+  boxSelectHint: "按住 Shift 拖，可以框选几张卡",
+  boxSelectEmptyHint: "按住 Shift 拖，一次选几张",
   trashedCanvas: "已移到回收站",
   undo: "撤销",
   zoomIn: "放大",

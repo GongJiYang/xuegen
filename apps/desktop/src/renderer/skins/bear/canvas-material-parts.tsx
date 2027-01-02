@@ -39,7 +39,9 @@ export function CanvasMaterialEmpty({
             {canvasStrings.pasteUrl}
           </button>
         </div>
-        {teachOn && <p className="bear-canvas-empty-hint">{canvasStrings.emptyDoubleClick}</p>}
+        <p className="bear-canvas-empty-hint">
+          {teachOn ? canvasStrings.emptyDoubleClick : canvasStrings.boxSelectEmptyHint}
+        </p>
       </div>
     </div>
   );

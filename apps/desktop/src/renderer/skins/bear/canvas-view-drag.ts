@@ -7,7 +7,11 @@ import {
 } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import { VIEW_SETTLE_MS } from "../../core/lesson-canvas/use-live-view.js";
-import { isCanvasOwnEvent, isInteractiveTarget } from "./canvas-events.js";
+import {
+  CANVAS_PAN_EXCLUDE_SELECTOR,
+  isCanvasOwnEvent,
+  isInteractiveTarget,
+} from "./canvas-events.js";
 import { capturePointer, dragWorldPoint, releasePointer } from "./canvas-view-parts.js";
 import { applyFastDrag, captureFastDrag, type DragMove } from "./canvas-fast-drag.js";
 import { finishFastNodeDrag, restoreNodeDrag } from "./canvas-view-drag-helpers.js";
@@ -115,11 +119,7 @@ export function useCanvasPointer({
     const target = event.target;
     if (!isCanvasOwnEvent(event.currentTarget, target)) return;
     if (isInteractiveTarget(target)) return;
-    if (
-      target.closest(
-        ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-ending, .bear-canvas-float, .bear-canvas-multi, .bear-canvas-page-title, .bear-canvas-toast, .bear-canvas-handle, .bear-canvas-edge-hit, .bear-canvas-ask, .bear-canvas-back, .bear-canvas-sel-float, .bear-answer-skeleton",
-      ) !== null
-    ) {
+    if (target.closest(CANVAS_PAN_EXCLUDE_SELECTOR) !== null) {
       return;
     }
     const nodeElement = target.closest<HTMLElement>(".bear-node");
