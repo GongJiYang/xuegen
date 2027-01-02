@@ -70,7 +70,9 @@ export function useCanvasPageFocusCard({
       const node = docRef.current.nodes.find((entry) => entry.id === id);
       if (node === undefined) return;
       const size = sizesRef.current.get(id);
-      const rect = { x: node.x, y: node.y, w: node.width, h: size?.h ?? node.height };
+      const pill = node.xuegen.kind === "note" && node.xuegen.shape === "pill";
+      const width = pill ? (size?.w ?? node.width) : node.width;
+      const rect = { x: node.x, y: node.y, w: width, h: size?.h ?? node.height };
       focusRectAt100({ rect, viewportRef, live: liveRef.current });
     },
     [viewportRef],

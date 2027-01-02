@@ -140,6 +140,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   onRelated,
 }: CanvasPageCardProps): JSX.Element {
   const note = pageNoteOf(node);
+  const pill = note?.shape === "pill";
   const lesson = lessonCardOf(node);
   const answer = answerXuegenFrom(node.xuegen);
   const concept = conceptOf(node);
@@ -149,7 +150,8 @@ export const CanvasPageCard = memo(function CanvasPageCard({
       id={node.id}
       left={node.x}
       top={node.y}
-      width={note?.shape === "pill" ? CONCEPT_WIDTH : node.width}
+      width={pill ? "fit-content" : node.width}
+      maxWidth={pill ? CONCEPT_WIDTH : undefined}
       hidden={hidden}
       selected={selected}
       moving={moving}

@@ -753,6 +753,31 @@ describe("CanvasPage 多选", () => {
     expect(cardRenders.byId["m1"] ?? 0).toBe(1);
   });
 
+  it("多选里有胶囊时小标签、一起换色、一起删照旧，换色不改文件里的宽高", async () => {
+    docs.set("a", makeDoc([
+      node("p1", { x: 0, y: 0, width: 220, height: 80, text: "# 组标题", xuegen: { kind: "note", shape: "pill" } }),
+      node("n1", { x: 400, y: 0, text: "笔记", width: 340, height: 80 }),
+    ]));
+    setView("a");
+    const { container } = renderPage("a");
+    await waitSlots(container, 2);
+    shiftClick(targetOf(container, "p1"));
+    shiftClick(targetOf(container, "n1"));
+    expect(selectedCount(container)).toBe(2);
+    expect(multiToggle(container).textContent).toBe(MULTI_MORE_2);
+    fireEvent.click(multiToggle(container));
+    const tag = multiTag(container)!;
+    fireEvent.click(tag.querySelector<HTMLButtonElement>(`[aria-label="${canvasStrings.colorNames["3"]}"]`)!);
+    await waitFor(() =>
+      expect(docs.get("a")?.nodes.every((item) => item.color === "3")).toBe(true),
+    );
+    const colored = docs.get("a")?.nodes.find((item) => item.id === "p1");
+    expect(colored).toMatchObject({ width: 220, height: 80 });
+    fireEvent.click(tag.querySelector<HTMLButtonElement>(".bear-canvas-multi-del")!);
+    await waitFor(() => expect(docs.get("a")?.nodes).toHaveLength(0));
+    expect(statusText()).toContain(canvasStrings.multiRemoved(2));
+  });
+
   it("StrictMode 里 Shift 点和 ⌘A 都正常", async () => {
     docs.set("a", treeDoc());
     setView("a");

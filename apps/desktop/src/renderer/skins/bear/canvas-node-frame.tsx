@@ -14,6 +14,7 @@ export function NodeFrame({
   tone,
   title,
   open,
+  dragAll = false,
 }: {
   id: string;
   kind: "card" | "ask" | "question" | "note" | "material" | "answer" | "concept" | "fold";
@@ -26,6 +27,7 @@ export function NodeFrame({
   tone?: SectionTone | undefined;
   title?: string | undefined;
   open?: boolean | undefined;
+  dragAll?: boolean | undefined;
 }): JSX.Element {
   return (
     <section
@@ -37,6 +39,7 @@ export function NodeFrame({
       data-selected={selected ? "" : undefined}
       data-node={id}
       data-open={open === true ? "" : undefined}
+      data-drag={dragAll ? "" : undefined}
       title={title}
       ref={nodeRef}
     >

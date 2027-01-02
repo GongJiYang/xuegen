@@ -169,8 +169,15 @@ function escapeLongOrderedMarkers(text: string): string {
   );
 }
 
+function stripSingleLineHeading(text: string): string {
+  return text.replace(/^[ \t]*#{1,6}(?:[ \t]+|$)/u, "");
+}
+
 export function prepareNoteSource(text: string, singleLine: boolean): string {
-  if (singleLine) return processProse(escapeLongOrderedMarkers(text.replace(/\r\n|\r|\n/gu, " ")), true);
+  if (singleLine) {
+    const line = text.replace(/\r\n|\r|\n/gu, " ");
+    return processProse(escapeLongOrderedMarkers(stripSingleLineHeading(line)), true);
+  }
   return splitFencedChunks(text)
     .map((chunk) => (chunk.code ? chunk.text : processProse(escapeLongOrderedMarkers(chunk.text), false)))
     .join("");

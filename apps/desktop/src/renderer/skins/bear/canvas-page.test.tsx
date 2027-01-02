@@ -475,15 +475,21 @@ describe("CanvasPage 基本", () => {
     expect(head?.textContent).not.toContain("节点");
   });
 
-  it("组标题胶囊笔记和概念卡一样宽 480，旧文件里存的 220 也按 480 显示", async () => {
+  it("组标题胶囊笔记的外框跟着内容最宽 480，旧文件里存的 220 不写死", async () => {
     docs.set("a", makeDoc("", [
       node("h1", { text: "Ch1 · 集合", width: 220, xuegen: { kind: "note", shape: "pill" } }),
+      node("b1", { text: "方框", width: 340, xuegen: { kind: "note", shape: "box" } }),
+      node("s1", { text: "便签", width: 300, xuegen: { kind: "note", shape: "sticky" } }),
     ]));
     const { container } = renderPage("a");
     await screen.findAllByText("Ch1 · 集合");
     const slot = container.querySelector<HTMLElement>('[data-node-slot="h1"]')!;
-    expect(slot.style.width).toBe("480px");
+    expect(slot.style.width).toBe("fit-content");
+    expect(slot.style.maxWidth).toBe("480px");
     expect(slot.querySelector<HTMLElement>(".bear-node-head")?.textContent).toBe("×");
+    expect(container.querySelector<HTMLElement>('[data-node-slot="b1"]')?.style.width).toBe("340px");
+    expect(container.querySelector<HTMLElement>('[data-node-slot="s1"]')?.style.width).toBe("300px");
+    expect(container.querySelector<HTMLElement>('[data-node-slot="b1"]')?.style.maxWidth).toBe("");
   });
 
   it("其它 kind 渲染为只读节点：text 用 Markdown，file / url 显示文件名和网址", async () => {
@@ -6285,6 +6291,183 @@ describe("CanvasPage 笔记排版和改字", () => {
     fireEvent.doubleClick(captured ? canvas : body, { clientX: 20, clientY: 20 });
     await waitFor(() => expect(noteArea(container, "n1")).not.toBeNull());
     expect(docs.get("a")?.nodes).toHaveLength(1);
+  });
+});
+
+describe("CanvasPage 画布组标题胶囊", () => {
+  function setView(id: string, view: { x: number; y: number; scale: number }): void {
+    window.localStorage.setItem(`xuegen.canvas.view.${id}`, JSON.stringify(view));
+  }
+
+  function savedView(id: string): { x: number; y: number; scale: number } {
+    return JSON.parse(window.localStorage.getItem(`xuegen.canvas.view.${id}`) ?? "null") as {
+      x: number;
+      y: number;
+      scale: number;
+    };
+  }
+
+  function pill(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
+    return node(id, { width: 220, height: 80, text: "# 组标题", xuegen: { kind: "note", shape: "pill" }, ...over });
+  }
+
+  function slotOf(container: HTMLElement, id: string): HTMLElement {
+    return container.querySelector<HTMLElement>(`[data-node-slot="${id}"]`)!;
+  }
+
+  it("胶囊去掉开头 #、空胶囊写双击写字，双击任何地方改字看得到 #，Esc 排回去，title 是全文", async () => {
+    docs.set("a", makeDoc("", [
+      pill("p1", { x: 0, y: 0, text: "# 组标题" }),
+      pill("p2", { x: 0, y: 100, text: "#" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() =>
+      expect(container.querySelector('[data-node-slot="p1"] .bear-note-md')?.textContent).toBe("组标题"),
+    );
+    const body = container.querySelector<HTMLElement>('[data-node-slot="p1"] .bear-note-md')!;
+    expect(body.textContent).not.toContain("#");
+    expect(body.getAttribute("title")).toBe("# 组标题");
+    expect(container.querySelector('[data-node-slot="p1"] .bear-node')?.getAttribute("title")).toBe("# 组标题");
+    expect(container.querySelector('[data-node-slot="p2"] .bear-note-md')?.textContent).toBe(
+      canvasStrings.noteEmptyHint,
+    );
+
+    fireEvent.doubleClick(slotOf(container, "p1").querySelector<HTMLElement>(".bear-node")!);
+    const area = await waitFor(() => {
+      const element = container.querySelector<HTMLTextAreaElement>('[data-node-slot="p1"] textarea');
+      if (element === null) throw new Error("no pill textarea");
+      return element;
+    });
+    expect(area.value).toBe("# 组标题");
+    fireEvent.keyDown(area, { key: "Escape" });
+    await waitFor(() => expect(container.querySelector('[data-node-slot="p1"] textarea')).toBeNull());
+    expect(container.querySelector('[data-node-slot="p1"] .bear-note-md')?.textContent).toBe("组标题");
+  });
+
+  it("胶囊整个都能拖，x 按钮一直在 DOM 里、键盘能按、删除能撤回，查看里没有", async () => {
+    docs.set("a", makeDoc("", [pill("p1", { x: 0, y: 0 })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(container.querySelector('[data-node-slot="p1"] .bear-note-md')).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const nodeElement = slotOf(container, "p1").querySelector<HTMLElement>(".bear-node")!;
+    fireEvent.pointerDown(nodeElement, { button: 0, pointerId: 801, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(nodeElement, { pointerId: 801, clientX: 60, clientY: 30 });
+    fireEvent.pointerUp(canvas, { pointerId: 801, clientX: 60, clientY: 30 });
+    await waitFor(() => expect(docs.get("a")?.nodes[0]).toMatchObject({ x: 50, y: 20 }));
+
+    const x = slotOf(container, "p1").querySelector<HTMLButtonElement>(".bear-node-x")!;
+    expect(x).not.toBeNull();
+    expect(x.tabIndex).not.toBe(-1);
+    x.focus();
+    expect(document.activeElement).toBe(x);
+    fireEvent.click(x);
+    await waitFor(() => expect(docs.get("a")?.nodes).toHaveLength(0));
+    fireEvent.keyDown(window, { key: "z", metaKey: true });
+    await waitFor(() => expect(docs.get("a")?.nodes).toHaveLength(1));
+    await waitFor(() => expect(slotOf(container, "p1").querySelector(".bear-node-x")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.view }));
+    await waitFor(() => expect(canvas.hasAttribute("data-view-only")).toBe(true));
+    expect(container.querySelector(".bear-node-x")).toBeNull();
+  });
+
+  it("胶囊拖动、上色、改字、改形状都不改文件里的宽高，方框照旧会写", async () => {
+    docs.set("a", makeDoc("", [pill("p1", { x: 0, y: 0, width: 220, height: 80 })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(container.querySelector('[data-node-slot="p1"] .bear-note-md')).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const nodeElement = slotOf(container, "p1").querySelector<HTMLElement>(".bear-node")!;
+
+    fireEvent.click(nodeElement);
+    const tool = await waitFor(() => {
+      const element = container.querySelector<HTMLElement>(".bear-canvas-node-tool");
+      if (element === null) throw new Error("no tool");
+      return element;
+    });
+    fireEvent.click(within(tool).getByRole("button", { name: canvasStrings.colorNames["5"] }));
+    await waitFor(() => expect(docs.get("a")?.nodes[0]?.color).toBe("5"));
+    expect(docs.get("a")?.nodes[0]).toMatchObject({ width: 220, height: 80 });
+
+    fireEvent.pointerDown(nodeElement, { button: 0, pointerId: 802, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(nodeElement, { pointerId: 802, clientX: 50, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 802, clientX: 50, clientY: 20 });
+    await waitFor(() => expect(docs.get("a")?.nodes[0]).toMatchObject({ x: 40, y: 10 }));
+    expect(docs.get("a")?.nodes[0]).toMatchObject({ width: 220, height: 80 });
+
+    fireEvent.doubleClick(nodeElement);
+    const area = await waitFor(() => {
+      const element = container.querySelector<HTMLTextAreaElement>('[data-node-slot="p1"] textarea');
+      if (element === null) throw new Error("no pill textarea");
+      return element;
+    });
+    fireEvent.change(area, { target: { value: "# 新标题" } });
+    fireEvent.keyDown(area, { key: "Escape" });
+    await waitFor(() => expect(container.querySelector('[data-node-slot="p1"] textarea')).toBeNull());
+    await waitFor(() => expect(docs.get("a")?.nodes[0]?.text).toBe("# 新标题"));
+    expect(docs.get("a")?.nodes[0]).toMatchObject({ width: 220, height: 80 });
+
+    fireEvent.click(slotOf(container, "p1").querySelector<HTMLElement>(".bear-node")!);
+    const toolAgain = await waitFor(() => {
+      const element = container.querySelector<HTMLElement>(".bear-canvas-node-tool");
+      if (element === null) throw new Error("no tool");
+      return element;
+    });
+    fireEvent.click(within(toolAgain).getByRole("button", { name: canvasStrings.shapeBox }));
+    await waitFor(() => expect(docs.get("a")?.nodes[0]?.xuegen.shape).toBe("box"));
+    expect(docs.get("a")?.nodes[0]).toMatchObject({ width: 220, height: 80 });
+    expect(slotOf(container, "p1").style.width).toBe("220px");
+    fireEvent.click(within(toolAgain).getByRole("button", { name: canvasStrings.shapePill }));
+    await waitFor(() => expect(docs.get("a")?.nodes[0]?.xuegen.shape).toBe("pill"));
+    expect(docs.get("a")?.nodes[0]).toMatchObject({ width: 220, height: 80 });
+    expect(slotOf(container, "p1").style.width).toBe("fit-content");
+    expect(container.querySelector('[data-node-slot="p1"] .bear-note-md')?.textContent).toBe("新标题");
+  });
+
+  it("方框笔记拖动仍会写入量到的宽高，打开带胶囊的画布不写文件", async () => {
+    docs.set("a", makeDoc("", [
+      node("b1", { x: 0, y: 0, width: 200, height: 80, text: "方框", xuegen: { kind: "note", shape: "box" } }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(container.querySelector('[data-node-slot="b1"] .bear-note-md')).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const body = container.querySelector<HTMLElement>('[data-node-slot="b1"] .bear-note-md')!;
+    fireEvent.pointerDown(body, { button: 0, pointerId: 803, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(body, { pointerId: 803, clientX: 50, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 803, clientX: 50, clientY: 20 });
+    await waitFor(() => expect(docs.get("a")?.nodes[0]).toMatchObject({ x: 40, y: 10 }));
+    expect(docs.get("a")?.nodes[0]).toMatchObject({ width: 340, height: 80 });
+    container.remove();
+    patchCalls.length = 0;
+    docs.set("b", makeDoc("", [pill("p1", { x: 0, y: 0, width: 220, height: 70 })]));
+    renderPage("b");
+    await waitFor(() => expect(document.querySelector('[data-node-slot="p1"] .bear-note-md')).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    expect(docs.get("b")?.nodes[0]).toMatchObject({ width: 220, height: 70 });
+  });
+
+  it("远看放大到胶囊时用量到的宽度居中", async () => {
+    offsetWidthSpy.mockImplementation(function (this: HTMLElement) {
+      return this.dataset?.shape === "pill" ? 200 : 340;
+    });
+    docs.set("a", makeDoc("", [pill("p1", { x: 120, y: 200, width: 220, height: 80 })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(slotOf(container, "p1").style.visibility).not.toBe("hidden"));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    for (let index = 0; index < 6; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: canvasStrings.zoomOut }));
+    }
+    await waitFor(() => expect(canvas.hasAttribute("data-far")).toBe(true));
+    expect(slotOf(container, "p1").querySelector<HTMLElement>(".bear-node")?.getAttribute("title")).toBe(
+      canvasStrings.zoomCardTitle,
+    );
+    fireEvent.click(slotOf(container, "p1").querySelector<HTMLElement>(".bear-node")!);
+    fireEvent.keyDown(canvas, { key: "Enter" });
+    await waitFor(() => expect(savedView("a")).toEqual({ x: 400 - (120 + 100), y: 64 - 200, scale: 1 }));
   });
 });
 

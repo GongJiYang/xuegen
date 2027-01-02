@@ -234,8 +234,28 @@ describe("parseNote — singleLine", () => {
     expect(collect(result.tree, "strong")).toHaveLength(1);
     expect(mathCount(result.tree)).toBe(1);
     const text = treeText(result.tree);
-    expect(text).toContain("# 一");
+    expect(text).toContain("一");
     expect(text).toContain("- 二");
+  });
+
+  it("drops one to six leading heading marks at the start only", () => {
+    for (const source of ["# 标题", "###### 标题", "  ## 标题"]) {
+      const result = parseNote(source, true);
+      expect(treeText(result.tree)).toBe("标题");
+      expect(result.plain).toBe("标题");
+    }
+    for (const source of ["#", "# "]) {
+      const result = parseNote(source, true);
+      expect(treeText(result.tree).trim()).toBe("");
+      expect(result.plain).toBe("");
+    }
+    for (const source of ["#标签", "####### 七", "甲 # 乙"]) {
+      const result = parseNote(source, true);
+      expect(treeText(result.tree)).toBe(source);
+      expect(result.plain).toBe(source);
+    }
+    expect(collect(parseNote("# 标题", false).tree, "h1")).toHaveLength(1);
+    expect(parseNote("# 标题", false).plain).toBe("标题");
   });
 
   it("keeps ordered list, quote and triple backticks as text", () => {

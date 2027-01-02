@@ -184,6 +184,53 @@ describe("canvas page visual rules", () => {
     expect(decl(text, "text-align")).toBe("left");
     expect(decl(text, "white-space")).toBe("nowrap");
   });
+
+  it("styles page pill notes as a centered one-line 42px capsule whose width follows the text", () => {
+    const pill = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"]';
+    expect(decl(pill, "padding")).toBe("9px 20px");
+    expect(decl(pill, "height")).toBe("42px");
+    expect(decl(pill, "font-weight")).toBe("600");
+    expect(decl(pill, "align-items")).toBe("center");
+    expect(decl(pill, "width")).toBe("fit-content");
+    expect(decl(pill, "max-width")).toContain("480px");
+    const body = `${pill} .bear-note-md`;
+    expect(decl(body, "text-overflow")).toBe("ellipsis");
+    expect(decl(body, "white-space")).toBe("nowrap");
+    expect(decl(body, "font-weight")).toBe("600");
+    expect(decl(body, "text-align")).toBe("left");
+    const text = `${pill} .bear-node-text`;
+    expect(decl(text, "field-sizing")).toBe("content");
+    expect(decl(text, "min-width")).toBe("60px");
+    expect(decl(text, "max-width")).toBe("100%");
+    expect(decl(text, "overflow-x")).toBe("auto");
+    expect(decl(body, "line-height")).toBe("var(--lh-2r)");
+    expect(decl(text, "height")).toBe("22px");
+  });
+
+  it("puts the page pill x button outside the top-right corner and reveals it on hover, focus or selection", () => {
+    const pill = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"]';
+    const x = `${pill} .bear-node-x`;
+    expect(decl(x, "position")).toBe("absolute");
+    expect(decl(x, "right")).toBe("-6px");
+    expect(decl(x, "top")).toBe("-10px");
+    expect(decl(x, "width")).toBe("24px");
+    expect(decl(x, "height")).toBe("24px");
+    expect(decl(x, "border-radius")).toBe("50%");
+    expect(decl(x, "background")).toBe("var(--card)");
+    expect(decl(x, "border")).toBe("1px solid var(--rule)");
+    expect(decl(x, "opacity")).toBe("0");
+    expect(decl(`${pill}:hover .bear-node-x`, "opacity")).toBe("1");
+    expect(decl(`${pill}:focus-within .bear-node-x`, "opacity")).toBe("1");
+    expect(decl(`${pill}[data-selected] .bear-node-x`, "opacity")).toBe("1");
+  });
+
+  it("keeps the old lesson-canvas pill rules unchanged", () => {
+    const pill = '[data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"]';
+    expect(decl(`${pill} .bear-node-head`, "padding")).toBe("8px 14px 0");
+    expect(decl(`${pill} .bear-node-text`, "width")).toBe("calc(100% - 40px)");
+    expect(decl(`${pill} .bear-node-text`, "margin")).toBe("0 20px 10px");
+    expect(decl(`${pill} .bear-note-md`, "margin")).toBe("0 20px 10px");
+  });
 });
 
 describe("canvas page far zoom rules", () => {
@@ -269,6 +316,21 @@ describe("canvas page far zoom rules", () => {
     const tiny = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far][data-far-tiny]';
     expect(decl(`${tiny} .bear-lesson-far-summary`, "display")).toBe("none");
     expect(decl(`${tiny} .bear-mat-far-meta`, "display")).toBe("none");
+  });
+
+  it("lets page pill notes grow wider and taller in far view using far-k within 480 by 112", () => {
+    const pill = `${prefix} .bear-node[data-kind="note"][data-shape="pill"]`;
+    expect(decl(pill, "width")).toBe("max-content");
+    expect(decl(pill, "max-width")).toBe("480px");
+    expect(decl(pill, "height")).toBe("calc(18px * var(--far-k))");
+    expect(decl(pill, "max-height")).toBe("112px");
+    expect(decl(pill, "font-size")).toBe("calc(var(--fs-1b) * var(--far-k))");
+    expect(decl(pill, "line-height")).toBe("calc(var(--lh-1b) * var(--far-k))");
+    expect(decl(pill, "white-space")).toBe("nowrap");
+    const farText = `${pill} .bear-note-far`;
+    expect(decl(farText, "position")).toBe("static");
+    expect(decl(farText, "text-overflow")).toBe("ellipsis");
+    expect(decl(farText, "white-space")).toBe("nowrap");
   });
 
   it("draws continuous 1px screen borders, 2px selection and a solid card background in far", () => {

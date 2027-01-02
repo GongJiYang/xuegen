@@ -6658,6 +6658,93 @@
   margin: 0;
   white-space: nowrap;
 }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"] {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(480px, 100%);
+  height: 42px;
+  padding: 9px 20px;
+  line-height: var(--lh-2r);
+  font-weight: 600;
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-head {
+  width: 0;
+  height: 0;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+  justify-content: flex-end;
+  overflow: visible;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-x {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--soft);
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: 400;
+  opacity: 0;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"]:hover .bear-node-x {
+  opacity: 1;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"]:focus-within .bear-node-x {
+  opacity: 1;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"][data-selected] .bear-node-x {
+  opacity: 1;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"] .bear-note-md {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  line-height: var(--lh-2r);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-text {
+  flex: 1 1 auto;
+  display: block;
+  field-sizing: content;
+  width: auto;
+  min-width: 60px;
+  max-width: 100%;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: var(--lh-2r);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  resize: none;
+  outline: none;
+}
 [data-skin="bear"] .bear-node[data-kind="note"][data-shape="sticky"] {
   border-radius: 3px;
   transform: rotate(-1.2deg);
@@ -7432,6 +7519,40 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="note"][data-shape="pill"] {
+  width: max-content;
+  max-width: 480px;
+  height: calc(18px * var(--far-k));
+  max-height: 112px;
+  padding: 0 calc(7px * var(--far-k));
+  font-size: calc(var(--fs-1b) * var(--far-k));
+  line-height: calc(var(--lh-1b) * var(--far-k));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-head,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-quote,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-text,
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="note"][data-shape="pill"] .bear-note-md {
+  display: none;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="note"][data-shape="pill"] .bear-note-far {
+  position: static;
+  flex: 1 1 auto;
+  min-width: 0;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  overflow: hidden;
+  font-size: calc(var(--fs-1b) * var(--far-k));
+  line-height: calc(var(--lh-1b) * var(--far-k));
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-lesson-far-title::before { content: attr(data-title); }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-lesson-far-title {
