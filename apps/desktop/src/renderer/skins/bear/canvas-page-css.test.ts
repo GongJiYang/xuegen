@@ -113,6 +113,10 @@ describe("canvas page visual rules", () => {
     expect(decl(`${prefix} .bear-fold-foot`, "margin")).toBe("0 40px 16px");
   });
 
+  it("笔记的输入框跟着内容长高，重新打开也显示全部行", () => {
+    expect(decl('[data-skin="bear"] .bear-node-text', "field-sizing")).toBe("content");
+  });
+
   it("lets pill notes fill their slot and keeps their near text left aligned on one line", () => {
     const pill = '[data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"]';
     expect(ruleBody(pill)).not.toContain("width:");

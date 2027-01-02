@@ -6657,6 +6657,7 @@
 }
 [data-skin="bear"] .bear-node-text {
   display: block;
+  field-sizing: content;
   width: calc(100% - 32px);
   margin: 0 16px 14px;
   border: 0;
