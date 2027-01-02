@@ -75,6 +75,7 @@ export const NodeSlot = memo(function NodeSlot({
   left,
   top,
   width,
+  maxWidth,
   hidden,
   flash,
   selected,
@@ -89,7 +90,8 @@ export const NodeSlot = memo(function NodeSlot({
   id: string;
   left: number;
   top: number;
-  width: number;
+  width: number | "fit-content";
+  maxWidth?: number | undefined;
   hidden: boolean;
   flash?: boolean | undefined;
   selected: boolean;
@@ -121,6 +123,7 @@ export const NodeSlot = memo(function NodeSlot({
         left,
         top,
         width,
+        ...(maxWidth === undefined ? {} : { maxWidth }),
         visibility: hidden ? "hidden" : undefined,
         ...(zIndex === undefined ? {} : { zIndex }),
       }}

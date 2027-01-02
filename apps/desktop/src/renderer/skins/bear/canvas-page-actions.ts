@@ -12,12 +12,21 @@ import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { undoToastStep } from "./canvas-page-undo.js";
 
 function sizeExtra(
+  doc: CanvasDoc,
   action: CanvasAction,
   sizes: ReadonlyMap<string, CanvasSize>,
 ): { size?: { w: number; h: number } } {
   if (action.type !== "edit-note" && action.type !== "shape" && action.type !== "color" && action.type !== "move") {
     return {};
   }
+  const node = doc.nodes.find((entry) => entry.id === action.id);
+  const isPill = node !== undefined && node.xuegen.kind === "note" && node.xuegen.shape === "pill";
+  const becomesPill =
+    node !== undefined &&
+    node.xuegen.kind === "note" &&
+    action.type === "shape" &&
+    action.shape === "pill";
+  if (isPill || becomesPill) return {};
   const size = sizes.get(action.id);
   return size === undefined ? {} : { size: { w: size.w, h: size.h } };
 }
@@ -92,14 +101,14 @@ export function useCanvasPageActions({
   }, [undoStep]);
 
   const dispatch = useCallback((action: CanvasAction): void => {
-    const patch = actionToPatch(docRef.current, action, sizeExtra(action, sizesRef.current));
+    const patch = actionToPatch(docRef.current, action, sizeExtra(docRef.current, action, sizesRef.current));
     if (patch === null) return;
     applyStepRef.current(patch, stepKindOf(action));
   }, []);
 
   const moveNode = useCallback((id: string, to: CanvasPoint): void => {
     const action: CanvasAction = { type: "move", id, to };
-    const patch = actionToPatch(docRef.current, action, sizeExtra(action, sizesRef.current));
+    const patch = actionToPatch(docRef.current, action, sizeExtra(docRef.current, action, sizesRef.current));
     if (patch === null) return;
     const node = docRef.current.nodes.find((entry) => entry.id === id);
     const marked =

@@ -49,8 +49,9 @@ export function PageNoteNode({
     };
   }, [note.text, note.shape]);
   const content = useMemo(() => hastToReact(parsed.tree), [parsed.tree]);
-  const empty = note.text.trim() === "";
+  const empty = note.text.trim() === "" || (note.shape === "pill" && parsed.plain.trim() === "");
   const emptyText = viewOnly ? lessonCanvasStrings.emptyNote : canvasStrings.noteEmptyHint;
+  const title = far ? canvasStrings.zoomCardTitle : note.shape === "pill" ? note.text : undefined;
 
   useEffect(() => {
     if (!editing) return;
@@ -105,7 +106,8 @@ export function PageNoteNode({
       color={color}
       shape={note.shape}
       selected={selected}
-      title={far ? canvasStrings.zoomCardTitle : undefined}
+      title={title}
+      dragAll={note.shape === "pill"}
       head={
         note.shape === "pill" ? (
           removeButton
@@ -139,7 +141,12 @@ export function PageNoteNode({
           onChange={(event) => onText(event.target.value)}
         />
       ) : (
-        <div className="bear-note-md" data-drag="" tabIndex={0}>
+        <div
+          className="bear-note-md"
+          data-drag=""
+          tabIndex={0}
+          title={note.shape === "pill" && !far ? note.text : undefined}
+        >
           {empty ? <span className="bear-note-empty">{emptyText}</span> : content}
         </div>
       )}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画布的组标题（胶囊）</title>
+<style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-6:#e6e6e4;--rule:#d9d9d6;--soft:#5c5c58;--ink:#1f2124;--card:#fff;--pane-2:#f3f3f1;--accent-9:#1aa3ff;--accent-11:#0a5c93;--sh:0 16px 40px -12px rgb(0 0 0/.35);--g8:#bcbcb8}
+:root[data-dark]{color-scheme:dark;--gray-1:#161615;--gray-3:#232322;--gray-6:#2e2e2c;--rule:#3e3e3b;--soft:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--pane-2:#282a2c;--accent-11:#6cc3ff;--sh:0 16px 40px -12px rgb(0 0 0/.7);--g8:#62625f}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1240px;padding:24px 20px 64px;background:var(--gray-1);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:40px 0 8px}p{margin:0 0 12px;max-width:60em}li{margin-bottom:4px;max-width:60em}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}
+.soft{color:var(--soft)}.rec{color:var(--accent-11);font-weight:600}code{font:13px/20px ui-monospace,Menlo,monospace;background:var(--gray-3);border-radius:4px;padding:1px 4px}
+.b{height:28px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);font-size:13px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}.try input{width:360px;max-width:100%;height:32px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;padding:0 10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cv{min-width:0;overflow:hidden;border:1px solid var(--rule);border-radius:12px;padding:16px;background:var(--card) radial-gradient(var(--rule) 1px,transparent 1px) 0 0/20px 20px}.cv h3{font-size:14px;line-height:22px;margin:0 0 12px}.cv small{display:block;font-size:12px;line-height:16px;color:var(--soft);margin:0 0 6px}.cv .s{margin-bottom:18px}
+.p{position:relative;display:block;border-radius:999px;background:color-mix(in srgb,var(--nc,var(--g8)) 13%,var(--card));border:1px solid color-mix(in srgb,var(--nc,var(--g8)) 45%,var(--rule));box-shadow:var(--sh);font-weight:600;white-space:nowrap}
+.p .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p .x{display:grid;place-items:center;font-size:16px;line-height:24px;color:var(--soft);font-weight:400}
+.old .p{width:480px;max-width:100%;height:70px;padding:36px 20px 0}.old .p .x{position:absolute;right:14px;top:8px;width:17px;height:28px}
+.new .p{width:fit-content;max-width:min(480px,100%);padding:9px 20px}.new .p .x{position:absolute;right:-6px;top:-10px;width:24px;height:24px;border-radius:50%;background:var(--card);border:1px solid var(--rule);opacity:0}
+.new .p:hover .x,.new .p:focus-within .x,.new .p.on .x{opacity:1}.p.on{outline:2px solid var(--accent-9);outline-offset:3px}
+.p i.h{position:absolute;width:9px;height:9px;border-radius:50%;border:2px solid var(--accent-9);background:var(--card);transform:translate(-50%,-50%)}
+.p input{border:0;padding:0;margin:0;background:none;color:inherit;font:inherit;outline:none;field-sizing:content;min-width:60px;max-width:100%;display:block}.old .p input{width:100%;field-sizing:fixed}
+.p.ed{outline:2px solid var(--ink);outline-offset:3px}
+.cc{width:480px;max-width:100%;height:86px;border:1px solid var(--rule);border-radius:8px;background:var(--card);box-shadow:var(--sh);padding:12px 16px;position:absolute;left:0}.cc b{display:block}.col{position:relative;height:420px}.col .p{position:absolute;left:0;top:0}
+.far{position:relative;height:190px}.far div{position:absolute;border:1px solid var(--rule);background:var(--pane-2);border-radius:3px;font-size:13px;line-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 4px}.far .q{border-radius:999px;font-weight:600;padding:0 7px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.two,.three{grid-template-columns:1fr}}
+</style></head><body>
+<button class="b" id="dk" aria-pressed="false" style="float:right">深色</button>
+<h1>画布的组标题（胶囊）</h1>
+<p>胶囊是笔记的一种形状，用来给一组卡片写标题，学根排课程画布时也会自动放。现在字偏下、开头的 <code>#</code> 露在外面、固定 480 宽。改成字居中、只占一行高、宽度跟着字走。</p>
+<p class="soft">#714，用户 2027-01-02 批准，缩小看时用甲。</p>
+<div class="try"><label for="in">换成你自己的标题：</label><input id="in" value="# 组标题 粗"><span class="soft">下面所有样子跟着变</span></div>
+
+<h2>一、前后对比</h2>
+<div class="two"><div class="cv old" id="o"><h3>现在</h3></div><div class="cv new" id="n"><h3>改后</h3></div></div>
+<ul style="margin-top:16px">
+<li><b>字上下居中</b>，高度从 70 变成 42。现在的字比正中低约 13，因为 × 单独占了一行。</li>
+<li><b>× 平时不显示</b>。鼠标移上去、选中了、或用键盘走到时，出现在右上角外面，不占地方，也不挡字。</li>
+<li><b>开头的 # 不显示</b>，一到六个都算，后面要有空格；<code>#标签</code> 照旧。文件里一直留着，双击改字时看得到。</li>
+<li><b>宽度跟着字走</b>，最宽 480，再长就省略，停上去能看到全文。改字时也跟着变宽。</li></ul>
+
+<h2>二、放在课程画布里</h2>
+<div class="two"><div class="cv old"><h3>现在</h3><div class="col"><div class="p" style="--nc:#05a2c2"><div class="t v"></div><span class="x">×</span></div><div class="cc" style="top:128px"><b>集合</b><span class="soft">一些确定的、不同的对象放在一起。</span></div><div class="cc" style="top:262px"><b>子集</b><span class="soft">A 的每个元素都在 B 里。</span></div></div></div>
+<div class="cv new"><h3>改后</h3><div class="col"><div class="p" style="--nc:#05a2c2"><div class="t v"></div><button class="x" aria-label="删除">×</button></div><div class="cc" style="top:128px"><b>集合</b><span class="soft">一些确定的、不同的对象放在一起。</span></div><div class="cc" style="top:262px"><b>子集</b><span class="soft">A 的每个元素都在 B 里。</span></div></div></div></div>
+<p style="margin-top:12px">左边和上边都不动，已有画布里的卡一张都不挪。标题变矮了，所以它和下面第一张卡之间多空出 28。</p>
+
+<h2>三、缩小看的时候</h2>
+<p>现在定成 480，就是为了缩小以后标题还看得全。宽度跟着字走，缩小后只剩一两个字的地方，所以这里要单独定。下面是缩到 22% 的样子，大小和真的一样。</p>
+<div class="three"><div class="cv"><h3>现在</h3><div class="far" data-f="now"></div></div><div class="cv"><h3>甲：缩小时放宽，把字露全 <span class="rec">用户已定</span></h3><div class="far" data-f="a"></div></div><div class="cv"><h3>乙：缩小时也按原来的宽度</h3><div class="far" data-f="b"></div></div></div>
+<ul style="margin-top:16px"><li><b>甲</b>：按字的长短放宽，最多到现在这么宽（480），不会比现在更挤。代价是放大缩小越过 40% 那一下，胶囊的宽度会变一次。</li>
+<li><b>乙</b>：宽度一直不变，但短标题缩小后几乎看不到字，组标题就没用了。</li></ul>
+
+<h2>四、不变的和要对的</h2>
+<ul><li>四边连线的圆点、连着的线、单张工具条、多选的小标签，都跟着新的宽高走。</li>
+<li>打开旧画布不改文件；文件里原来写的宽高留着，Obsidian 里的样子不变。</li>
+<li>学根自动排卡片时，照旧给组标题留 480 宽的位置，新卡不会挤上来。</li>
+<li>粗体、公式、代码照排；换行显示成空格；上色、改形状、拖动、撤回照旧。</li>
+<li>只改胶囊，方框和便签不动，旧的上课画布不动。</li></ul>
+<h2>五、怎么算做好</h2>
+<ul><li>短、长、带公式、没写字的胶囊，深浅色、平时、移上去、选中、改字、缩小，逐个和这份稿子对。</li>
+<li>已有的课程画布，改前改后每张卡的位置一个不差，打开后文件不变。</li>
+<li>只用键盘也能删掉胶囊；400 张卡的缩放不比现在卡。</li></ul>
+
+<script>
+const $=s=>document.querySelector(s),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'$1').replace(/`(.+?)`/g,'<code>$1</code>'),strip=s=>s.replace(/^#{1,6}\s+/,'');
+const long='关系与函数的基本概念，以及它们在数据库和程序设计语言里分别是怎么用的，一共要学四节';
+const S=[['平时',0,''],['鼠标移上去 / 选中',0,'on'],['双击改字',0,'ed'],['很长的标题',long,''],['上了色',0,'c'],['没写字','','']];
+const dots=[[50,0],[100,50],[50,100],[0,50]].map(p=>`<i class="h" style="left:${p[0]}%;top:${p[1]}%"></i>`).join('');
+function draw(){const v=$('#in').value;for(const [id,isNew] of [['#o',0],['#n',1]]){const h=$(id).querySelector('h3').outerHTML;$(id).innerHTML=h+S.map(([n,t,k])=>{const raw=t===0?v:t,show=raw.trim()===''?'<span class="soft">双击写字</span>':inl(isNew?strip(raw):raw);return `<div class="s"><small>${n}</small><div class="p ${k}" ${k==='c'?'style="--nc:#05a2c2"':''}>${k==='ed'?`<input aria-label="标题原文" value="${esc(raw).replace(/"/g,'&quot;')}">`:`<div class="t" title="${esc(raw).replace(/"/g,'&quot;')}">${show}</div>`}${k==='on'?dots:''}${isNew?'<button class="x" aria-label="删除">×</button>':'<span class="x">×</span>'}</div></div>`}).join('')}
+document.querySelectorAll('.v').forEach(e=>e.innerHTML=inl(e.closest('.new')?strip(v):v));
+const k=.22,probe=document.createElement('span');probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:600 14px -apple-system,"PingFang SC",sans-serif';document.body.append(probe);
+for(const f of document.querySelectorAll('.far')){const m=f.dataset.f;f.innerHTML=[v,'# 关系与函数'].map((t,g)=>{const s=m==='now'?t:strip(t);probe.textContent=s;const w14=Math.min(480,probe.offsetWidth+42);probe.style.fontSize='13px';const w13=probe.offsetWidth+18;probe.style.fontSize='14px';const w=m==='now'?480*k:m==='a'?Math.max(w14*k,Math.min(480*k,w13)):w14*k,x=g*140,hh=m==='now'?18:18;return `<div class="q" style="left:${x}px;top:0;width:${w}px;height:${hh}px;line-height:16px;${w<30?'padding:0 3px;':''}">${esc(s)||'双击写字'}</div>`+['集合','子集','幂集'].map((c,i)=>`<div style="left:${x}px;top:${30+i*48}px;width:${480*k}px;height:36px;line-height:34px">${g?['关系','函数','映射'][i]:c}</div>`).join('')}).join('')}probe.remove()}
+$('#in').oninput=draw;$('#dk').onclick=()=>{const on=document.documentElement.toggleAttribute('data-dark');$('#dk').setAttribute('aria-pressed',on);$('#dk').textContent=on?'浅色':'深色'};if(matchMedia('(prefers-color-scheme: dark)').matches)$('#dk').click();draw();
+</script>
+</body></html>
