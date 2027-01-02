@@ -29,7 +29,14 @@ export function useCanvasPageCardClicks({
   onNewNote: (id: string) => void;
   viewOnly?: boolean | undefined;
 }): { focusCard: (id: string) => void } {
-  const { focusCard, onCardDoubleClick } = useCanvasPageFocusCard({ doc, sizes, live, viewportRef, far });
+  const { focusCard, onCardDoubleClick } = useCanvasPageFocusCard({
+    doc,
+    sizes,
+    live,
+    viewportRef,
+    far,
+    viewOnly,
+  });
   useCanvasDoubleClick({
     viewportRef,
     getView: live.get,

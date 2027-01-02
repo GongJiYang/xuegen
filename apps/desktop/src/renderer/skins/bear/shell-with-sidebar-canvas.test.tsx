@@ -368,6 +368,13 @@ function props(overrides: Partial<ShellProps> = {}): ShellProps {
   };
 }
 
+
+async function waitNoteText(text: string): Promise<void> {
+  await waitFor(() => {
+    const notes = [...document.querySelectorAll(".bear-canvas .bear-note-md")];
+    expect(notes.some((note) => (note.textContent ?? "").trim() === text)).toBe(true);
+  });
+}
 describe("ShellWithSidebar 画布页", () => {
   it("点 ＋ 新建画布笔记，请求带 type: note，打开后光标进标题框", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
@@ -423,7 +430,7 @@ describe("ShellWithSidebar 画布页", () => {
     window.localStorage.setItem("xuegen.nav.page", "canvas");
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
-    await screen.findByDisplayValue("甲");
+    await waitNoteText("甲");
     const row = container.querySelector('.bear-side-row[data-key="canvas:b"]')!;
     await switchRowType(row, "book");
     const toast = await screen.findByRole("status");
@@ -432,7 +439,7 @@ describe("ShellWithSidebar 画布页", () => {
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a");
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
     expect(container.querySelector(".bear-canvas-title-btn")?.textContent).toContain("甲");
-    expect(screen.getByDisplayValue("甲")).toBeTruthy();
+    expect(document.querySelector(".bear-canvas .bear-note-md")?.textContent).toContain("甲");
   });
 
   it("换用法失败提示这一次的原因，没有撤销，再失败写新的原因", async () => {
@@ -518,7 +525,7 @@ describe("ShellWithSidebar 画布页", () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(await screen.findByTitle(titleWithType("甲")));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
-    await screen.findByDisplayValue("甲");
+    await waitNoteText("甲");
     const row = screen
       .getAllByTitle(titleWithType("甲"))
       .map((element) => element.closest(".bear-side-row"))
@@ -528,7 +535,7 @@ describe("ShellWithSidebar 画布页", () => {
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain(canvasStrings.trashedCanvas);
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("b");
-    await screen.findByDisplayValue("乙");
+    await waitNoteText("乙");
     await userEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
     await waitFor(() => expect(listItems.some((item) => item.id === "a")).toBe(true));
   });
@@ -579,7 +586,7 @@ describe("ShellWithSidebar 画布页", () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(await screen.findByTitle(titleWithType("甲")));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
-    await screen.findByDisplayValue("甲");
+    await waitNoteText("甲");
     const row = screen
       .getAllByTitle(titleWithType("甲"))
       .map((element) => element.closest(".bear-side-row"))
@@ -593,7 +600,7 @@ describe("ShellWithSidebar 画布页", () => {
       .map((call: Record<string, unknown>[]) => call[0] as Record<string, unknown>)
       .find((request) => request.kind === "canvas.restore");
     expect(restoreCall).toEqual({ kind: "canvas.restore", id: "a-2" });
-    await screen.findByDisplayValue("甲");
+    await waitNoteText("甲");
   });
 
   it("文件被外面删掉只显示这张画布不在了，不出撤销", async () => {
@@ -611,7 +618,7 @@ describe("ShellWithSidebar 画布页", () => {
       </VaultReloadProvider>,
     );
     await userEvent.click(await screen.findByTitle(titleWithType("甲")));
-    await screen.findByDisplayValue("甲");
+    await waitNoteText("甲");
     listItems = [];
     readErrors.set("a", "找不到画布。");
     await userEvent.click(container.querySelector<HTMLButtonElement>(".reload-all")!);
@@ -630,7 +637,7 @@ describe("ShellWithSidebar 画布页", () => {
     await userEvent.click(screen.getByRole("button", { name: canvasStrings.trashRestore }));
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a-2");
-    await screen.findByDisplayValue("甲");
+    await waitNoteText("甲");
   });
 
   it("收起来的卡点「制卡」把提示词发给这门课的会话并切到会话页", async () => {

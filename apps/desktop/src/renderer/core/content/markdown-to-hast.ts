@@ -32,6 +32,7 @@ import remarkRehype from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Schema } from "hast-util-sanitize";
+import type { PluggableList, Processor } from "unified";
 import type { Root as HastRoot } from "hast";
 import type { Root as MdastRoot } from "mdast";
 import type { VFile } from "vfile";
@@ -169,24 +170,34 @@ function remarkFixDoubledSlashes() {
   return (tree: MdastRoot): void => fixMathNodes(tree);
 }
 
+type MarkdownProcessorOptions = {
+  extraRemarkPlugins?: PluggableList;
+  singleLineDisplayMath?: boolean;
+};
+
+export function createMarkdownProcessor(options: MarkdownProcessorOptions = {}): Processor<MdastRoot, MdastRoot, HastRoot> {
+  const chain = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkCjkFriendly)
+    .use(remarkMath)
+    .use(remarkFixDoubledSlashes);
+  if (options.singleLineDisplayMath !== false) chain.use(remarkSingleLineDisplayMath);
+  chain.use(remarkWikilink);
+  if (options.extraRemarkPlugins !== undefined) chain.use(options.extraRemarkPlugins);
+  return chain
+    .use(remarkRehype, { allowDangerousHtml: false })
+    .use(rehypeSanitize, SANITIZE_SCHEMA)
+    .use(rehypeKatex);
+}
+
 /**
  * The shared processor.
  *
  * One instance is reused for every render: the plugin chain is stateless, so
  * building it once avoids re-instantiating unified per message block.
  */
-const processor = unified()
-  .use(remarkParse)
-  .use(remarkGfm)
-  .use(remarkCjkFriendly)
-  .use(remarkMath)
-  .use(remarkFixDoubledSlashes)
-  .use(remarkSingleLineDisplayMath)
-  .use(remarkWikilink)
-  .use(remarkRehype, { allowDangerousHtml: false })
-  .use(rehypeSanitize, SANITIZE_SCHEMA)
-  .use(rehypeKatex)
-  .freeze();
+const processor = createMarkdownProcessor().freeze();
 
 /** Parse a Markdown fragment to a HAST tree. Never throws on partial input. */
 export function markdownToHast(markdown: string): HastRoot {

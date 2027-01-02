@@ -100,6 +100,7 @@ export const canvasStrings = {
   colorNames: { "1": "红", "2": "橙", "3": "黄", "4": "绿", "5": "青", "6": "紫" },
   noColor: "不上色",
   notePlaceholder: "写点什么…",
+  noteEmptyHint: "双击写字",
   linkAddLabel: "加字",
   linkEditLabel: "改字",
   linkLabelPlaceholder: "写在线上的字，↵ 好",

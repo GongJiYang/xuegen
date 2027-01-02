@@ -28,6 +28,7 @@ export type DragState =
       startY: number;
       from: CanvasView;
       moved: boolean;
+      captured: boolean;
       root: HTMLDivElement;
     }
   | {
@@ -39,6 +40,7 @@ export type DragState =
       id: string;
       slot: HTMLElement | null;
       moved: boolean;
+      captured: boolean;
       point: CanvasPoint | null;
       fast: FastDrag | null;
       root: HTMLDivElement;
@@ -110,7 +112,7 @@ export function useCanvasPointer({
       clearTimeout(movingTimerRef.current);
       movingTimerRef.current = null;
     }
-    releaseCapture(drag.root, drag.pointerId);
+    if (drag.captured) releaseCapture(drag.root, drag.pointerId);
     if (drag.kind === "pan") {
       delete drag.root.dataset.panning;
       return;
@@ -166,11 +168,11 @@ export function useCanvasPointer({
         id,
         slot,
         moved: false,
+        captured: false,
         point: null,
         fast,
         root: event.currentTarget,
       };
-      capturePointer(event);
       return;
     }
     dragRef.current = {
@@ -180,6 +182,7 @@ export function useCanvasPointer({
       startY: event.clientY,
       from: get(),
       moved: false,
+      captured: true,
       root: event.currentTarget,
     };
     event.currentTarget.dataset.panning = "";
@@ -193,6 +196,10 @@ export function useCanvasPointer({
     const dy = event.clientY - drag.startY;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) <= 3) return;
     drag.moved = true;
+    if (!drag.captured) {
+      capturePointer(event);
+      drag.captured = true;
+    }
     if (drag.kind === "pan") {
       set({ x: drag.from.x + dx, y: drag.from.y + dy, scale: drag.from.scale });
       return;
@@ -228,7 +235,7 @@ export function useCanvasPointer({
       cancelFrame(fastFrameRef.current);
       fastFrameRef.current = null;
     }
-    releasePointer(event);
+    if (drag.captured) releasePointer(event);
     delete event.currentTarget.dataset.panning;
     if (drag.kind === "pan") {
       if (!drag.moved) {

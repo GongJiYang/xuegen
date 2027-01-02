@@ -4,6 +4,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import { actionToPatch } from "../../core/canvas/doc-view.js";
+import { startNoteEdit } from "../../core/canvas/note-edit-store.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { removeNodePatch, type StepKind } from "../../core/canvas/undo-step.js";
@@ -50,7 +51,6 @@ export function useCanvasPageActions({
   undoStep,
   sizes,
   setSelected,
-  setFocusTextarea,
   showToast,
   clearToast,
   rename,
@@ -61,7 +61,6 @@ export function useCanvasPageActions({
   undoStep: CanvasDocStore["undoStep"];
   sizes: ReadonlyMap<string, CanvasSize>;
   setSelected: (id: string | null) => void;
-  setFocusTextarea: (id: string | null) => void;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
   rename: (id: string, title: string) => Promise<boolean>;
@@ -120,9 +119,9 @@ export function useCanvasPageActions({
   const onNewNote = useCallback(
     (id: string): void => {
       setSelected(id);
-      setFocusTextarea(id);
+      startNoteEdit(id);
     },
-    [setSelected, setFocusTextarea],
+    [setSelected],
   );
 
   const removeNode = useCallback(

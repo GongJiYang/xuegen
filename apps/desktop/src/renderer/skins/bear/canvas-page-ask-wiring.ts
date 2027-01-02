@@ -45,7 +45,6 @@ export function useCanvasPageAskWiring({
   store,
   showToast,
   clearToast,
-  setFocusTextarea,
   positions,
   dispatch,
   moveNode,
@@ -71,7 +70,6 @@ export function useCanvasPageAskWiring({
   store: CanvasDocStore;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
-  setFocusTextarea: (id: string | null) => void;
   positions: ReadonlyMap<string, CanvasPoint>;
   dispatch: (action: CanvasAction) => void;
   moveNode: (id: string, to: CanvasPoint) => void;
@@ -123,7 +121,6 @@ export function useCanvasPageAskWiring({
     showToast,
     clearToast,
     setSelected,
-    setFocusTextarea,
   });
   const { pointer, onSlotClick, onFocus, onEditNote, expandStackTop } = useCanvasPageInteraction({
     live,

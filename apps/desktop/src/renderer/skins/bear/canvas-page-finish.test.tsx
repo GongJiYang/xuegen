@@ -1662,7 +1662,7 @@ describe("学完收成一张卡：fold", () => {
   it("收起看不到讲解卡、看得到笔记；展开坐标不变；删掉这张讲解卡都回来", async () => {
     docs.set("a", foldDoc(false));
     const { container } = renderPage();
-    await screen.findByDisplayValue("我的笔记");
+    await screen.findAllByText("我的笔记");
     expect(container.querySelector('.bear-node[data-node="c1"]')).toBeNull();
     expect(container.querySelector('.bear-node[data-node="a1"]')).toBeNull();
     const foldNode = container.querySelector('.bear-node[data-kind="fold"]') as HTMLElement;
@@ -1699,7 +1699,7 @@ describe("学完收成一张卡：fold", () => {
     const slot = document.createElement("div");
     document.body.appendChild(slot);
     const { container } = renderPage({ studySlot: slot });
-    await screen.findByDisplayValue("我的笔记");
+    await screen.findAllByText("我的笔记");
     await userEvent.click(screen.getByRole("tab", { name: "术语" }));
     await waitFor(() => expect(slot.textContent).toContain("强归纳"));
     const lineBefore = lineGroup().textContent;
@@ -1722,7 +1722,7 @@ describe("学完收成一张卡：fold", () => {
     const slot = document.createElement("div");
     document.body.appendChild(slot);
     const { container } = renderPage({ studySlot: slot });
-    await screen.findByDisplayValue("我的笔记");
+    await screen.findAllByText("我的笔记");
     await userEvent.click(screen.getByRole("tab", { name: exerciseStrings.studyQuestions(0, 1) }));
     const check = slot.querySelector<HTMLButtonElement>(".bear-cstudy-check");
     expect(check).not.toBeNull();
@@ -1743,7 +1743,7 @@ describe("学完收成一张卡：fold", () => {
       if (request.type === "canvas-find") findRequests.push(request);
     });
     const { container } = renderPage();
-    await screen.findByDisplayValue("我的笔记");
+    await screen.findAllByText("我的笔记");
     fireEvent.click(container.querySelector('[data-node-slot="n1"]')!);
     await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull());
     const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool")!;
@@ -1774,7 +1774,7 @@ describe("学完收成一张卡：fold", () => {
     const settled = foldDoc(true, 60);
     docs.set("a", { ...settled, nodes: settled.nodes.map((node) => ({ ...node, height: 80 })) });
     const { container } = renderPage();
-    await screen.findByDisplayValue("我的笔记");
+    await screen.findAllByText("我的笔记");
     await waitFor(() => expect(container.querySelectorAll('.bear-node[data-kind="card"]')).toHaveLength(60));
     patchCalls.length = 0;
     const foldEl = () => container.querySelector('.bear-node[data-kind="fold"]') as HTMLElement;

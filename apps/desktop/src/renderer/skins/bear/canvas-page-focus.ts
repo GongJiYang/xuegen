@@ -2,11 +2,22 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
+import { startNoteEdit, stopNoteEdit } from "../../core/canvas/note-edit-store.js";
 import {
   focusCardAt100,
   type CanvasRect,
 } from "../../core/lesson-canvas/viewport.js";
 import { viewportSize } from "./canvas-view-parts.js";
+
+export function useCanvasPageEditingReset(canvasId: string, viewOnly: boolean): void {
+  useEffect(() => {
+    stopNoteEdit();
+    return () => stopNoteEdit();
+  }, [canvasId]);
+  useEffect(() => {
+    if (viewOnly) stopNoteEdit();
+  }, [viewOnly]);
+}
 
 export function focusRectAt100({
   rect,
@@ -29,12 +40,14 @@ export function useCanvasPageFocusCard({
   live,
   viewportRef,
   far,
+  viewOnly = false,
 }: {
   doc: CanvasDoc;
   sizes: ReadonlyMap<string, CanvasSize>;
   live: LiveView;
   viewportRef: RefObject<HTMLDivElement | null>;
   far: boolean;
+  viewOnly?: boolean | undefined;
 }): {
   focusCard: (id: string) => void;
   onCardDoubleClick: (id: string, target: Element) => boolean;
@@ -43,12 +56,14 @@ export function useCanvasPageFocusCard({
   const sizesRef = useRef(sizes);
   const liveRef = useRef(live);
   const farRef = useRef(far);
+  const viewOnlyRef = useRef(viewOnly);
   useEffect(() => {
     docRef.current = doc;
     sizesRef.current = sizes;
     liveRef.current = live;
     farRef.current = far;
-  }, [doc, sizes, live, far]);
+    viewOnlyRef.current = viewOnly;
+  }, [doc, sizes, live, far, viewOnly]);
 
   const focusCard = useCallback(
     (id: string): void => {
@@ -63,10 +78,13 @@ export function useCanvasPageFocusCard({
 
   const onCardDoubleClick = useCallback(
     (id: string, target: Element): boolean => {
-      if (target.closest("input, textarea, select, [contenteditable='true']") !== null) return false;
+      if (target.closest("input, textarea, select, a, [contenteditable='true']") !== null) return false;
       const node = docRef.current.nodes.find((entry) => entry.id === id);
       if (node === undefined) return false;
-      if (!farRef.current && node.xuegen.kind === "note") return false;
+      if (!farRef.current && !viewOnlyRef.current && node.xuegen.kind === "note") {
+        startNoteEdit(id);
+        return true;
+      }
       if (
         node.xuegen.kind === "concept" ||
         node.xuegen.kind === "card" ||
@@ -82,31 +100,4 @@ export function useCanvasPageFocusCard({
   );
 
   return { focusCard, onCardDoubleClick };
-}
-
-export function useCanvasPageFocusTextarea({
-  focusTextarea,
-  setFocusTextarea,
-  doc,
-  sizes,
-  viewportRef,
-}: {
-  focusTextarea: string | null;
-  setFocusTextarea: (id: string | null) => void;
-  doc: CanvasDoc;
-  sizes: ReadonlyMap<string, CanvasSize>;
-  viewportRef: RefObject<HTMLDivElement | null>;
-}): void {
-  useEffect(() => {
-    if (focusTextarea === null) return;
-    const slot = viewportRef.current?.querySelector(`[data-node-slot="${focusTextarea}"]`);
-    const area = slot?.querySelector("textarea");
-    if (!(area instanceof HTMLTextAreaElement)) return;
-    area.focus({ preventScroll: true });
-    if (document.activeElement === area) {
-      const end = area.value.length;
-      area.setSelectionRange(end, end);
-      setFocusTextarea(null);
-    }
-  }, [focusTextarea, doc, sizes, viewportRef, setFocusTextarea]);
 }

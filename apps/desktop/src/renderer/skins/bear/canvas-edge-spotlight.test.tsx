@@ -312,7 +312,7 @@ describe("CanvasEdgeSpotlight", () => {
     );
     setView("a");
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("a");
+    await screen.findAllByText("a");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     vi.useFakeTimers();
     const hit1 = container.querySelector<SVGPathElement>('.bear-canvas-edge-hit[data-link-id="e1"]')!;
@@ -348,7 +348,7 @@ describe("CanvasEdgeSpotlight", () => {
     );
     setView("a");
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("a");
+    await screen.findAllByText("a");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     const hit1 = container.querySelector<SVGPathElement>('.bear-canvas-edge-hit[data-link-id="e1"]')!;
     const hit2 = container.querySelector<SVGPathElement>('.bear-canvas-edge-hit[data-link-id="e2"]')!;
@@ -392,7 +392,7 @@ describe("CanvasEdgeSpotlight", () => {
     );
     setView("a");
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("a");
+    await screen.findAllByText("a");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     const hit = container.querySelector<SVGPathElement>('.bear-canvas-edge-hit[data-link-id="f1"]')!;
     expect(hit).not.toBeNull();
@@ -416,7 +416,7 @@ describe("CanvasEdgeSpotlight", () => {
     );
     setView("a");
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("a");
+    await screen.findAllByText("a");
     cardRenders.byId = {};
     vi.useFakeTimers();
     const hit = container.querySelector<SVGPathElement>('.bear-canvas-edge-hit[data-link-id="e1"]')!;
@@ -434,7 +434,7 @@ describe("CanvasEdgeSpotlight", () => {
     );
     setView("a");
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("a");
+    await screen.findAllByText("a");
     vi.useFakeTimers();
     const hit = container.querySelector<SVGPathElement>('.bear-canvas-edge-hit[data-link-id="e1"]')!;
     fireEvent.pointerOver(hit, { buttons: 0 });
