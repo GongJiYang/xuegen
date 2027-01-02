@@ -161,9 +161,17 @@ function splitFencedChunks(source: string): SourceChunk[] {
   return chunks;
 }
 
+function escapeLongOrderedMarkers(text: string): string {
+  return text.replace(
+    /(^|\n)( {0,3})(\d{4,})([.)])(?=[ \t])/gu,
+    (_match, lineStart: string, spaces: string, digits: string, marker: string) =>
+      `${lineStart}${spaces}${digits}\\${marker}`,
+  );
+}
+
 export function prepareNoteSource(text: string, singleLine: boolean): string {
-  if (singleLine) return processProse(text.replace(/\r\n|\r|\n/gu, " "), true);
+  if (singleLine) return processProse(escapeLongOrderedMarkers(text.replace(/\r\n|\r|\n/gu, " ")), true);
   return splitFencedChunks(text)
-    .map((chunk) => (chunk.code ? chunk.text : processProse(chunk.text, false)))
+    .map((chunk) => (chunk.code ? chunk.text : processProse(escapeLongOrderedMarkers(chunk.text), false)))
     .join("");
 }

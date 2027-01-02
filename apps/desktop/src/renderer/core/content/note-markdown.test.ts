@@ -141,6 +141,40 @@ describe("parseNote — line breaks and blocks", () => {
   });
 });
 
+describe("parseNote — long numbers and ordered lists", () => {
+  it("keeps four or more digits at the line start as text, not an ordered list", () => {
+    for (const source of ["2026. 是年份", "2026) 是年份", "  2026. 是年份"]) {
+      const result = parseNote(source, false);
+      expect(collect(result.tree, "ol")).toHaveLength(0);
+      expect(treeText(result.tree).trim()).toBe(source.trim());
+    }
+    const line = parseNote("第一行\n2026. 是年份\n下一行", false);
+    expect(collect(line.tree, "ol")).toHaveLength(0);
+    expect(treeText(line.tree)).toContain("2026. 是年份");
+  });
+
+  it("still parses 1., 12. and 100. as ordered lists", () => {
+    for (const [source, text] of [
+      ["1. 一", "一"],
+      ["12. 十二", "十二"],
+      ["100. 一百", "一百"],
+    ] as const) {
+      const result = parseNote(source, false);
+      expect(collect(result.tree, "ol")).toHaveLength(1);
+      expect(collect(result.tree, "li")).toHaveLength(1);
+      expect(treeText(result.tree).trim()).toBe(text);
+    }
+  });
+
+  it("does not touch long numbers inside fenced code", () => {
+    const result = parseNote("```\n2026. 是年份\n```", false);
+    const pre = collect(result.tree, "pre")[0];
+    expect(pre).toBeDefined();
+    expect(treeText(pre)).toBe("2026. 是年份\n");
+    expect(treeText(pre)).not.toContain("\\");
+  });
+});
+
 describe("parseNote — asterisks and underscores", () => {
   it("keeps multiplication asterisks literal", () => {
     for (const source of ["3*4*5 = 60", "2**3**4", "a * b"]) {

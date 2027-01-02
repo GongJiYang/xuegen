@@ -6191,6 +6191,79 @@ describe("CanvasPage 笔记排版和改字", () => {
     fireEvent.doubleClick(container.querySelector('[data-node-slot="n1"] .bear-note-md')!);
     expect(container.querySelector("textarea")).toBeNull();
   });
+
+  it("按在卡片上先不抓指针，挪动超过 3px 才抓；空白处按下照旧抓", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(noteBody(container, "n1")).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const capture = vi.fn();
+    const release = vi.fn();
+    Object.defineProperty(canvas, "setPointerCapture", { value: capture, configurable: true });
+    Object.defineProperty(canvas, "releasePointerCapture", { value: release, configurable: true });
+    const body = noteBody(container, "n1")!;
+
+    fireEvent.pointerDown(body, { button: 0, pointerId: 301, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(body, { pointerId: 301, clientX: 10, clientY: 10 });
+    expect(capture).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(body, { button: 0, pointerId: 302, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(body, { pointerId: 302, clientX: 10, clientY: 0 });
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith(302);
+    fireEvent.pointerUp(canvas, { pointerId: 302, clientX: 10, clientY: 0 });
+    await waitFor(() => expect(docs.get("a")?.nodes[0]).toMatchObject({ x: 10, y: 0 }));
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledWith(302);
+
+    capture.mockClear();
+    release.mockClear();
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 303, clientX: 200, clientY: 200 });
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith(303);
+    fireEvent.pointerUp(canvas, { pointerId: 303, clientX: 200, clientY: 200 });
+    expect(release).toHaveBeenCalledWith(303);
+  });
+
+  it("查看中途打断拖动时，没抓过的不释放，抓过的才释放", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(noteBody(container, "n1")).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const release = vi.fn();
+    Object.defineProperty(canvas, "releasePointerCapture", { value: release, configurable: true });
+    const body = noteBody(container, "n1")!;
+
+    fireEvent.pointerDown(body, { button: 0, pointerId: 304, clientX: 0, clientY: 0 });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.view }));
+    await waitFor(() => expect(canvas.hasAttribute("data-view-only")).toBe(true));
+    expect(release).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.view }));
+    await waitFor(() => expect(canvas.hasAttribute("data-view-only")).toBe(false));
+
+    fireEvent.pointerDown(body, { button: 0, pointerId: 305, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(body, { pointerId: 305, clientX: 10, clientY: 0 });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.view }));
+    await waitFor(() => expect(canvas.hasAttribute("data-view-only")).toBe(true));
+    expect(release).toHaveBeenCalledWith(305);
+  });
+
+  it("按下在卡片上、dblclick 落在画布根时也只进入改字，不多出卡片", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(noteBody(container, "n1")).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const body = noteBody(container, "n1")!;
+    fireEvent.pointerDown(body, { button: 0, pointerId: 401, clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(body, { pointerId: 401, clientX: 20, clientY: 20 });
+    fireEvent.doubleClick(canvas, { clientX: 20, clientY: 20 });
+    await waitFor(() => expect(noteArea(container, "n1")).not.toBeNull());
+    expect(docs.get("a")?.nodes).toHaveLength(1);
+  });
 });
 
 describe("发请求前先写完留着的画布改动", () => {
