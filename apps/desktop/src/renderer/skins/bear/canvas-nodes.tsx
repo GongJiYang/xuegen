@@ -273,9 +273,6 @@ export function NoteNode({
         value={note.text}
         readOnly={viewOnly}
         onChange={(event) => onText(event.target.value)}
-        onInput={(event) => {
-          event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
-        }}
       />
     </NodeFrame>
   );
