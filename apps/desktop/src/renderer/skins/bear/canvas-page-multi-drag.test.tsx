@@ -1,3 +1,4 @@
+import { VIEW_SETTLE_MS } from "../../core/lesson-canvas/use-live-view.js";
 import { StrictMode, type ComponentType, type JSX } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -427,6 +428,7 @@ describe("CanvasPage 一起拖", () => {
     await waitFor(() => expect(coordinates(docs.get("a"), "p1")).toEqual({ x: 900, y: 0 }));
     expect(coordinates(docs.get("a"), "n1")).toEqual({ x: 0, y: 0 });
     expect(coordinates(docs.get("a"), "c1")).toEqual({ x: 400, y: 0 });
+    expect(coordinates(docs.get("a"), "p1")).toEqual({ x: 900, y: 0 });
     expect(docs.get("a")?.nodes.find((item) => item.id === "c1")?.xuegen.moved).toBeUndefined();
 
     redo();
@@ -497,6 +499,57 @@ describe("CanvasPage 一起拖", () => {
     expect(coordinates(docs.get("a"), "n1")).toEqual({ x: 0, y: 0 });
     expect(coordinates(docs.get("a"), "c1")).toEqual({ x: 400, y: 0 });
     expect(coordinates(docs.get("a"), "p1")).toEqual({ x: 900, y: 0 });
+  });
+
+  it("选中几张后，点讲解卡不能拖的正文，也只剩它", async () => {
+    docs.set("a", makeDoc([node("n1"), lessonCard("c1", 400, 0)]));
+    setView("a");
+    const { container } = renderPage("a");
+    await waitFor(() => expect(slotOf(container, "c1")).not.toBeNull());
+    shiftClick(targetOf(container, "n1"));
+    shiftClick(targetOf(container, "c1"));
+    await waitFor(() => expect(selectedCount(container)).toBe(2));
+    clickCard(slotOf(container, "c1").querySelector(".bear-lesson-p")!);
+    await waitFor(() => expect(selectedCount(container)).toBe(1));
+    expect(slotOf(container, "c1").hasAttribute("data-selected")).toBe(true);
+  });
+
+  it("拖着停住不松手，画布一直算在动，工具条不在老位置冒出来；松手后才停", async () => {
+    docs.set("a", treeDoc());
+    setView("a");
+    const { container } = renderPage("a");
+    await waitFor(() => expect(slotOf(container, "n1")).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const target = targetOf(container, "n1");
+    pointerDown(target, 71);
+    pointerMove(target, 71, 30, 20);
+    await new Promise((resolve) => setTimeout(resolve, VIEW_SETTLE_MS + 60));
+    expect(canvas.hasAttribute("data-moving")).toBe(true);
+    pointerUp(canvas, 71, 30, 20);
+    await waitFor(() => expect(canvas.hasAttribute("data-moving")).toBe(false));
+  });
+
+  it("缩小看时：选中的能一起拖，没选中的按着拖不动", async () => {
+    docs.set("a", treeDoc());
+    setView("a", { x: 0, y: 0, scale: 0.25 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(slotOf(container, "n1")).not.toBeNull());
+    const dragFar = (id: string, pointerId: number): void => {
+      const card = slotOf(container, id).querySelector(".bear-node")!;
+      pointerDown(card, pointerId, 0, 0);
+      pointerMove(card, pointerId, 30, 20);
+      pointerUp(container.querySelector(".bear-canvas")!, pointerId, 30, 20);
+    };
+    dragFar("c1", 81);
+    dragFar("p1", 82);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(coordinates(docs.get("a"), "c1")).toEqual({ x: 400, y: 0 });
+    cmdA(container.querySelector(".bear-canvas")!);
+    await waitFor(() => expect(selectedCount(container)).toBe(3));
+    dragFar("c1", 83);
+    await waitFor(() => expect(coordinates(docs.get("a"), "c1")).toEqual({ x: 520, y: 80 }));
+    expect(coordinates(docs.get("a"), "n1")).toEqual({ x: 120, y: 80 });
+    expect(coordinates(docs.get("a"), "p1")).toEqual({ x: 1020, y: 80 });
   });
 
   it("照浏览器真实顺序发事件，挪动后 click 落画布根，选中不变回一张", async () => {

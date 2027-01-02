@@ -26,10 +26,7 @@ export function useCanvasPageSelection(
       if (target.closest("button, a, input, textarea, select") !== null) return;
       const slot = target.closest<HTMLElement>("[data-node-slot]");
       const id = slot?.dataset.nodeSlot;
-      if (id === undefined) return;
-      const ids = selectedIdsRef.current;
-      if (ids.length >= 2 && ids.includes(id)) return;
-      setSelected(id);
+      if (id !== undefined) setSelected(id);
     },
     [setSelected, viewOnly],
   );

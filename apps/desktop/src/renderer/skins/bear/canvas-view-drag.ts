@@ -105,6 +105,7 @@ export function useCanvasPointer({
     if (movingTimerRef.current !== null) clearTimeout(movingTimerRef.current);
     movingTimerRef.current = setTimeout(() => {
       movingTimerRef.current = null;
+      if (fastDrag && dragRef.current?.kind === "node") return;
       delete element.dataset.moving;
     }, VIEW_SETTLE_MS);
   };
@@ -124,11 +125,13 @@ export function useCanvasPointer({
     const nodeElement = target.closest<HTMLElement>(".bear-node");
     if (nodeElement !== null) {
       if (viewOnly) return;
-      const handle = target.closest("[data-drag]");
-      if (handle === null || target.closest("button") !== null) return;
+      if (target.closest("button") !== null) return;
       const slot = nodeElement.closest<HTMLElement>("[data-node-slot]");
       const id = slot?.dataset.nodeSlot ?? nodeElement.dataset.node ?? null;
       if (id === null) return;
+      const farPage = fastDrag && event.currentTarget.hasAttribute("data-far");
+      const draggable = farPage ? selectedIds?.includes(id) === true : target.closest("[data-drag]") !== null;
+      if (!draggable) return;
       const group = selectedIds !== undefined ? selectedIds : selected !== null ? [selected] : [];
       const keepGroup = selectedIds !== undefined && group.length >= 2 && group.includes(id);
       if (!keepGroup) onNodeDown?.(id);
@@ -238,7 +241,10 @@ export function useCanvasPointer({
       return;
     }
     if (drag.moved && drag.point !== null) {
-      if (fastDrag) finishFastDrop(drag, drag.point);
+      if (fastDrag) {
+        markMoving(drag.root);
+        finishFastDrop(drag, drag.point);
+      }
       else if (onNodeDrop !== undefined) onNodeDrop(drag.id, drag.point);
       else dispatch({ type: "move", id: drag.id, to: drag.point });
       return;
