@@ -25,6 +25,7 @@ import { errorKey, lastAnswerShows, troubleFor, visibleError } from "./state-tro
 
 export interface ChatState {
   messages: ChatMessage[];
+  transcriptLoaded: boolean;
   models: ModelInfo[];
   modelsReason: string | null;
   session: SessionStatePayload | null;
@@ -48,6 +49,7 @@ export interface ChatState {
 
 export const initialChatState: ChatState = {
   messages: [],
+  transcriptLoaded: false,
   models: [],
   modelsReason: null,
   session: null,
@@ -98,8 +100,9 @@ function withSession(state: ChatState, session: SessionStatePayload): ChatState 
     state.swapped &&
     before !== null &&
     (after === null || before.provider !== after.provider || before.id !== after.id);
-  if (!changed) return { ...state, session };
-  return { ...state, session, swapped: false, swappedSettled: true };
+  const transcriptLoaded = state.transcriptLoaded && state.session?.sessionId === session.sessionId;
+  if (!changed) return { ...state, session, transcriptLoaded };
+  return { ...state, session, transcriptLoaded, swapped: false, swappedSettled: true };
 }
 
 /** Add an error; a repeat of one already shown replaces it, so each shows once (with the latest detail). */
@@ -163,7 +166,7 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
     case "history":
       // A replayed transcript belongs to a (possibly different) session: drop the
       // previous session's usage until the agent reports this one's.
-      return { ...state, messages: event.messages, systemNotes: event.notes ?? [], contextUsage: null };
+      return { ...state, messages: event.messages, transcriptLoaded: true, systemNotes: event.notes ?? [], contextUsage: null };
     case "message-start":
       return upsertMessage(state, event.message);
     case "message-delta":
@@ -269,7 +272,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, errors: state.errors.filter((_, position) => position !== index) };
     }
     case "clear-messages":
-      return { ...state, messages: [], systemNotes: [] };
+      return { ...state, messages: [], transcriptLoaded: false, systemNotes: [] };
     default:
       return assertNever(action);
   }

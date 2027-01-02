@@ -39,7 +39,7 @@ export function useChat(
 ): ChatController {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   // #196: the sidebar dot and the background notification follow the transcript.
-  useTrackPendingAsk(state.messages, state.session?.sessionFile ?? null);
+  useTrackPendingAsk(state.messages, state.transcriptLoaded ? (state.session?.sessionFile ?? null) : null);
   useAskNotify(state.messages);
   const refreshNoteRef = useRef<string | null>(null);
   const setRefreshNote = useCallback((note: string | null) => {
