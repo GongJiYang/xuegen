@@ -72,7 +72,6 @@ export function useCanvasPageCanvasSetup({
     setSelectedLink(null);
   }, [viewOnly, setSelected, setSelectedLink]);
   const { toast, showToast, clearToast } = useCanvasPageToast();
-  const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
   const [askBoxHeight, setAskBoxHeight] = useState(0);
   const visibleInsets = useMemo(() => canvasPageVisibleInsets(askBoxHeight), [askBoxHeight]);
   const learningSettings = useLearning();
@@ -219,7 +218,6 @@ export function useCanvasPageCanvasSetup({
     undoStep,
     sizes,
     setSelected,
-    setFocusTextarea,
     showToast,
     clearToast,
     rename,
@@ -291,7 +289,7 @@ export function useCanvasPageCanvasSetup({
     far, sizes, paragraphTops, measure,
     selected, setSelected, selectedLink, setSelectedLink,
     toast, showToast, clearToast,
-    focusTextarea, setFocusTextarea, setAskBoxHeight,
+    setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
     zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,

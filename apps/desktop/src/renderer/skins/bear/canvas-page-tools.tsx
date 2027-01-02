@@ -5,6 +5,7 @@ import { edgeMidpoint } from "../../core/lesson-canvas/edges.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { startNoteEdit } from "../../core/canvas/note-edit-store.js";
 import { pageLinks, pageNodes } from "../../core/canvas/page-model.js";
 import {
   aiLinkOther,
@@ -114,6 +115,10 @@ export function CanvasPageTools({
   onPlacementChange?: (() => void) | undefined;
   viewOnly?: boolean | undefined;
 }): JSX.Element {
+  const selectedEntry = selected === null ? undefined : pageNodes(doc).find((entry) => entry.id === selected);
+  const selectedNote = selectedEntry?.note ?? null;
+  const far = view.scale <= 0.4;
+
   useEffect(() => {
     const element = viewportRef.current;
     if (element === null || selected === null || viewOnly) return;
@@ -125,8 +130,11 @@ export function CanvasPageTools({
           return;
         }
         event.preventDefault();
+        if (!far && selectedNote !== null) {
+          startNoteEdit(selected);
+          return;
+        }
         onFocusCard(selected);
-        return;
       }
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
@@ -140,7 +148,7 @@ export function CanvasPageTools({
     };
     element.addEventListener("keydown", onKeyDown);
     return () => element.removeEventListener("keydown", onKeyDown);
-  }, [viewportRef, selected, onRemoveNode, setSelected, onFocusCard, viewOnly]);
+  }, [viewportRef, selected, onRemoveNode, setSelected, onFocusCard, viewOnly, selectedNote, far]);
 
   useEffect(() => {
     const element = viewportRef.current;
@@ -190,13 +198,9 @@ export function CanvasPageTools({
     };
   }, [viewportRef]);
 
-  const selectedEntry = selected === null ? undefined : pageNodes(doc).find((entry) => entry.id === selected);
   const selectedNode = selectedEntry?.doc;
-  const selectedNote = selectedEntry?.note ?? null;
-  const selectedNoteShape = selectedNote?.shape ?? null;
   const selectedPoint = selected === null ? undefined : positions.get(selected);
   const selectedSize = selected === null ? undefined : sizes.get(selected);
-  const far = view.scale <= 0.4;
   const toolPlace = useCanvasPageToolPlace({
     viewportRef,
     canvasWidth: viewportWidth,
@@ -207,7 +211,7 @@ export function CanvasPageTools({
     far,
     selected,
     selectedNode,
-    selectedNoteShape,
+    selectedNoteShape: selectedNote?.shape ?? null,
     selectedPoint,
     selectedSize,
     selectedLink,

@@ -1210,4 +1210,30 @@ describe("画布全关守卫", () => {
       window.getSelection()?.removeAllRanges();
     }
   });
+
+  it("插件全关、没有模型、没有科目时，新建笔记写粗体、点别处排好、重新打开还在", async () => {
+    docs.set("a", withPlugins(makeDoc("", []), allCanvasPluginsOff()));
+    setView("a");
+    const first = renderPage("a", { agentReady: false });
+    await screen.findByText(canvasStrings.emptyPlainTitle);
+    const canvas = first.container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.doubleClick(canvas, { clientX: 300, clientY: 200 });
+    const area = await waitFor(() => {
+      const element = first.container.querySelector<HTMLTextAreaElement>("textarea.bear-node-text");
+      if (element === null) throw new Error("no note textarea");
+      return element;
+    });
+    await waitFor(() => expect(document.activeElement).toBe(area));
+    fireEvent.change(area, { target: { value: "**粗**" } });
+    act(() => area.blur());
+    await waitFor(() => expect(first.container.querySelector(".bear-note-md strong")?.textContent).toBe("粗"));
+    expect(first.container.querySelector("textarea")).toBeNull();
+    expect(docs.get("a")?.nodes).toHaveLength(1);
+    expect(clientMock.send).not.toHaveBeenCalled();
+    first.unmount();
+    await waitFor(() => expect(docs.get("a")?.nodes[0]?.text).toBe("**粗**"));
+    const second = renderPage("a", { agentReady: false });
+    await waitFor(() => expect(second.container.querySelector(".bear-note-md strong")?.textContent).toBe("粗"));
+    expect(second.container.querySelector("textarea")).toBeNull();
+  });
 });

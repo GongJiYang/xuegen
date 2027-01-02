@@ -382,7 +382,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
     ]));
     window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
 
     dragNode(container, "a", 20, 20);
@@ -464,11 +464,12 @@ describe("CanvasPage 撤回重做快捷键", () => {
   it("焦点在笔记、问学根输入框、标题里时按 ⌘Z 画布不变，也不拦默认行为", async () => {
     docs.set("a", makeDoc("画布", [node("a", { x: 0, y: 0, text: "甲" })]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     dragNode(container, "a", 100, 0);
     await waitFor(() => expect(docs.get("a")?.nodes[0]?.x).toBe(100));
     const callsBefore = patchCalls.length;
 
+    fireEvent.doubleClick(container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-note-md')!);
     const noteArea = container.querySelector<HTMLTextAreaElement>('[data-node-slot="a"] textarea')!;
     act(() => noteArea.focus());
     const noteEvent = keyDownOn(noteArea, { key: "z", metaKey: true });
@@ -493,7 +494,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
   it("没有步骤时按 ⌘Z 拦住默认行为，不出提示", async () => {
     docs.set("a", makeDoc("画布", [node("a", { x: 0, y: 0, text: "甲" })]));
     renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     const event = undoKey();
     expect(event.defaultPrevented).toBe(true);
     expect(screen.queryByRole("status")).toBeNull();
@@ -502,7 +503,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
   it("查看模式、开着弹框、画布 hidden 时不管", async () => {
     docs.set("a", makeDoc("画布", [node("a", { x: 0, y: 0, text: "甲" })]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     dragNode(container, "a", 50, 0);
     await waitFor(() => expect(docs.get("a")?.nodes[0]?.x).toBe(50));
@@ -537,7 +538,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
   it("删掉一张卡按 ⌘Z 放回后，底部不再出现第二个撤销按钮", async () => {
     docs.set("a", makeDoc("画布", [node("a", { x: 0, y: 0, text: "甲" })]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     selectNode(container, "a");
     fireEvent.keyDown(canvas, { key: "Delete" });
@@ -558,7 +559,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
       node("b", { x: 400, y: 0, text: "乙" }),
     ]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
 
     selectNode(container, "a");
@@ -590,7 +591,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
       node("b", { x: 400, y: 0, text: "乙" }),
     ]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     dragNode(container, "a", 50, 0);
     await waitFor(() => expect(docs.get("a")?.nodes.find((item) => item.id === "a")).toMatchObject({ x: 50 }));
     blurActive();
@@ -601,13 +602,13 @@ describe("CanvasPage 撤回重做快捷键", () => {
       node("ai", { x: 800, y: 0, text: "学根写的" }),
     ], [], null, "u-ai"));
     fireEvent.click(container.querySelector<HTMLElement>(".reload-vault")!);
-    await screen.findByDisplayValue("学根写的");
+    await screen.findAllByText("学根写的");
 
     const event = undoKey();
     expect(event.defaultPrevented).toBe(true);
     await waitFor(() => expect(docs.get("a")?.nodes.find((item) => item.id === "a")).toMatchObject({ x: 0 }));
     expect(docs.get("a")?.nodes.some((item) => item.id === "ai")).toBe(true);
-    expect(screen.getByDisplayValue("学根写的")).toBeTruthy();
+    expect(screen.getAllByText("学根写的").length).toBeGreaterThan(0);
     expect(toastText()).toBe(canvasStrings.undoDone("移动"));
   });
 
@@ -617,43 +618,54 @@ describe("CanvasPage 撤回重做快捷键", () => {
       node("b", { x: 400, y: 0, text: "乙" }),
     ]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
-    const areaOf = (id: string): HTMLTextAreaElement =>
-      container.querySelector<HTMLTextAreaElement>(`[data-node-slot="${id}"] textarea`)!;
+    const openNote = (id: string): HTMLTextAreaElement => {
+      const note = container.querySelector<HTMLElement>(`[data-node-slot="${id}"] .bear-note-md`);
+      if (note === null) throw new Error(`no note ${id}`);
+      fireEvent.doubleClick(note);
+      const area = container.querySelector<HTMLTextAreaElement>(`[data-node-slot="${id}"] textarea`);
+      if (area === null) throw new Error(`no textarea ${id}`);
+      return area;
+    };
+    const closeNote = (): void => {
+      act(() => {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) active.blur();
+      });
+    };
 
-    act(() => areaOf("a").focus());
-    fireEvent.change(areaOf("a"), { target: { value: "甲一" } });
+    fireEvent.change(openNote("a"), { target: { value: "甲一" } });
     fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 300, clientY: 300 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 300, clientY: 300 });
-    act(() => areaOf("a").blur());
-    act(() => areaOf("a").focus());
-    fireEvent.change(areaOf("a"), { target: { value: "甲一二" } });
-    act(() => areaOf("a").blur());
+    closeNote();
+    fireEvent.change(openNote("a"), { target: { value: "甲一二" } });
+    closeNote();
 
     expect(undoKey().defaultPrevented).toBe(true);
-    await waitFor(() => expect(areaOf("a").value).toBe("甲一"));
+    await waitFor(() => expect(openNote("a").value).toBe("甲一"));
+    closeNote();
     expect(toastText()).toBe(canvasStrings.undoDone("改笔记"));
     expect(undoKey().defaultPrevented).toBe(true);
-    await waitFor(() => expect(areaOf("a").value).toBe("甲"));
+    await waitFor(() => expect(openNote("a").value).toBe("甲"));
+    closeNote();
     expect(toastText()).toBe(canvasStrings.undoDone("改笔记"));
 
-    act(() => areaOf("a").focus());
-    fireEvent.change(areaOf("a"), { target: { value: "甲一" } });
-    act(() => areaOf("b").focus());
-    act(() => areaOf("a").focus());
-    fireEvent.change(areaOf("a"), { target: { value: "甲一二" } });
-    act(() => areaOf("a").blur());
+    fireEvent.change(openNote("a"), { target: { value: "甲一" } });
+    openNote("b");
+    fireEvent.change(openNote("a"), { target: { value: "甲一二" } });
+    closeNote();
     expect(undoKey().defaultPrevented).toBe(true);
-    await waitFor(() => expect(areaOf("a").value).toBe("甲一"));
+    await waitFor(() => expect(openNote("a").value).toBe("甲一"));
+    closeNote();
     expect(undoKey().defaultPrevented).toBe(true);
-    await waitFor(() => expect(areaOf("a").value).toBe("甲"));
+    await waitFor(() => expect(openNote("a").value).toBe("甲"));
   });
 
   it("双击新建的笔记选中后撤回，选中一起取消", async () => {
     docs.set("a", makeDoc("画布", [node("a", { x: 0, y: 0, text: "甲" })]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     fireEvent.doubleClick(canvas, { clientX: 300, clientY: 200 });
     const noteArea = await waitFor(() => {
@@ -670,7 +682,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
   it("换一科、中文画布名也能撤回和重做", async () => {
     docs.set("a", makeDoc("物理笔记", [node("a", { x: 0, y: 0, text: "甲" })], [], "physics"));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     dragNode(container, "a", 50, 0);
     await waitFor(() => expect(docs.get("a")?.nodes[0]).toMatchObject({ x: 50 }));
     blurActive();
@@ -719,7 +731,7 @@ describe("CanvasPage 撤回重做快捷键", () => {
       materialNode("m1", { title: "CTM 第 4 章" }),
     ]));
     const { container } = renderPage("a");
-    await screen.findByDisplayValue("甲");
+    await screen.findAllByText("甲");
     await screen.findByText("CTM 第 4 章");
     dragNode(container, "a", 50, 0);
     await waitFor(() => expect(docs.get("a")?.nodes.find((item) => item.id === "a")).toMatchObject({ x: 50 }));

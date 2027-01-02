@@ -117,6 +117,34 @@ describe("canvas page visual rules", () => {
     expect(decl('[data-skin="bear"] .bear-node-text', "field-sizing")).toBe("content");
   });
 
+  it("笔记排好的正文边距和输入框一样，标题、列表、代码、表格和任务清单跟着走", () => {
+    expect(decl('[data-skin="bear"] .bear-note-md', "width")).toBe("calc(100% - 32px)");
+    expect(decl('[data-skin="bear"] .bear-note-md', "margin")).toBe("0 16px 14px");
+    expect(decl('[data-skin="bear"] .bear-note-md', "font-size")).toBe("var(--bear-body-size)");
+    expect(decl('[data-skin="bear"] .bear-note-md', "line-height")).toBe("1.8");
+    expect(decl('[data-skin="bear"] .bear-note-md', "overflow-wrap")).toBe("anywhere");
+    expect(decl('[data-skin="bear"] .bear-note-md', "user-select")).toBe("none");
+    expect(decl('[data-skin="bear"] .bear-note-md > :first-child', "margin-top")).toBe("0");
+    expect(decl('[data-skin="bear"] .bear-note-md > :last-child', "margin-bottom")).toBe("0");
+    expect(decl('[data-skin="bear"] .bear-note-md:focus-visible', "outline")).toBe("2px solid var(--accent-9)");
+    expect(decl('[data-skin="bear"] .bear-note-md .bear-note-empty', "color")).toBe("var(--gray-11)");
+    expect(decl('[data-skin="bear"] .bear-note-md pre', "overflow-x")).toBe("auto");
+    expect(decl('[data-skin="bear"] .bear-note-md .bear-math', "overflow-x")).toBe("auto");
+    expect(CSS).toContain('[data-skin="bear"] .bear-note-md .katex-display,');
+    expect(CSS).toContain('[data-skin="bear"] .bear-note-md th,');
+    expect(ruleBody('[data-skin="bear"] .bear-note-md td')).toContain("border: 1px solid var(--rule)");
+    expect(CSS).toMatch(/\.bear-note-md th,\n\[data-skin="bear"\] \.bear-note-md td \{[^}]*border: 1px solid var\(--rule\)/);
+    expect(decl('[data-skin="bear"] .bear-note-md .contains-task-list', "list-style")).toBe("none");
+    expect(decl('[data-skin="bear"] .bear-note-md .task-list-item', "list-style")).toBe("none");
+    const pill = '[data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"] .bear-note-md';
+    expect(decl(pill, "white-space")).toBe("nowrap");
+    expect(decl(pill, "font-weight")).toBe("600");
+    expect(decl(pill, "text-overflow")).toBe("ellipsis");
+    expect(CSS).toContain(
+      ":is(.bear-answer > div, .bear-node-p, .bear-article-p, .bear-callout, .bear-think-full, .bear-think-fb, .bear-note-md)",
+    );
+  });
+
   it("lets pill notes fill their slot and keeps their near text left aligned on one line", () => {
     const pill = '[data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"]';
     expect(ruleBody(pill)).not.toContain("width:");
@@ -147,6 +175,7 @@ describe("canvas page far zoom rules", () => {
       `${prefix} .bear-node[data-kind="material"] .bear-mat-foot`,
       `${prefix} .bear-node[data-kind="note"] .bear-node-head`,
       `${prefix} .bear-node[data-kind="note"] .bear-node-text`,
+      `${prefix} .bear-node[data-kind="note"] .bear-note-md`,
     ]) {
       expect(decl(selector, "visibility")).toBe("hidden");
     }

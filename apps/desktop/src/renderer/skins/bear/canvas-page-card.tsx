@@ -25,7 +25,7 @@ import { ConceptNode } from "./canvas-concept-node.js";
 import { CanvasFoldNode } from "./canvas-fold-node.js";
 import { LessonNode } from "./canvas-lesson-node.js";
 import { AnswerNode } from "./canvas-answer-node.js";
-import { NoteNode } from "./canvas-nodes.js";
+import { PageNoteNode } from "./canvas-note-node.js";
 import { ReadOnlyNode } from "./canvas-page-nodes.js";
 import { NodeSlot } from "./canvas-view-parts.js";
 import { canvasPageCardPropsEqual } from "./canvas-page-card-equal.js";
@@ -258,13 +258,15 @@ export const CanvasPageCard = memo(function CanvasPageCard({
           <ReadOnlyNode node={node} color={color} selected={selected} far={far} />
         )
       ) : (
-        <NoteNode
+        <PageNoteNode
           note={note}
           selected={selected}
           color={color}
           label={canvasStrings.note}
           far={far}
           viewOnly={viewOnly}
+          hidden={hidden}
+          canvasId={canvasId}
           onText={(text) => onEditNote(node.id, text)}
           onRemove={() => onRemove(node.id)}
         />

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { CANVAS_TEXT_LIMIT, type CanvasDoc, type CanvasDocNode, type CanvasNodePatch, type CanvasPatch } from "@shared/canvas-doc.js";
 import { placeAnswerCard, type AnswerPlacementMove } from "@shared/canvas-answer-placement.js";
 import { clip } from "@shared/clip.js";
+import { startNoteEdit } from "../../core/canvas/note-edit-store.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
@@ -23,7 +24,6 @@ export function useCanvasPageQuoteNote({
   showToast,
   clearToast,
   setSelected,
-  setFocusTextarea,
 }: {
   doc: CanvasDoc;
   applyStep: CanvasDocStore["applyStep"];
@@ -32,7 +32,6 @@ export function useCanvasPageQuoteNote({
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
   setSelected: (id: string | null) => void;
-  setFocusTextarea: (id: string | null) => void;
 }): (text: string, nodeId: string) => void {
   return useCallback(
     (text: string, nodeId: string): void => {
@@ -58,7 +57,7 @@ export function useCanvasPageQuoteNote({
       if (placement.moves.length > 0) markMoving(placement.moves.map((move) => move.id));
       const stepId = applyStep(patch, "note");
       setSelected(noteId);
-      setFocusTextarea(noteId);
+      startNoteEdit(noteId);
       showToast(canvasStrings.noteAdded, () => {
         undoToastStep({
           undoStep,
@@ -69,6 +68,6 @@ export function useCanvasPageQuoteNote({
         });
       });
     },
-    [doc, applyStep, undoStep, markMoving, showToast, clearToast, setSelected, setFocusTextarea],
+    [doc, applyStep, undoStep, markMoving, showToast, clearToast, setSelected],
   );
 }

@@ -7,7 +7,7 @@ const BASE = readBearBaseCss();
 const PLAIN = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 const BASE_PLAIN = BASE.replace(/\/\*[\s\S]*?\*\//g, "");
 const PREFIX = '[data-skin="bear"] ';
-const PROSE = ":is(.bear-answer > div, .bear-node-p, .bear-article-p, .bear-callout, .bear-think-full, .bear-think-fb)";
+const PROSE = ":is(.bear-answer > div, .bear-node-p, .bear-article-p, .bear-callout, .bear-think-full, .bear-think-fb, .bear-note-md)";
 const RULE = /([^{}]+)\{([^{}]*)\}/g;
 
 function splitSelectors(group: string): string[] {

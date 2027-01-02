@@ -16,6 +16,7 @@
 | `undo-teach.ts` | 讲课进度随删卡保存和放回：`captureStoredTeach` / `removeNodePatch` 删卡时从课次或资料进度里拿掉这张卡，`restoreNodePatch` 放回时和这期间新写的进度合在一起（不覆盖新卡）；`mergeTeachCard` 按原位置插回。 |
 | `use-canvas-undo.ts` | 撤回重做接线：`applyStep` 应用补丁后按前后文档 `diffStep` 记一步；撤回和重做共用一条路，`revertStep` 补丁交给 `applyPatch` 后 `changed` 为 false 也报 `blocked`，成功才把反向改动记进另一侧；可按 id 撤回中间一步。 |
 | `undo-shortcut.ts` | 撤回重做快捷键纯函数：`undoShortcutOf` 认 ⌘Z / Ctrl+Z 为撤回、加 Shift 为重做、带 Alt 不算、字母大小写都认；`isTextTarget` 判断焦点是否在 `input` / `textarea` / `select` / `[contenteditable]` 里（`contenteditable="false"` 不算）。 |
+| `note-edit-store.ts` | 画布页正在改字的那张笔记：模块级内存，不落盘，同一时间最多一张；`startNoteEdit` / `stopNoteEdit` 改状态（给了 id 只在正是它时才停），`useNoteEditing` 用 `useSyncExternalStore`，开始或结束改字时只有相关的那张卡重画；画布页卸载、换画布、打开「查看」时清空。 |
 | `use-canvas-doc.ts` | 单张画布：加载状态（idle / loading / ready / missing / error）、本地立即应用补丁（读回来之前的改动先攒着，读回来叠加上去再写回）、一次一个按顺序发送、文字补丁 500ms 防抖、失败停在队首可重试、换 id / 卸载 / pagehide 立刻 flush（打开后留着的高度和点选浮上丢掉不写）、旧画布回应按 ticket 丢弃、两次读交错回来只认后发的那次；打开画布不写文件，第一次量到的高度和只抬到最上的 `raiseNodes` 先留着只改眼前显示，下一次真的改动时按顺序一起写，重读时叠在新内容上不丢也不写，离开时丢掉；`reload()` 强制重读（放资料 / 拆目录成功后用）；注册 `write-gate` 让请求先等留着的写完（#678）。 |
 | `doc-view.ts` | 翻译层纯函数：`docToState` 把文档转成 `CanvasState`；`actionToPatch` 把 `CanvasAction` 转成 `CanvasPatch`（含测量尺寸写回）；随机 `note:` / `edge:` id。 |
 | `material-view.ts` | 资料卡纯函数：从节点读资料字段、按格式 / 页数 / 网址判断「书 / 论文 / 网页 / 文章」、节数与页数小字（单节 / `needs-model` / `no-text` 不写节数，网页写「网页」，PDF 只写页数）、三层小节分组、PDF 页码小字、占位卡标题。 |

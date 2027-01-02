@@ -349,7 +349,7 @@ describe("CanvasCourseLine 出现和消失", () => {
     docs.set("a", makeDoc("subject-a", true, [noteNode("n1", "笔记甲")]));
     window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
     const { container } = renderPage();
-    await screen.findByDisplayValue("笔记甲");
+    await screen.findAllByText("笔记甲");
     const canvas = () => container.querySelector<HTMLElement>(".bear-canvas")!;
     const stored = () =>
       JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { y: number };
@@ -555,7 +555,7 @@ describe("CanvasCourseLine 换一节和学这节", () => {
   it("打开菜单方向键能走，Esc 关掉焦点回换一节，画布选中不变", async () => {
     docs.set("a", makeDoc("subject-a", true, [noteNode("n1", "笔记甲")]));
     const { container } = renderPage();
-    await screen.findByDisplayValue("笔记甲");
+    await screen.findAllByText("笔记甲");
     fireEvent.click(container.querySelector('[data-node-slot="n1"] .bear-node-head')!);
     await waitFor(() => expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull());
     const group = await screen.findByRole("group", { name: courseLineStrings.label });

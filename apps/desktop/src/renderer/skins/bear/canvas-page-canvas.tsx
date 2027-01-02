@@ -12,7 +12,7 @@ import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { CanvasPageWorld } from "./canvas-page-world.js";
 import { CanvasPageOverlays } from "./canvas-page-overlays.js";
 import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
-import { useCanvasPageFocusTextarea } from "./canvas-page-focus.js";
+import { useCanvasPageEditingReset } from "./canvas-page-focus.js";
 import { useCanvasPageAskWiring } from "./canvas-page-ask-wiring.js";
 import { useCanvasPageAnswerBlock } from "./canvas-page-answer-block.js";
 import { useCanvasPageCanvasSetup } from "./canvas-page-canvas-setup.js";
@@ -61,6 +61,7 @@ export function CanvasPageCanvas({
   onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
   const viewOnly = useViewMode("page");
+  useCanvasPageEditingReset(canvasId, viewOnly);
   const courseOn = useCanvasPlugin("course");
   const lineEnabled = courseOn && doc.xuegen.subject !== null && !viewOnly;
   const [hasCourseLine, setHasCourseLine] = useState(lineEnabled);
@@ -83,7 +84,7 @@ export function CanvasPageCanvas({
     far, sizes, paragraphTops, measure,
     selected, setSelected, selectedLink, setSelectedLink,
     toast, showToast, clearToast,
-    focusTextarea, setFocusTextarea, setAskBoxHeight,
+    setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
     zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
@@ -112,7 +113,6 @@ export function CanvasPageCanvas({
       store,
       showToast,
       clearToast,
-      setFocusTextarea,
       positions,
       dispatch,
       moveNode,
@@ -149,8 +149,6 @@ export function CanvasPageCanvas({
     onNewNote,
     viewOnly,
   });
-
-  useCanvasPageFocusTextarea({ focusTextarea, setFocusTextarea, doc, sizes, viewportRef });
 
   const revealAnswerBlock = useCanvasPageAnswerBlock({
     doc,
