@@ -25,7 +25,7 @@ interface MeasuredTool {
   placement: NodeToolPlacement | null;
 }
 
-interface ToolEnvironment {
+export interface CanvasToolEnvironment {
   visible: PlaceRect;
   topRow: PlaceRect[];
   belowAvoid: PlaceRect[];
@@ -33,7 +33,7 @@ interface ToolEnvironment {
 
 const SIDE_MARGIN = 8;
 const OVERLAY_SELECTOR =
-  ".bear-canvas-back, .bear-canvas-why, .bear-canvas-toast, .bear-canvas-next-ready, .bear-canvas-sel-float, .bear-canvas-error";
+  ".bear-canvas-back, .bear-canvas-why, .bear-canvas-toast, .bear-canvas-next-ready, .bear-canvas-sel-float, .bear-canvas-error, .bear-canvas-multi";
 
 function relativeRect(element: Element, canvas: DOMRect): PlaceRect | null {
   const rect = element.getBoundingClientRect();
@@ -43,12 +43,12 @@ function relativeRect(element: Element, canvas: DOMRect): PlaceRect | null {
   return { left, top, right: left + rect.width, bottom: top + rect.height };
 }
 
-function measureEnvironment(
+export function measureCanvasToolEnvironment(
   element: HTMLElement,
   canvasWidth: number,
   canvasHeight: number,
   bottomInset: number,
-): ToolEnvironment {
+): CanvasToolEnvironment {
   const canvasRect = element.getBoundingClientRect();
   const topRow: PlaceRect[] = [];
   for (const selector of [".bear-canvas-page-title", ".bear-canvas-tools"]) {
@@ -60,7 +60,11 @@ function measureEnvironment(
   const topRowBottom = topRow.reduce((max, rect) => Math.max(max, rect.bottom), 0);
   const belowAvoid: PlaceRect[] = [];
   for (const found of element.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)) {
-    if (found.classList.contains("bear-canvas-node-tool") || found.classList.contains("bear-canvas-link-tool")) {
+    if (
+      found.classList.contains("bear-canvas-node-tool") ||
+      found.classList.contains("bear-canvas-link-tool") ||
+      found.classList.contains("bear-canvas-multi")
+    ) {
       continue;
     }
     const rect = relativeRect(found, canvasRect);
@@ -78,7 +82,7 @@ function measureEnvironment(
   };
 }
 
-function measureTool(element: HTMLElement): PlaceSize | null {
+export function measureCanvasToolSize(element: HTMLElement): PlaceSize | null {
   const rect = element.getBoundingClientRect();
   const w = rect.width > 0 ? rect.width : element.offsetWidth;
   const h = rect.height > 0 ? rect.height : element.offsetHeight;
@@ -189,7 +193,7 @@ export function useCanvasPageToolPlace({
     const needsNode = nodeKey !== null && nodeStateRef.current?.key !== nodeKey;
     const needsLink = linkKey !== null && linkStateRef.current?.key !== linkKey;
     if (!needsNode && !needsLink) return;
-    const environment = measureEnvironment(element, canvasWidth, canvasHeight, visibleInsets.bottom);
+    const environment = measureCanvasToolEnvironment(element, canvasWidth, canvasHeight, visibleInsets.bottom);
     const canvas = { w: canvasWidth, h: canvasHeight };
     if (
       needsNode &&
@@ -200,7 +204,7 @@ export function useCanvasPageToolPlace({
       nodeRectBottom !== null
     ) {
       const toolElement = element.querySelector<HTMLElement>(".bear-canvas-node-tool");
-      const size = toolElement === null ? null : measureTool(toolElement);
+      const size = toolElement === null ? null : measureCanvasToolSize(toolElement);
       if (size !== null) {
         const placement = placeNodeTool({
           card: { left: nodeRectLeft, top: nodeRectTop, right: nodeRectRight, bottom: nodeRectBottom },
@@ -217,7 +221,7 @@ export function useCanvasPageToolPlace({
     }
     if (needsLink && linkKey !== null && linkMidX !== null && linkMidY !== null) {
       const toolElement = element.querySelector<HTMLElement>(".bear-canvas-link-tool");
-      const size = toolElement === null ? null : measureTool(toolElement);
+      const size = toolElement === null ? null : measureCanvasToolSize(toolElement);
       if (size !== null) {
         const placement = placeLinkTool({
           mid: { x: linkMidX, y: linkMidY },

@@ -65,7 +65,7 @@ function advanceZ(prev: ZState, orderedIds: readonly string[]): ZState {
 export function CanvasPageNodeList({
   nodes,
   sizes,
-  selected,
+  selectedIds,
   measure,
   onSlotClick,
   onEditNote,
@@ -104,7 +104,7 @@ export function CanvasPageNodeList({
 }: {
   nodes: readonly CanvasPageNode[];
   sizes: ReadonlyMap<string, CanvasSize>;
-  selected: string | null;
+  selectedIds: readonly string[];
   measure: (id: string, element: HTMLElement) => void;
   onSlotClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onEditNote: (id: string, text: string) => void;
@@ -224,9 +224,9 @@ export function CanvasPageNodeList({
             farTitleSmall={farTitleSmall}
             farBodyLines={farBodyLines}
             farMetaText={farMetaText}
-            selected={selected === entry.id}
+            selected={selectedIds.includes(entry.id)}
             color={entry.color}
-            zIndex={selected === entry.id ? selectedZ : (zState.map.get(entry.id) ?? 1)}
+            zIndex={selectedIds.includes(entry.id) ? selectedZ : (zState.map.get(entry.id) ?? 1)}
             moving={movingIds.has(entry.id)}
             hidden={!sizes.has(entry.id)}
             stackBelow={below}

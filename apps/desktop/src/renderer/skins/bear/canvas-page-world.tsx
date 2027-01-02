@@ -29,7 +29,7 @@ export function CanvasPageWorld({
   selectedLink,
   movingIds,
   nodes,
-  selected,
+  selectedIds,
   measure,
   onSlotClick,
   onEditNote,
@@ -65,7 +65,7 @@ export function CanvasPageWorld({
   selectedLink: string | null;
   movingIds: ReadonlySet<string>;
   nodes: readonly CanvasPageNode[];
-  selected: string | null;
+  selectedIds: readonly string[];
   measure: (id: string, element: HTMLElement) => void;
   onSlotClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onEditNote: (id: string, text: string) => void;
@@ -117,7 +117,7 @@ export function CanvasPageWorld({
       <CanvasPageNodeList
         nodes={nodes}
         sizes={sizes}
-        selected={selected}
+        selectedIds={selectedIds}
         measure={measure}
         onSlotClick={onSlotClick}
         onEditNote={onEditNote}

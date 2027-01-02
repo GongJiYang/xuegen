@@ -7098,6 +7098,19 @@
 [data-skin="bear"] .bear-canvas[data-moving] .bear-canvas-float {
   visibility: hidden;
 }
+[data-skin="bear"] .bear-canvas-multi {
+  position: absolute;
+  z-index: 6;
+}
+[data-skin="bear"] .bear-canvas[data-moving] .bear-canvas-multi {
+  visibility: hidden;
+}
+[data-skin="bear"] .bear-canvas-multi-del {
+  color: var(--danger);
+}
+[data-skin="bear"] .bear-canvas-multi-del:not(:disabled):hover {
+  color: var(--danger);
+}
 [data-skin="bear"] .bear-canvas-float input {
   width: 220px;
 }
