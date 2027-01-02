@@ -9,6 +9,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import type { DragMove } from "./canvas-fast-drag.js";
 import { useCanvasPageSelection } from "./canvas-page-selection.js";
 import type { CanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPointer, type CanvasPointer } from "./canvas-view-drag.js";
@@ -28,9 +29,10 @@ export function useCanvasPageInteraction({
   positions,
   dispatch,
   selected,
+  selectedIds,
   setSelected,
   applyPatch,
-  moveNode,
+  moveNodes,
   stackActions,
   viewOnly = false,
 }: {
@@ -38,9 +40,10 @@ export function useCanvasPageInteraction({
   positions: ReadonlyMap<string, CanvasPoint>;
   dispatch: (action: CanvasAction) => void;
   selected: string | null;
+  selectedIds: readonly string[];
   setSelected: (id: string | null) => void;
   applyPatch: CanvasDocStore["apply"];
-  moveNode: (id: string, to: CanvasPoint) => void;
+  moveNodes: (moves: readonly DragMove[]) => void;
   stackActions: CanvasPageStackActions;
   viewOnly?: boolean | undefined;
 }): CanvasPageInteraction {
@@ -91,11 +94,11 @@ export function useCanvasPageInteraction({
     },
     [selectNode],
   );
-  const handleNodeDrop = useCallback(
-    (id: string, to: CanvasPoint): void => {
-      moveNode(id, to);
+  const handleNodesDrop = useCallback(
+    (moves: readonly DragMove[]): void => {
+      moveNodes(moves);
     },
-    [moveNode],
+    [moveNodes],
   );
   const pointer = useCanvasPointer({
     live,
@@ -103,13 +106,14 @@ export function useCanvasPageInteraction({
     dispatch,
     stack: EMPTY_STACK,
     selected,
+    selectedIds,
     setSelected,
     onNodeDown: handleNodeDown,
     onNodeClick: handleNodeClick,
-    onNodeDrop: handleNodeDrop,
+    onNodesDrop: handleNodesDrop,
     fastDrag: true,
     viewOnly,
   });
-  const { onSlotClick, onFocus } = useCanvasPageSelection(selectNode, viewOnly);
+  const { onSlotClick, onFocus } = useCanvasPageSelection(selectNode, viewOnly, selectedIds);
   return { pointer, onSlotClick, onFocus, onEditNote, expandStackTop };
 }

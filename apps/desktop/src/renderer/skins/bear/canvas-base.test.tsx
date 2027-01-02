@@ -1259,6 +1259,49 @@ describe("画布全关守卫", () => {
     expect(clientMock.send).not.toHaveBeenCalled();
   });
 
+  it("插件全关、没有模型、没有科目时，⌘A、一起拖、撤回能走通", async () => {
+    const id = "multi-drag-base";
+    clearUndoStore(id);
+    docs.set(
+      id,
+      withPlugins(
+        makeDoc("", [
+          node("n1", { x: 0, y: 0, text: "笔记" }),
+          lessonCard("c1", {}, 400, 0),
+          materialNode("m1", {}, 900, 0),
+        ]),
+        allCanvasPluginsOff(),
+      ),
+    );
+    setView(id);
+    const view = renderPage(id, { agentReady: false });
+    await waitSlotsVisible(view.container, 3);
+    const canvas = view.container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.keyDown(canvas, { key: "a", metaKey: true });
+    await waitFor(() =>
+      expect(view.container.querySelectorAll(".bear-node[data-selected]")).toHaveLength(3),
+    );
+    const head = view.container.querySelector<HTMLElement>('[data-node-slot="n1"] .bear-node-head')!;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 501, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(head, { pointerId: 501, clientX: 30, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 501, clientX: 30, clientY: 20 });
+    await waitFor(() => {
+      const nodes = docs.get(id)?.nodes ?? [];
+      expect(nodes.find((item) => item.id === "n1")).toMatchObject({ x: 30, y: 20 });
+      expect(nodes.find((item) => item.id === "c1")).toMatchObject({ x: 430, y: 20 });
+      expect(nodes.find((item) => item.id === "m1")).toMatchObject({ x: 930, y: 20 });
+    });
+    assertControlsAllowed("多选一起拖后");
+    fireEvent.keyDown(window, { key: "z", metaKey: true });
+    await waitFor(() => {
+      const nodes = docs.get(id)?.nodes ?? [];
+      expect(nodes.find((item) => item.id === "n1")).toMatchObject({ x: 0, y: 0 });
+      expect(nodes.find((item) => item.id === "c1")).toMatchObject({ x: 400, y: 0 });
+      expect(nodes.find((item) => item.id === "m1")).toMatchObject({ x: 900, y: 0 });
+    });
+    expect(clientMock.send).not.toHaveBeenCalled();
+  });
+
   it("插件全关、没有模型、没有科目时，新建笔记写粗体、点别处排好、重新打开还在", async () => {
     docs.set("a", withPlugins(makeDoc("", []), allCanvasPluginsOff()));
     setView("a");

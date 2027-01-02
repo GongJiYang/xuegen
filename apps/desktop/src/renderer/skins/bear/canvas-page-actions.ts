@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CanvasDoc } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasDocNode, CanvasNodePatch } from "@shared/canvas-doc.js";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
@@ -10,6 +10,32 @@ import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { removeNodePatch, type StepKind } from "../../core/canvas/undo-step.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { undoToastStep } from "./canvas-page-undo.js";
+import type { DragMove } from "./canvas-fast-drag.js";
+
+function moveFields(
+  node: CanvasDocNode,
+  x: number,
+  y: number,
+  sizes: ReadonlyMap<string, CanvasSize>,
+): CanvasNodePatch {
+  const fields: CanvasNodePatch = { id: node.id, x, y };
+  const pill = node.xuegen.kind === "note" && node.xuegen.shape === "pill";
+  const size = pill ? undefined : sizes.get(node.id);
+  if (
+    size !== undefined &&
+    (Math.abs(size.w - node.width) >= 4 || Math.abs(size.h - node.height) >= 4)
+  ) {
+    fields.width = size.w;
+    fields.height = size.h;
+  }
+  if (
+    (node.xuegen.kind === "card" || node.xuegen.kind === "answer" || node.xuegen.kind === "concept") &&
+    node.xuegen.moved !== true
+  ) {
+    fields.xuegen = { moved: true };
+  }
+  return fields;
+}
 
 function sizeExtra(
   doc: CanvasDoc,
@@ -77,6 +103,7 @@ export function useCanvasPageActions({
   title: string;
   dispatch: (action: CanvasAction) => void;
   moveNode: (id: string, to: CanvasPoint) => void;
+  moveNodes: (moves: readonly DragMove[]) => void;
   removeNode: (id: string) => void;
   onNewNote: (id: string) => void;
   saveTitle: (next: string) => void;
@@ -106,24 +133,32 @@ export function useCanvasPageActions({
     applyStepRef.current(patch, stepKindOf(action));
   }, []);
 
-  const moveNode = useCallback((id: string, to: CanvasPoint): void => {
-    const action: CanvasAction = { type: "move", id, to };
-    const patch = actionToPatch(docRef.current, action, sizeExtra(docRef.current, action, sizesRef.current));
-    if (patch === null) return;
-    const node = docRef.current.nodes.find((entry) => entry.id === id);
-    const marked =
-      node !== undefined &&
-      (node.xuegen.kind === "card" || node.xuegen.kind === "answer" || node.xuegen.kind === "concept") &&
-      node.xuegen.moved !== true
-        ? {
-            ...patch,
-            setNodes: (patch.setNodes ?? []).map((fields, index) =>
-              index === 0 ? { ...fields, xuegen: { moved: true } } : fields,
-            ),
-          }
-        : patch;
-    applyStepRef.current({ ...marked, raiseNodes: [id] }, "move");
+  const moveNodes = useCallback((moves: readonly DragMove[]): void => {
+    const current = docRef.current;
+    const moveById = new Map<string, DragMove>();
+    for (const move of moves) {
+      if (!moveById.has(move.id)) moveById.set(move.id, move);
+    }
+    if (moveById.size === 0) return;
+    const setNodes: CanvasNodePatch[] = [];
+    const raiseNodes: string[] = [];
+    for (const node of current.nodes) {
+      const move = moveById.get(node.id);
+      if (move === undefined) continue;
+      if (move.x === node.x && move.y === node.y) continue;
+      setNodes.push(moveFields(node, move.x, move.y, sizesRef.current));
+      raiseNodes.push(node.id);
+    }
+    if (setNodes.length === 0) return;
+    applyStepRef.current({ setNodes, raiseNodes }, "move");
   }, []);
+
+  const moveNode = useCallback(
+    (id: string, to: CanvasPoint): void => {
+      moveNodes([{ id, x: Math.round(to.x), y: Math.round(to.y) }]);
+    },
+    [moveNodes],
+  );
 
   const onNewNote = useCallback(
     (id: string): void => {
@@ -180,5 +215,5 @@ export function useCanvasPageActions({
     [canvasId, rename, title, doc.xuegen.title],
   );
 
-  return { title, dispatch, moveNode, removeNode, onNewNote, saveTitle };
+  return { title, dispatch, moveNode, moveNodes, removeNode, onNewNote, saveTitle };
 }
