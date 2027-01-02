@@ -113,6 +113,18 @@ describe("canvas page visual rules", () => {
     expect(decl(`${prefix} .bear-fold-foot`, "margin")).toBe("0 40px 16px");
   });
 
+  it("缩放时每帧变的 --far-k 不传进笔记正文，公式和列表不跟着重算样式", () => {
+    expect(decl('[data-skin="bear"] .bear-note-md', "--far-k")).toBe("1");
+  });
+
+  it("笔记里的链接用皮肤的强调色，不用浏览器默认的蓝", () => {
+    expect(decl('[data-skin="bear"] .bear-note-md a', "color")).toBe("var(--accent-11)");
+  });
+
+  it("笔记里的横线用细线颜色", () => {
+    expect(decl('[data-skin="bear"] .bear-note-md hr', "border-top")).toBe("1px solid var(--rule)");
+  });
+
   it("笔记的输入框跟着内容长高，重新打开也显示全部行", () => {
     expect(decl('[data-skin="bear"] .bear-node-text', "field-sizing")).toBe("content");
   });

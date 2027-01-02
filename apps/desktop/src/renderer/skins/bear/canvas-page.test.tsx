@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from "react";
+import { StrictMode, useState, type ComponentType } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6251,16 +6251,38 @@ describe("CanvasPage 笔记排版和改字", () => {
     expect(release).toHaveBeenCalledWith(305);
   });
 
-  it("按下在卡片上、dblclick 落在画布根时也只进入改字，不多出卡片", async () => {
+  it("严格模式下双击空白新建，照样直接进去写", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = render(
+      <StrictMode>
+        <CanvasPage {...canvasProps("a")} />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(noteBody(container, "n1")).not.toBeNull());
+    fireEvent.doubleClick(container.querySelector<HTMLElement>(".bear-canvas")!, { clientX: 600, clientY: 500 });
+    await waitFor(() => expect(container.querySelectorAll(".bear-node textarea")).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(container.querySelector(".bear-node textarea"));
+  });
+
+  it("抓了指针浏览器会把 dblclick 算到画布根：双击卡片不抓，只进入改字，不多出卡片", async () => {
     docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
     setView("a", { x: 0, y: 0, scale: 1 });
     const { container } = renderPage("a");
     await waitFor(() => expect(noteBody(container, "n1")).not.toBeNull());
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    let captured = false;
+    Object.defineProperty(canvas, "setPointerCapture", {
+      value: () => {
+        captured = true;
+      },
+      configurable: true,
+    });
     const body = noteBody(container, "n1")!;
     fireEvent.pointerDown(body, { button: 0, pointerId: 401, clientX: 20, clientY: 20 });
     fireEvent.pointerUp(body, { pointerId: 401, clientX: 20, clientY: 20 });
-    fireEvent.doubleClick(canvas, { clientX: 20, clientY: 20 });
+    fireEvent.doubleClick(captured ? canvas : body, { clientX: 20, clientY: 20 });
     await waitFor(() => expect(noteArea(container, "n1")).not.toBeNull());
     expect(docs.get("a")?.nodes).toHaveLength(1);
   });

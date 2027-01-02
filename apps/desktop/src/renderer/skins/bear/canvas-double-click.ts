@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import type { CanvasNote } from "@shared/lesson-canvas.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import { makeCanvasNote } from "../../core/lesson-canvas/new-note.js";
@@ -47,43 +47,22 @@ export function useCanvasDoubleClick({
   viewOnly?: boolean | undefined;
   onCardDoubleClick?: (id: string, target: Element) => boolean;
 }): void {
-  const lastDownCardRef = useRef<{ id: string; target: Element } | null>(null);
   useEffect(() => {
     const element = viewportRef.current;
     if (element === null) return;
-    const onPointerDown = (event: PointerEvent): void => {
-      const downTarget = event.target;
-      if (!(downTarget instanceof Element) || !element.contains(downTarget)) return;
-      const nodeElement = downTarget.closest<HTMLElement>(".bear-node");
-      if (nodeElement === null) {
-        lastDownCardRef.current = null;
-        return;
-      }
-      const slot = nodeElement.closest<HTMLElement>("[data-node-slot]");
-      const id = slot?.dataset.nodeSlot;
-      lastDownCardRef.current = id === undefined ? null : { id, target: downTarget };
-    };
     const onDoubleClick = (event: MouseEvent): void => {
-      const rawTarget = event.target;
-      if (!(rawTarget instanceof Element) || !element.contains(rawTarget)) return;
-      let target = rawTarget;
-      let nodeElement = rawTarget.closest<HTMLElement>(".bear-node");
-      const lastDownCard = lastDownCardRef.current;
-      if (nodeElement === null && rawTarget === element && lastDownCard !== null) {
-        if (lastDownCard.target.isConnected && element.contains(lastDownCard.target)) {
-          target = lastDownCard.target;
-          nodeElement = target.closest<HTMLElement>(".bear-node");
-        }
-      }
+      const target = event.target;
+      if (!(target instanceof Element) || !element.contains(target)) return;
       if (isInteractiveTarget(target)) return;
+      const nodeElement = target.closest<HTMLElement>(".bear-node");
       if (nodeElement !== null) {
         const slot = nodeElement.closest<HTMLElement>("[data-node-slot]");
-        const id = slot?.dataset.nodeSlot ?? (rawTarget === element ? lastDownCard?.id : undefined);
+        const id = slot?.dataset.nodeSlot;
         if (id !== undefined && onCardDoubleClick?.(id, target) === true) event.preventDefault();
         return;
       }
       if (skipBlank || viewOnly) return;
-      if (rawTarget.closest(BLOCKED) !== null) return;
+      if (target.closest(BLOCKED) !== null) return;
       const frame = element.getBoundingClientRect();
       const point = toWorld(getView(), {
         x: event.clientX - frame.left,
@@ -101,11 +80,7 @@ export function useCanvasDoubleClick({
       dispatch({ type: "add-note", note, at: { x: point.x - 100, y: point.y - 20 } });
       onNewNote(note.id);
     };
-    element.addEventListener("pointerdown", onPointerDown);
     element.addEventListener("dblclick", onDoubleClick);
-    return () => {
-      element.removeEventListener("pointerdown", onPointerDown);
-      element.removeEventListener("dblclick", onDoubleClick);
-    };
+    return () => element.removeEventListener("dblclick", onDoubleClick);
   }, [viewportRef, getView, notes, dispatch, onNewNote, nextNoteId, makeNoteId, skipBlank, viewOnly, onCardDoubleClick]);
 }

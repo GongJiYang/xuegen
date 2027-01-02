@@ -63,17 +63,13 @@ export function PageNoteNode({
 
   useEffect(() => {
     if (!editing) return;
+    const area = areaRef.current;
     return () => {
+      if (area?.isConnected === true) return;
       if (canvasId !== undefined) sealSteps(canvasId);
-    };
-  }, [editing, canvasId]);
-
-  useEffect(
-    () => () => {
       stopNoteEdit(note.id);
-    },
-    [note.id],
-  );
+    };
+  }, [editing, canvasId, note.id]);
 
   const handleBlur = (event: ReactFocusEvent<HTMLTextAreaElement>): void => {
     if (document.activeElement === event.currentTarget) return;
