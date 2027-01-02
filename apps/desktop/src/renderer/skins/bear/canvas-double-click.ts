@@ -8,6 +8,7 @@ import { isInteractiveTarget } from "./canvas-events.js";
 const BLOCKED = [
   ".bear-node",
   ".bear-canvas-float",
+  ".bear-canvas-multi",
   ".bear-canvas-outline",
   ".bear-canvas-tools",
   ".bear-canvas-page-title",
@@ -51,6 +52,7 @@ export function useCanvasDoubleClick({
     const element = viewportRef.current;
     if (element === null) return;
     const onDoubleClick = (event: MouseEvent): void => {
+      if (event.shiftKey) return;
       const target = event.target;
       if (!(target instanceof Element) || !element.contains(target)) return;
       if (isInteractiveTarget(target)) return;

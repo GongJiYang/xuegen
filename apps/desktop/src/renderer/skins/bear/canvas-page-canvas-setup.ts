@@ -65,7 +65,7 @@ export function useCanvasPageCanvasSetup({
     () => pageLayoutSizes(far || everFar, measuredSizes, folded.nodes),
     [far, everFar, measuredSizes, folded.nodes],
   );
-  const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
+  const { selected, selectedIds, setSelected, setSelectedIds, selectedLink, setSelectedLink } = useCanvasSelection();
   useEffect(() => {
     if (!viewOnly) return;
     setSelected(null);
@@ -287,7 +287,7 @@ export function useCanvasPageCanvasSetup({
   return {
     live, displayView, viewportRef, attachViewport, attachWorld, setView,
     far, sizes, paragraphTops, measure,
-    selected, setSelected, selectedLink, setSelectedLink,
+    selected, selectedIds, setSelected, setSelectedIds, selectedLink, setSelectedLink,
     toast, showToast, clearToast,
     setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,

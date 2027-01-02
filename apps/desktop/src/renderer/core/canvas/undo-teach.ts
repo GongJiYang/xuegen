@@ -5,7 +5,7 @@ import type {
   CanvasLessonEntry,
   CanvasPatch,
 } from "@shared/canvas-doc.js";
-import { cloneValue } from "@shared/canvas-doc-types.js";
+import { cloneValue, sameValue } from "@shared/canvas-doc-types.js";
 import { lessonCardOf } from "@shared/canvas-lesson-content.js";
 import {
   isLessonTarget,
@@ -109,25 +109,74 @@ export function captureStoredTeach(doc: CanvasDoc, id: string): StoredTeach | nu
   return null;
 }
 
-export function removeNodePatch(doc: CanvasDoc, id: string): CanvasPatch {
-  const stored = captureStoredTeach(doc, id);
-  if (stored === null) return { removeNodes: [id] };
-  if (stored.kind === "lesson") {
-    if (!stored.changed || stored.previousTeach === undefined) return { removeNodes: [id] };
-    return {
-      removeNodes: [id],
-      lessons: { [stored.key]: { ...stored.entry, teach: withoutCard(stored.previousTeach, id) } },
-    };
+export function removeNodesPatch(doc: CanvasDoc, ids: readonly string[]): CanvasPatch {
+  const nodeById = new Map<string, CanvasDocNode>();
+  for (const node of doc.nodes) {
+    if (!nodeById.has(node.id)) nodeById.set(node.id, node);
   }
-  if (!stored.changed || stored.state === undefined) return { removeNodes: [id] };
-  const nextTeach: TeachState = {
-    ...stored.previousTeach,
-    [stored.section]: withoutCard(stored.state, id),
-  };
-  return {
-    removeNodes: [id],
-    setNodes: [{ id: stored.materialId, xuegen: { teach: nextTeach } }],
-  };
+  const seen = new Set<string>();
+  const removed: string[] = [];
+  for (const id of ids) {
+    if (seen.has(id) || !nodeById.has(id)) continue;
+    seen.add(id);
+    removed.push(id);
+  }
+  if (removed.length === 0) return {};
+  const removedSet = new Set(removed);
+  let workingLessons: Record<string, CanvasLessonEntry> | undefined = doc.xuegen.lessons;
+  const changedLessons = new Map<string, CanvasLessonEntry>();
+  const materialTeach = new Map<string, TeachState>();
+  const touchedMaterials = new Set<string>();
+  for (const id of removed) {
+    const node = nodeById.get(id);
+    if (node === undefined) continue;
+    const lesson = lessonCardOf(node);
+    if (lesson !== null && isLessonTarget(lesson.source.material, lesson.source.section, lesson.source.section)) {
+      const key = lesson.source.section;
+      const entry = workingLessons?.[key];
+      if (entry !== undefined) {
+        const previousTeach = entry.teach;
+        if (previousTeach !== undefined) {
+          const nextTeach = withoutCard(previousTeach, id);
+          if (!sameValue(previousTeach, nextTeach)) {
+            const nextEntry = { ...entry, teach: nextTeach };
+            workingLessons = { ...(workingLessons ?? {}), [key]: nextEntry };
+            changedLessons.set(key, nextEntry);
+          }
+        }
+        continue;
+      }
+    }
+    if (lesson === null) continue;
+    const material = nodeById.get(lesson.source.material);
+    if (material === undefined || removedSet.has(material.id)) continue;
+    let currentTeach = materialTeach.get(material.id);
+    if (currentTeach === undefined) {
+      currentTeach = teachStateFrom(material.xuegen.teach);
+      materialTeach.set(material.id, currentTeach);
+    }
+    const section = currentTeach[lesson.source.section];
+    if (section === undefined) continue;
+    const nextSection = withoutCard(section, id);
+    if (sameValue(section, nextSection)) continue;
+    currentTeach = { ...currentTeach, [lesson.source.section]: nextSection };
+    materialTeach.set(material.id, currentTeach);
+    touchedMaterials.add(material.id);
+  }
+  const patch: CanvasPatch = { removeNodes: removed };
+  if (changedLessons.size > 0) patch.lessons = Object.fromEntries(changedLessons);
+  if (touchedMaterials.size > 0) {
+    patch.setNodes = [...touchedMaterials].map((id) => ({
+      id,
+      xuegen: { teach: materialTeach.get(id) },
+    }));
+  }
+  return patch;
+}
+
+export function removeNodePatch(doc: CanvasDoc, id: string): CanvasPatch {
+  if (!doc.nodes.some((node) => node.id === id)) return { removeNodes: [id] };
+  return removeNodesPatch(doc, [id]);
 }
 
 export function restoreNodePatch(doc: CanvasDoc, stored: StoredNode): CanvasPatch {

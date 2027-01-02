@@ -11,9 +11,11 @@
 | `canvas-study.ts` | 画布学习栏纯函数：只取 `xuegen.lesson` 等于在学课次的卡，按讲的顺序出术语（中英文合并去重、库里有的带英文定义、带第一次出现的卡 id）、这节课（按 `lessons[键].sections` 列讲课计划、讲过带卡 id 没讲为空、没对上原书的块、没有书按主题一块）和检查理解（每张带 `想一想` 的卡题目第一行、最近批改结果 还没答 / 对 / 再想想 与 n / m）。 |
 | `study-strings.ts` | 画布学习栏新增文案：空时的说明、没对上原书的那句、检查理解三种状态。 |
 | `study-store.ts` | 画布学习栏开合记在 localStorage 的 `xuegen.canvas.study.hidden`，默认收起，和旧上课的 `xuegen.pin.hidden` 分开。 |
-| `undo-step.ts` | 撤回重做纯函数：`diffStep` 只看补丁碰到的节点和连线算改动列表（移动、颜色、文字、形状、连线、删节点带线和讲课进度、加笔记、放资料），宽高 / 浮上 / 展开收起 / 标题 / 插件不算；`label` / `text` 没有值和空字符串当同一个值，撤回写 `""`；`revertStep` 按当前文档算撤回补丁，当前值不等于后值就跳过，新建笔记或资料已有 `xuegen.teach` 或有出去的 `flow` 线整步不做，放回收起卡要看那一课次还有 `finish`；`removeNodePatch` / `restoreNodePatch` 带着讲课进度删卡放回并与新进度合并；重做由撤回补丁前后再 `diffStep` 得到。 |
+| `undo-diff.ts` | 撤回重做改动列表：`diffStep` 只看补丁碰到的节点和连线（移动、颜色、文字、形状、连线、删节点带线和讲课进度、加笔记、放资料），宽高 / 浮上 / 展开收起 / 标题 / 插件不算；`label` / `text` 没有值和空字符串当同一个值，撤回写 `""`。 |
+| `undo-step.ts` | 撤回重做纯函数：`revertStep` 按当前文档算撤回补丁，当前值不等于后值就跳过，新建笔记或资料已有 `xuegen.teach` 或有出去的 `flow` 线整步不做，放回收起卡要看那一课次还有 `finish`；几张卡一起撤回时同一条线只放回一次、另一头不在不放回，同一节讲解卡按原位置接着算进度，放回的资料以资料本身为准；`removeNodePatch` / `restoreNodePatch` 带着讲课进度删卡放回并与新进度合并；重做由撤回补丁前后再 `diffStep` 得到。 |
+| `multi-select-patch.ts` | 多选补丁：`colorNodesPatch` 一起换色，颜色已经一样的节点不发、全都一样返回空补丁；换色撤回后每张回到原来的颜色；一起删用 `undo-teach.ts` 的 `removeNodesPatch`。 |
 | `undo-store.ts` | 画布撤回重做步骤的内存 store：按画布记 undo / redo 各最多 100 步，换画布回来还在，不写 localStorage 和文件；记新一步清空 redo；同一条笔记连着改字合成一步，改回原样不留空步；`sealSteps` 封住合并，撤回重做也封；每一步有 id，可按 id 取中间一步；`recordAddedNode` 按画布 id 记放资料加入了节点一步（`reused` 由调用方跳过）；留了测试用清空函数。 |
-| `undo-teach.ts` | 讲课进度随删卡保存和放回：`captureStoredTeach` / `removeNodePatch` 删卡时从课次或资料进度里拿掉这张卡，`restoreNodePatch` 放回时和这期间新写的进度合在一起（不覆盖新卡）；`mergeTeachCard` 按原位置插回。 |
+| `undo-teach.ts` | 讲课进度随删卡保存和放回：`captureStoredTeach` / `removeNodePatch` 删卡时从课次或资料进度里拿掉这张卡，`removeNodesPatch` 一次删多张（去重、忽略不在文档里的 id，同一节接着算不互相覆盖，资料本身也要删时不发 `setNodes`，一张时和 `removeNodePatch` 一样），`restoreNodePatch` 放回时和这期间新写的进度合在一起（不覆盖新卡）；`mergeTeachCard` 按原位置插回。 |
 | `use-canvas-undo.ts` | 撤回重做接线：`applyStep` 应用补丁后按前后文档 `diffStep` 记一步；撤回和重做共用一条路，`revertStep` 补丁交给 `applyPatch` 后 `changed` 为 false 也报 `blocked`，成功才把反向改动记进另一侧；可按 id 撤回中间一步。 |
 | `undo-shortcut.ts` | 撤回重做快捷键纯函数：`undoShortcutOf` 认 ⌘Z / Ctrl+Z 为撤回、加 Shift 为重做、带 Alt 不算、字母大小写都认；`isTextTarget` 判断焦点是否在 `input` / `textarea` / `select` / `[contenteditable]` 里（`contenteditable="false"` 不算）。 |
 | `note-edit-store.ts` | 画布页正在改字的那张笔记：模块级内存，不落盘，同一时间最多一张；`startNoteEdit` / `stopNoteEdit` 改状态（给了 id 只在正是它时才停），`useNoteEditing` 用 `useSyncExternalStore`，开始或结束改字时只有相关的那张卡重画；画布页卸载、换画布、打开「查看」时清空。 |

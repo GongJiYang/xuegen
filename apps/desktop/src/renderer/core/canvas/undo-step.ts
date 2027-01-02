@@ -8,32 +8,13 @@ import type {
   CanvasPatch,
 } from "@shared/canvas-doc.js";
 import { cloneValue } from "@shared/canvas-doc-types.js";
-import {
-  captureStoredTeach,
-  removeNodePatch,
-  restoreNodePatch,
-  type StoredNode,
-} from "./undo-teach.js";
+import { removeNodePatch, restoreNodePatch, type StoredNode } from "./undo-teach.js";
+import type { StepChange, StepKind } from "./undo-diff.js";
 
-export { mergeTeachCard, removeNodePatch, restoreNodePatch } from "./undo-teach.js";
+export { diffStep } from "./undo-diff.js";
+export type { PositionValue, StepChange, StepKind } from "./undo-diff.js";
+export { mergeTeachCard, removeNodePatch, removeNodesPatch, restoreNodePatch } from "./undo-teach.js";
 export type { StoredNode, StoredTeach, StoredTeachLesson, StoredTeachMaterial } from "./undo-teach.js";
-
-export type StepKind = "move" | "remove" | "link" | "color" | "note" | "edit" | "tidy" | "material";
-
-export interface PositionValue {
-  x: number;
-  y: number;
-  moved: boolean | null;
-}
-
-export type StepChange =
-  | { type: "node-add"; id: string }
-  | { type: "node-delete"; id: string; stored: StoredNode }
-  | { type: "node-field"; id: string; field: "position"; before: PositionValue; after: PositionValue }
-  | { type: "node-field"; id: string; field: "color" | "text" | "shape"; before: string | null; after: string | null }
-  | { type: "edge-add"; id: string }
-  | { type: "edge-delete"; id: string; edge: CanvasDocEdge }
-  | { type: "edge-field"; id: string; field: "color" | "label"; before: string | null; after: string | null };
 
 export interface UndoStep {
   id: string;
@@ -47,11 +28,6 @@ export interface RevertResult {
   patch: CanvasPatch;
   status: RevertStatus;
   movedIds: string[];
-}
-
-function positionOf(node: CanvasDocNode): PositionValue {
-  const moved = node.xuegen.moved;
-  return { x: node.x, y: node.y, moved: typeof moved === "boolean" ? moved : null };
 }
 
 function colorOf(value: string | undefined): string | null {
@@ -69,98 +45,6 @@ function shapeOf(node: CanvasDocNode): string | null {
 
 function labelOf(edge: CanvasDocEdge): string {
   return edge.label ?? "";
-}
-
-function deleteStored(before: CanvasDoc, afterEdges: Map<string, CanvasDocEdge>, id: string): StoredNode {
-  const node = before.nodes.find((item) => item.id === id);
-  const edges = before.edges.filter(
-    (edge) => (edge.fromNode === id || edge.toNode === id) && !afterEdges.has(edge.id),
-  );
-  return {
-    node: node === undefined ? ({} as CanvasDocNode) : cloneValue(node),
-    edges: cloneValue(edges),
-    teach: captureStoredTeach(before, id),
-  };
-}
-
-export function diffStep(before: CanvasDoc, after: CanvasDoc, patch: CanvasPatch): StepChange[] {
-  const changes: StepChange[] = [];
-  const beforeNodes = new Map(before.nodes.map((node) => [node.id, node]));
-  const afterNodes = new Map(after.nodes.map((node) => [node.id, node]));
-  const beforeEdges = new Map(before.edges.map((edge) => [edge.id, edge]));
-  const afterEdges = new Map(after.edges.map((edge) => [edge.id, edge]));
-  const nodeIds = new Set<string>();
-  for (const node of patch.addNodes ?? []) nodeIds.add(node.id);
-  for (const fields of patch.setNodes ?? []) nodeIds.add(fields.id);
-  for (const id of patch.removeNodes ?? []) nodeIds.add(id);
-  const deleted = new Set<string>();
-  for (const id of nodeIds) {
-    const oldNode = beforeNodes.get(id);
-    const newNode = afterNodes.get(id);
-    if (oldNode === undefined && newNode !== undefined) {
-      changes.push({ type: "node-add", id });
-      continue;
-    }
-    if (oldNode !== undefined && newNode === undefined) {
-      deleted.add(id);
-      changes.push({ type: "node-delete", id, stored: deleteStored(before, afterEdges, id) });
-      continue;
-    }
-    if (oldNode === undefined || newNode === undefined) continue;
-    const positionBefore = positionOf(oldNode);
-    const positionAfter = positionOf(newNode);
-    if (
-      positionBefore.x !== positionAfter.x ||
-      positionBefore.y !== positionAfter.y ||
-      positionBefore.moved !== positionAfter.moved
-    ) {
-      changes.push({ type: "node-field", id, field: "position", before: positionBefore, after: positionAfter });
-    }
-    const colorBefore = colorOf(oldNode.color);
-    const colorAfter = colorOf(newNode.color);
-    if (colorBefore !== colorAfter) {
-      changes.push({ type: "node-field", id, field: "color", before: colorBefore, after: colorAfter });
-    }
-    const textBefore = textOf(oldNode);
-    const textAfter = textOf(newNode);
-    if (textBefore !== textAfter) {
-      changes.push({ type: "node-field", id, field: "text", before: textBefore, after: textAfter });
-    }
-    const shapeBefore = shapeOf(oldNode);
-    const shapeAfter = shapeOf(newNode);
-    if (shapeBefore !== shapeAfter) {
-      changes.push({ type: "node-field", id, field: "shape", before: shapeBefore, after: shapeAfter });
-    }
-  }
-  const edgeIds = new Set<string>();
-  for (const edge of patch.addEdges ?? []) edgeIds.add(edge.id);
-  for (const fields of patch.setEdges ?? []) edgeIds.add(fields.id);
-  for (const id of patch.removeEdges ?? []) edgeIds.add(id);
-  for (const id of edgeIds) {
-    const oldEdge = beforeEdges.get(id);
-    const newEdge = afterEdges.get(id);
-    if (oldEdge !== undefined && (deleted.has(oldEdge.fromNode) || deleted.has(oldEdge.toNode))) continue;
-    if (oldEdge === undefined && newEdge !== undefined) {
-      changes.push({ type: "edge-add", id });
-      continue;
-    }
-    if (oldEdge !== undefined && newEdge === undefined) {
-      changes.push({ type: "edge-delete", id, edge: cloneValue(oldEdge) });
-      continue;
-    }
-    if (oldEdge === undefined || newEdge === undefined) continue;
-    const colorBefore = colorOf(oldEdge.color);
-    const colorAfter = colorOf(newEdge.color);
-    if (colorBefore !== colorAfter) {
-      changes.push({ type: "edge-field", id, field: "color", before: colorBefore, after: colorAfter });
-    }
-    const labelBefore = labelOf(oldEdge);
-    const labelAfter = labelOf(newEdge);
-    if (labelBefore !== labelAfter) {
-      changes.push({ type: "edge-field", id, field: "label", before: labelBefore, after: labelAfter });
-    }
-  }
-  return changes;
 }
 
 function mergeNodeFields(map: Map<string, CanvasNodePatch>, id: string, fields: CanvasNodePatch): void {
@@ -198,6 +82,68 @@ function foldMissingFinish(doc: CanvasDoc, stored: StoredNode): boolean {
   return doc.xuegen.lessons?.[key]?.finish === undefined;
 }
 
+function restorePosition(change: Extract<StepChange, { type: "node-delete" }>): { key: string; position: number } | null {
+  const teach = change.stored.teach;
+  if (teach === null) return null;
+  if (teach.kind === "lesson") {
+    const index = teach.previousTeach?.cards.indexOf(change.id) ?? -1;
+    return {
+      key: `lesson:${teach.key}`,
+      position: index < 0 ? Number.MAX_SAFE_INTEGER : index,
+    };
+  }
+  const cards = teach.state?.cards ?? teach.previousTeach[teach.section]?.cards ?? [];
+  const index = cards.indexOf(change.id);
+  return {
+    key: `material:${teach.materialId}:${teach.section}`,
+    position: index < 0 ? Number.MAX_SAFE_INTEGER : index,
+  };
+}
+
+function orderRestores(changes: readonly StepChange[]): StepChange[] {
+  const ordered = [...changes];
+  const groups = new Map<string, number[]>();
+  ordered.forEach((change, index) => {
+    if (change.type !== "node-delete") return;
+    const slot = restorePosition(change);
+    if (slot === null) return;
+    const indices = groups.get(slot.key);
+    if (indices === undefined) groups.set(slot.key, [index]);
+    else indices.push(index);
+  });
+  for (const indices of groups.values()) {
+    if (indices.length < 2) continue;
+    const entries: Array<{ index: number; change: StepChange; position: number }> = [];
+    for (const index of indices) {
+      const change = ordered[index];
+      if (change === undefined || change.type !== "node-delete") continue;
+      const slot = restorePosition(change);
+      entries.push({ index, change, position: slot?.position ?? Number.MAX_SAFE_INTEGER });
+    }
+    entries.sort((left, right) => left.position - right.position || left.index - right.index);
+    indices.forEach((slotIndex, order) => {
+      const entry = entries[order];
+      if (entry !== undefined) ordered[slotIndex] = entry.change;
+    });
+  }
+  return ordered;
+}
+
+function mergeWorkingNode(nodes: CanvasDocNode[], fields: CanvasNodePatch): void {
+  const index = nodes.findIndex((node) => node.id === fields.id);
+  const node = nodes[index];
+  if (node === undefined) return;
+  const xuegen = fields.xuegen;
+  if (typeof xuegen === "object" && xuegen !== null) {
+    nodes[index] = {
+      ...node,
+      xuegen: { ...node.xuegen, ...(xuegen as Record<string, unknown>) } as CanvasDocNode["xuegen"],
+    };
+    return;
+  }
+  nodes[index] = { ...node, ...fields, id: node.id };
+}
+
 export function revertStep(doc: CanvasDoc, step: UndoStep): RevertResult {
   if (noteBlocked(doc, step)) return { patch: {}, status: "blocked", movedIds: [] };
   const addNodes: CanvasDocNode[] = [];
@@ -212,29 +158,61 @@ export function revertStep(doc: CanvasDoc, step: UndoStep): RevertResult {
   const currentNodes = new Map(doc.nodes.map((node) => [node.id, node]));
   const currentEdges = new Map(doc.edges.map((edge) => [edge.id, edge]));
   const addedNodeIds = new Set<string>();
+  const restoringNodeIds = new Set<string>();
+  const removingNodeIds = new Set<string>();
+  for (const change of step.changes) {
+    if (change.type === "node-delete" && !currentNodes.has(change.id) && !foldMissingFinish(doc, change.stored)) {
+      restoringNodeIds.add(change.id);
+    }
+    if (change.type === "node-add" && currentNodes.has(change.id)) removingNodeIds.add(change.id);
+  }
+  const workingNodes = [...doc.nodes];
+  const workingNodeIds = new Set(workingNodes.map((node) => node.id));
+  const workingDoc: CanvasDoc = { ...doc, nodes: workingNodes };
   const applyPatchPart = (part: CanvasPatch): void => {
     for (const node of part.addNodes ?? []) {
       addNodes.push(node);
       addedNodeIds.add(node.id);
+      if (!workingNodeIds.has(node.id)) {
+        workingNodes.push(node);
+        workingNodeIds.add(node.id);
+      }
     }
-    for (const fields of part.setNodes ?? []) mergeNodeFields(nodeFields, fields.id, fields);
-    for (const id of part.removeNodes ?? []) removeNodes.push(id);
+    for (const fields of part.setNodes ?? []) {
+      if (restoringNodeIds.has(fields.id) || removingNodeIds.has(fields.id)) continue;
+      mergeNodeFields(nodeFields, fields.id, fields);
+      mergeWorkingNode(workingNodes, fields);
+    }
+    for (const id of part.removeNodes ?? []) {
+      removeNodes.push(id);
+      const index = workingNodes.findIndex((node) => node.id === id);
+      if (index >= 0) workingNodes.splice(index, 1);
+      workingNodeIds.delete(id);
+    }
     for (const edge of part.addEdges ?? []) addEdges.push(edge);
     for (const fields of part.setEdges ?? []) mergeEdgeFields(edgeFields, fields.id, fields);
     for (const id of part.removeEdges ?? []) removeEdges.push(id);
-    for (const [key, entry] of Object.entries(part.lessons ?? {})) lessons[key] = entry;
+    if (part.lessons !== undefined) {
+      const nextLessons = { ...(workingDoc.xuegen.lessons ?? {}) };
+      for (const [key, entry] of Object.entries(part.lessons)) {
+        lessons[key] = entry;
+        if (entry === null) delete nextLessons[key];
+        else nextLessons[key] = entry;
+      }
+      workingDoc.xuegen = { ...workingDoc.xuegen, lessons: nextLessons };
+    }
   };
-  for (const change of step.changes) {
+  for (const change of orderRestores(step.changes)) {
     if (change.type === "node-add") {
       if (!currentNodes.has(change.id)) continue;
-      applyPatchPart(removeNodePatch(doc, change.id));
+      applyPatchPart(removeNodePatch(workingDoc, change.id));
       done += 1;
       continue;
     }
     if (change.type === "node-delete") {
-      if (currentNodes.has(change.id)) continue;
+      if (currentNodes.has(change.id) || addedNodeIds.has(change.id)) continue;
       if (foldMissingFinish(doc, change.stored)) continue;
-      applyPatchPart(restoreNodePatch(doc, change.stored));
+      applyPatchPart(restoreNodePatch(workingDoc, change.stored));
       done += 1;
       continue;
     }
@@ -242,7 +220,7 @@ export function revertStep(doc: CanvasDoc, step: UndoStep): RevertResult {
       const node = currentNodes.get(change.id);
       if (node === undefined) continue;
       if (change.field === "position") {
-        const current = positionOf(node);
+        const current = { x: node.x, y: node.y, moved: typeof node.xuegen.moved === "boolean" ? node.xuegen.moved : null };
         if (
           current.x !== change.after.x ||
           current.y !== change.after.y ||
@@ -309,7 +287,18 @@ export function revertStep(doc: CanvasDoc, step: UndoStep): RevertResult {
   if (addNodes.length > 0) patch.addNodes = addNodes;
   if (nodeFields.size > 0) patch.setNodes = [...nodeFields.values()];
   if (removeNodes.length > 0) patch.removeNodes = removeNodes;
-  if (addEdges.length > 0) patch.addEdges = addEdges;
+  const presentNodeIds = new Set(currentNodes.keys());
+  for (const node of addNodes) presentNodeIds.add(node.id);
+  for (const id of removeNodes) presentNodeIds.delete(id);
+  const seenAddEdges = new Set<string>();
+  const finalAddEdges: CanvasDocEdge[] = [];
+  for (const edge of addEdges) {
+    if (seenAddEdges.has(edge.id) || currentEdges.has(edge.id)) continue;
+    if (!presentNodeIds.has(edge.fromNode) || !presentNodeIds.has(edge.toNode)) continue;
+    seenAddEdges.add(edge.id);
+    finalAddEdges.push(edge);
+  }
+  if (finalAddEdges.length > 0) patch.addEdges = finalAddEdges;
   if (edgeFields.size > 0) patch.setEdges = [...edgeFields.values()];
   if (removeEdges.length > 0) patch.removeEdges = removeEdges;
   if (Object.keys(lessons).length > 0) patch.lessons = lessons;

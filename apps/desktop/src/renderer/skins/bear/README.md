@@ -16,7 +16,8 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `canvas-card-link.tsx` / `canvas-link-why.tsx` / `canvas-page-links.ts` / `canvas-page-node-cache.ts`：学根自己连线的界面：卡片标题栏小标、理由小卡与去看 / 删除撤销、连线到达重读与淡入、连线选择来源、卡片 props 复用缓存。
 - `canvas-find-card.tsx` / `canvas-find-body.tsx` / `canvas-find-row.tsx` / `canvas-page-find.ts`：学根找资料的临时小卡（在找 / 结果 / 没找到 / 没密钥 / 没接上 / 失败、实测高度与列表滚动、拖动标题栏、放到小卡下面且不移动画面、放进来带上查到的标题并与 `flow` 连线、按 url / file 认已放进来、远看只显示份数）。
 - `canvas-edge-spotlight.tsx`：看某条线时其余卡片和线变淡、这条线临时浮到卡片上面、固定后沿线的光点和终点卡的光圈（悬停 / 固定计时在 `core/canvas/edge-focus.ts`）。
-- `canvas-page-tool-place.ts`：画布页选中卡和连线工具条的实测与摆位：量工具条、标题、右上角浮条和浮层矩形，卡不在可见区就收起，平移缩放停下后按 `core/canvas/node-tool-place.ts` 算一次。
+- `canvas-page-tool-place.ts`：画布页选中卡、连线工具条和多选小标签的实测与摆位：量工具条、标题、右上角浮条和浮层矩形，卡不在可见区就收起，平移缩放停下后按 `core/canvas/node-tool-place.ts` 算一次。
+- `canvas-page-multi.tsx` / `canvas-page-multi-select.ts`：画布多选：Shift 点加减一张、⌘A 全选（输入框 / 弹框 / 菜单 / 查看不抢）、Esc 先收标签再取消、Delete 一起删、小标签 `.bear-canvas-multi`（收着「已选 N 张 ⋯」，点开换色 / 删除，远看也在，卡全在屏幕外放可见区顶上），一起换色和删除各算一步撤回。
 - `canvas-concept-node.tsx` / `canvas-related-menu.tsx` / `canvas-page-concepts.ts` / `canvas-page-overlays.tsx` / `canvas-page-card-equal.ts` / `subject-canvas-action.tsx`：概念卡（现读概念页、收起固定高 260 定义最多 4 行、展开收起定义并去掉开头来源说明引用、写回 `open`、按章色条、看原书 / 那节课对话、缺页提示和拿掉、远看至少一行标题有余地再显示定义）、工具条里的相关知识点菜单（Esc 只关菜单、焦点回按钮）、资料小节「学过」与只在展开 / 收起时推开 / 收回，以及科目页「把学过的放到画布 / 打开画布 / 补上新学的 N 页」按钮。
 - `slots.tsx`：消息级插槽。`shell.tsx` / `bar.tsx` / `menu.tsx`：外壳、标题栏、「⋯」菜单与右侧抽屉。`canvas-view-bar.ts`：把上课画布要放进标题栏的数字和动作发布给标题栏。抽屉只显示当前工具，不再有页签；技能与设置一律弹框。
 - `view-mode-button.tsx` / `canvas-view-mode.ts` / `canvas-wheel.ts` / `canvas-view-drag-edge.ts` / `canvas-view-end-bar-offset.ts` / `canvas-page-canvas-setup.ts`：查看模式的眼睛按钮、上课画布查看开关与清除选中、查看时滚轮只上下走且不缩放、拖拽辅助、下课一行收起时按画布顶边变化反补视野与画布页接线拆出的 setup。

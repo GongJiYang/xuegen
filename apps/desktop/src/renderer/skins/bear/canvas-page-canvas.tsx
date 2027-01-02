@@ -11,6 +11,7 @@ import { useCanvasPageConcepts } from "./canvas-page-concepts.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { CanvasPageWorld } from "./canvas-page-world.js";
 import { CanvasPageOverlays } from "./canvas-page-overlays.js";
+import { CanvasPageMulti } from "./canvas-page-multi.js";
 import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
 import { useCanvasPageEditingReset } from "./canvas-page-focus.js";
 import { useCanvasPageAskWiring } from "./canvas-page-ask-wiring.js";
@@ -82,7 +83,7 @@ export function CanvasPageCanvas({
   const {
     live, displayView, viewportRef, attachViewport, attachWorld, setView,
     far, sizes, paragraphTops, measure,
-    selected, setSelected, selectedLink, setSelectedLink,
+    selected, selectedIds, setSelected, selectedLink, setSelectedLink,
     toast, showToast, clearToast,
     setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
@@ -121,9 +122,7 @@ export function CanvasPageCanvas({
       revealNode,
       viewOnly,
     });
-  const concepts = useCanvasPageConcepts({
-    doc, apply: store.apply, selected, sessionGroups, onOpenSession,
-  });
+  const concepts = useCanvasPageConcepts({ doc, apply: store.apply, selected, sessionGroups, onOpenSession });
   useCanvasWarm(viewportRef, true);
   useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN, false, viewOnly);
   useCanvasLinkDrag({
@@ -220,7 +219,7 @@ export function CanvasPageCanvas({
         selectedLink={selectedLink}
         movingIds={stackActions.movingIds}
         nodes={nodes}
-        selected={selected}
+        selectedIds={selectedIds}
         measure={measure}
         onSlotClick={onSlotClick}
         onEditNote={onEditNote}
@@ -247,6 +246,7 @@ export function CanvasPageCanvas({
         fold={fold}
         viewOnly={viewOnly}
       />
+      <CanvasPageMulti canvasId={canvasId} doc={doc} store={store} setup={setup} viewOnly={viewOnly} />
       <CanvasPageOverlays
         canvasId={canvasId}
         doc={doc}

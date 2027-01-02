@@ -29,7 +29,7 @@ export function CanvasPageWorld({
   selectedLink,
   movingIds,
   nodes,
-  selected,
+  selectedIds,
   measure,
   onSlotClick,
   onEditNote,
@@ -65,7 +65,7 @@ export function CanvasPageWorld({
   selectedLink: string | null;
   movingIds: ReadonlySet<string>;
   nodes: readonly CanvasPageNode[];
-  selected: string | null;
+  selectedIds: readonly string[];
   measure: (id: string, element: HTMLElement) => void;
   onSlotClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onEditNote: (id: string, text: string) => void;
@@ -95,6 +95,7 @@ export function CanvasPageWorld({
   const findOn = useCanvasPlugin("find");
   const viewScale = findView.view.scale;
   const docNodes = nodes.map((entry) => entry.doc);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleEdges = useMemo(
     () =>
       movingIds.size === 0
@@ -117,7 +118,7 @@ export function CanvasPageWorld({
       <CanvasPageNodeList
         nodes={nodes}
         sizes={sizes}
-        selected={selected}
+        selectedIds={selectedSet}
         measure={measure}
         onSlotClick={onSlotClick}
         onEditNote={onEditNote}

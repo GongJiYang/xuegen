@@ -229,25 +229,57 @@ export function useCanvasLinkDrag({
   }, [viewportRef, get, live, positions, sizes, links, dispatch, setSelectedLink, nextLinkId, makeLinkId, autoSelectLink, viewOnly]);
 }
 
-type Selection = { kind: "node"; id: string } | { kind: "link"; id: string } | null;
+type Selection = { kind: "nodes"; ids: readonly string[] } | { kind: "link"; id: string } | null;
+
+const EMPTY_IDS: readonly string[] = [];
+
+function normalizeIds(ids: readonly string[]): readonly string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function sameIds(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
 
 export interface CanvasSelection {
   selected: string | null;
+  selectedIds: readonly string[];
   selectedLink: string | null;
   setSelected: Dispatch<SetStateAction<string | null>>;
+  setSelectedIds: (ids: readonly string[]) => void;
   setSelectedLink: Dispatch<SetStateAction<string | null>>;
 }
 
 export function useCanvasSelection(): CanvasSelection {
   const [selection, setSelection] = useState<Selection>(null);
-  const selected = selection?.kind === "node" ? selection.id : null;
+  const selectedIds = selection?.kind === "nodes" ? selection.ids : EMPTY_IDS;
+  const selected = selectedIds.length === 1 ? (selectedIds[0] ?? null) : null;
   const selectedLink = selection?.kind === "link" ? selection.id : null;
 
   const setSelected = useCallback<Dispatch<SetStateAction<string | null>>>((next) => {
     setSelection((previous) => {
-      const current = previous?.kind === "node" ? previous.id : null;
+      const previousIds = previous?.kind === "nodes" ? previous.ids : EMPTY_IDS;
+      const current = previousIds.length === 1 ? (previousIds[0] ?? null) : null;
       const id = typeof next === "function" ? next(current) : next;
-      return id === null ? null : { kind: "node", id };
+      if (id === null) return previous === null ? previous : null;
+      if (previous?.kind === "nodes" && previous.ids.length === 1 && previous.ids[0] === id) return previous;
+      return { kind: "nodes", ids: [id] };
+    });
+  }, []);
+
+  const setSelectedIds = useCallback((ids: readonly string[]): void => {
+    const normalized = normalizeIds(ids);
+    setSelection((previous) => {
+      if (normalized.length === 0) return previous === null ? previous : null;
+      if (previous?.kind === "nodes" && sameIds(previous.ids, normalized)) return previous;
+      return { kind: "nodes", ids: normalized };
     });
   }, []);
 
@@ -255,9 +287,11 @@ export function useCanvasSelection(): CanvasSelection {
     setSelection((previous) => {
       const current = previous?.kind === "link" ? previous.id : null;
       const id = typeof next === "function" ? next(current) : next;
-      return id === null ? null : { kind: "link", id };
+      if (id === null) return previous === null ? previous : null;
+      if (previous?.kind === "link" && previous.id === id) return previous;
+      return { kind: "link", id };
     });
   }, []);
 
-  return { selected, selectedLink, setSelected, setSelectedLink };
+  return { selected, selectedIds, selectedLink, setSelected, setSelectedIds, setSelectedLink };
 }

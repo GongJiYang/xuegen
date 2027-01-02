@@ -31,6 +31,7 @@ import { resetFindStore } from "../../core/canvas/find-store.js";
 import { resetFinishStore } from "../../core/canvas/finish-store.js";
 import { resetReviewStore } from "../../core/canvas/review-store.js";
 import { resetFoldRecords } from "../../core/canvas/use-fold-record.js";
+import { clearUndoStore } from "../../core/canvas/undo-store.js";
 import { CanvasPage, type CanvasPageProps } from "./canvas-page.js";
 import { StudySlotContext } from "./study-slot.js";
 
@@ -692,6 +693,9 @@ const BASE_CONTROLS: ReadonlySet<string> = new Set([
   canvasStrings.foldRecordShow,
   canvasStrings.foldRecordHide,
   canvasStrings.foldRetry,
+  canvasStrings.multiSelected(3),
+  canvasStrings.multiSelectedMore(3),
+  canvasStrings.undo,
   canvasStrings.colorNames["1"],
   canvasStrings.colorNames["2"],
   canvasStrings.colorNames["3"],
@@ -1209,6 +1213,50 @@ describe("画布全关守卫", () => {
       resetFoldRecords();
       window.getSelection()?.removeAllRanges();
     }
+  });
+
+  it("插件全关、没有模型、没有科目时，⌘A、换色、删、撤回能走通", async () => {
+    const id = "multi-base";
+    clearUndoStore(id);
+    docs.set(
+      id,
+      withPlugins(
+        makeDoc("", [
+          node("n1", { x: 0, y: 0, text: "笔记" }),
+          lessonCard("c1", {}, 400, 0),
+          materialNode("m1", {}, 900, 0),
+        ]),
+        allCanvasPluginsOff(),
+      ),
+    );
+    setView(id);
+    const view = renderPage(id, { agentReady: false });
+    await waitSlotsVisible(view.container, 3);
+    const canvas = view.container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.keyDown(canvas, { key: "a", metaKey: true });
+    await waitFor(() =>
+      expect(view.container.querySelectorAll(".bear-node[data-selected]")).toHaveLength(3),
+    );
+    assertControlsAllowed("多选收着");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.multiSelectedMore(3) }));
+    expect(screen.getByRole("button", { name: canvasStrings.multiSelected(3) })).toBeTruthy();
+    assertControlsAllowed("多选点开");
+    fireEvent.click(
+      view.container.querySelector<HTMLButtonElement>(
+        `.bear-canvas-sw[aria-label="${canvasStrings.colorNames["4"]}"]`,
+      )!,
+    );
+    await waitFor(() => expect(docs.get(id)?.nodes.every((item) => item.color === "4")).toBe(true));
+    assertControlsAllowed("多选换色后");
+    fireEvent.keyDown(window, { key: "z", metaKey: true });
+    await waitFor(() => expect(docs.get(id)?.nodes.every((item) => item.color === undefined)).toBe(true));
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    await waitFor(() => expect(docs.get(id)?.nodes).toHaveLength(0));
+    expect(screen.getByRole("status").textContent).toContain(canvasStrings.multiRemoved(3));
+    assertControlsAllowed("多选删除后");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
+    await waitFor(() => expect(docs.get(id)?.nodes).toHaveLength(3));
+    expect(clientMock.send).not.toHaveBeenCalled();
   });
 
   it("插件全关、没有模型、没有科目时，新建笔记写粗体、点别处排好、重新打开还在", async () => {
