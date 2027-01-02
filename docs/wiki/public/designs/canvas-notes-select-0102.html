@@ -33,14 +33,14 @@ code{font:13px/20px ui-monospace,Menlo,monospace;background:var(--gray-3);border
 <button class="b" id="dk" aria-pressed="false" style="float:right">深色</button>
 <h1>画布基础：笔记排版和多选</h1>
 <p>笔记卡平时显示排好的样子，双击改原文；一次能选中好几张，一起拖、删、换色，撤回一次就全回来。两样都属于基础功能：不用模型，不用科目，插件全关也能用。</p>
-<p class="soft">#700 第一份稿，2027-01-02，第 3 版，用户 01-02 批准。用户 01-02 已定两件：改的时候整张看原文；空白处拖动照旧移画布，按住 Shift 拖才框选。图片、复制粘贴、接下一张的快捷键在第二份稿。</p>
+<p class="soft">#700 第一份稿，2027-01-02，第 3 版，用户 01-02 批准。用户 01-02 已定三件：改的时候整张看原文；空白处拖动照旧移画布，按住 Shift 拖才框选；选中多张先出小标签。图片、复制粘贴、接下一张的快捷键在第二份稿。</p>
 
 <h2>一、点着走</h2>
-<p>先点一下画布，再试：双击一张卡改字，点别处排回去；按住 Shift 在空白处拖，框选几张，再拖其中一张；按 ⌘A、⌫、⌘Z。下面的按钮可以切换比手感，打开时就是已定的做法；只有「选中多张后」还没定。</p>
+<p>先点一下画布，再试：双击一张卡改字，点别处排回去；按住 Shift 在空白处拖，框选几张，再拖其中一张；按 ⌘A、⌫、⌘Z。下面的按钮可以切换比手感，打开时就是已定的做法。</p>
 <div class="ctl" id="ctl">
 <div role="group" aria-label="改的时候"><span>改的时候</span><button data-k="edit" data-v="raw">整张看原文（已定）</button><button data-k="edit" data-v="live">边写边排</button></div>
 <div role="group" aria-label="空白处拖动"><span>空白处拖动</span><button data-k="drag" data-v="pan">移画布，Shift 框选（已定）</button><button data-k="drag" data-v="box">直接框选</button></div>
-<div role="group" aria-label="选中多张后"><span>选中多张后（没定）</span><button data-k="bar" data-v="cap">先出小标签</button><button data-k="bar" data-v="bar">直接出整条</button></div>
+<div role="group" aria-label="选中多张后"><span>选中多张后</span><button data-k="bar" data-v="cap">先出小标签（已定）</button><button data-k="bar" data-v="bar">直接出整条</button></div>
 </div>
 <div class="stage" id="st" tabindex="0" aria-label="可以操作的画布样张"><div class="world" id="w"></div><div class="zoom"><button id="un" aria-label="撤回">撤回</button><button id="re" aria-label="重做">重做</button><button id="zo" aria-label="缩小">−</button><span id="zp">100%</span><button id="zi" aria-label="放大">＋</button><button id="big" aria-pressed="false">换成 400 张</button></div></div>
 <div class="under"><div><b>刚才发生了什么</b><pre id="log" aria-live="polite">还没动。</pre></div><div><b>文件里存的（原文，Obsidian 看到的也是它）</b><pre id="raw">选中一张卡看它的原文。</pre></div></div>
@@ -125,11 +125,10 @@ code{font:13px/20px ui-monospace,Menlo,monospace;background:var(--gray-3);border
 </table></div>
 <p>1、2 和 3、4、5 两条线互不相干，谁先合都行；4、5 要等 3。每个都单独能用，都在插件全关、没有模型、没有科目的画布上验，一起更新文档站，并进 <code>canvas-base.test.tsx</code> 那条检查。</p>
 
-<h2>九、定了的和没定的</h2>
-<p><b>用户已定（01-02）：</b>改笔记时整张看原文；空白处拖动照旧移画布，按住 Shift 拖才框选。</p>
-<p><b>还没定：</b></p>
-<ol><li>选中多张后：<b>先出「已选 3 张 ⋯」，点开才有颜色和删除（推荐，和 #666 一致）</b>；还是直接出整条。</li>
-</ol>
+<h2>九、用户已定（01-02）</h2>
+<ul><li>改笔记时整张看原文。</li>
+<li>空白处拖动照旧移画布，按住 Shift 拖才框选。</li>
+<li>选中多张后先出「已选 3 张 ⋯」，点开才有颜色和删除，和 #666 一致。</li></ul>
 <script>
 const MATH={"e^{i\\pi}+1=0":"<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><msup><mi>e</mi><mrow><mi>i</mi><mi>π</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></mrow></semantics></math>","n+1":"<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></semantics></math>","\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}":"<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\"><semantics><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi><mo>=</mo><mfrac><mrow><mi>n</mi><mo stretchy=\"false\">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo stretchy=\"false\">)</mo></mrow><mn>2</mn></mfrac></mrow></semantics></math>"};
 const $=s=>document.querySelector(s),st=$('#st'),w=$('#w');
